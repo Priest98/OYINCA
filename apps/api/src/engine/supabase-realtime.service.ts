@@ -1,26 +1,21 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Observable } from 'rxjs';
+import { PrismaService } from '../prisma/prisma.service';
 
-// These are Supabase's PUBLIC, publishable project keys (not secrets --
-// same trust level as a Stripe publishable key: they're designed to be
-// embedded in client bundles and rely on Row Level Security for
-// protection, not secrecy). Safe to read here with a hardcoded fallback
-// so this works without requiring a new Vercel env var round-trip; still
-// overridable via env for rotation.
+// Server-only Realtime credentials. The Supabase `anon` key is NOT used:
+// with the Data API locked down (RLS on, API roles revoked -- see migration
+// 20261014100000_lock_down_supabase_data_api) the anon role can no longer see
+// EngineEvent rows, and the anon key was previously hardcoded in this public
+// repository. The service-role key bypasses RLS, so it must only ever be read
+// from server environment variables and never shipped to a browser.
 //
-// IMPORTANT CONTEXT for whoever reads this next: this project currently
-// has RLS disabled on every table (confirmed via Supabase advisors). That
-// is a real, separate security gap -- flagged to the user -- but it does
-// NOT make this specific usage unsafe, because this client only ever runs
-// server-side inside the NestJS process (never shipped to the browser),
-// and every consumer of watchEngineEvents() is called from an endpoint
-// already gated by JwtAuthGuard + BrandAccessGuard, with the brandId
-// filter applied at the Postgres replication level below.
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://rkgasmafgosubwfejzqu.supabase.co';
-const SUPABASE_ANON_KEY =
-  process.env.SUPABASE_ANON_KEY ||
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJrZ2FzbWFmZ29zdWJ3ZmVqenF1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ3NDgzNjIsImV4cCI6MjEwMDMyNDM2Mn0.FKpwoNxflMjoy5ua8Yd-kAwdqsqzeorYCpVzS8YTwhU';
+// When the key is not configured, the stream falls back to polling
+// EngineEvent through Prisma (same tenant filter, bounded interval), so live
+// dashboard updates keep working with slightly higher latency.
+const SUPABASE_URL = process.env.SUPABASE_URL || '';
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const POLL_INTERVAL_MS = 4_000;
 
 export interface EngineEventRow {
   id: string;
@@ -59,6 +54,12 @@ export class SupabaseRealtimeService {
   private readonly logger = new Logger(SupabaseRealtimeService.name);
   private client: SupabaseClient | null = null;
 
+  constructor(private readonly prisma: PrismaService) {}
+
+  private get realtimeConfigured(): boolean {
+    return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
+  }
+
   private getClient(): SupabaseClient {
     if (!this.client) {
       // Explicit `<any>` generic: without it, TS tries to structurally infer
@@ -68,7 +69,8 @@ export class SupabaseRealtimeService {
       // depth limit (TS2589) and fails the build entirely. This project
       // never passes a typed `Database` schema generic to begin with, so
       // there's no type-safety being given up here that existed before.
-      this.client = createClient<any>(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      this.client = createClient<any>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
         realtime: { params: { eventsPerSecond: 10 } },
       });
     }
@@ -86,6 +88,7 @@ export class SupabaseRealtimeService {
    * produces.
    */
   watchEngineEvents(brandId: string): Observable<EngineEventRow> {
+    if (!this.realtimeConfigured) return this.pollEngineEvents(brandId);
     return new Observable<EngineEventRow>((subscriber) => {
       const client = this.getClient();
       const channel = client
@@ -107,6 +110,50 @@ export class SupabaseRealtimeService {
         client.removeChannel(channel).catch((error: any) => {
           this.logger.warn(`Failed to cleanly remove Realtime channel for brand ${brandId}: ${error?.message || error}`);
         });
+      };
+    });
+  }
+
+  /**
+   * Fallback used when Realtime credentials are absent: a bounded,
+   * brand-scoped poll on the (brandId, createdAt) index. Starts from "now" so
+   * reconnects never replay history, and never overlaps queries.
+   */
+  private pollEngineEvents(brandId: string): Observable<EngineEventRow> {
+    return new Observable<EngineEventRow>((subscriber) => {
+      let cursor = new Date();
+      let lastIds = new Set<string>();
+      let stopped = false;
+      let timer: NodeJS.Timeout | null = null;
+
+      const tick = async () => {
+        if (stopped) return;
+        try {
+          const rows = await this.prisma.engineEvent.findMany({
+            where: { brandId, createdAt: { gte: cursor } },
+            orderBy: { createdAt: 'asc' },
+            take: 50,
+            select: { id: true, brandId: true, type: true, postId: true, mediaAssetId: true, message: true, createdAt: true },
+          });
+          const fresh = rows.filter((row) => !lastIds.has(row.id));
+          for (const row of fresh) {
+            subscriber.next({ ...row, type: String(row.type), createdAt: row.createdAt.toISOString() });
+          }
+          if (rows.length) {
+            const newest = rows[rows.length - 1].createdAt;
+            lastIds = new Set(rows.filter((row) => row.createdAt.getTime() === newest.getTime()).map((row) => row.id));
+            cursor = newest;
+          }
+        } catch (error: any) {
+          this.logger.warn(`EngineEvent poll failed for brand ${brandId}: ${error?.message || error}`);
+        }
+        if (!stopped) timer = setTimeout(tick, POLL_INTERVAL_MS);
+      };
+
+      timer = setTimeout(tick, POLL_INTERVAL_MS);
+      return () => {
+        stopped = true;
+        if (timer) clearTimeout(timer);
       };
     });
   }
