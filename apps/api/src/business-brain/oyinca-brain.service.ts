@@ -178,17 +178,30 @@ export class OyincaBrainService {
     }
   }
 
-  async learnAllBrands(trigger = 'qstash') {
+  async learnAllBrands(trigger = 'qstash', deadline = Date.now() + 40_000) {
+    // Least-recently-learned first, so a pass cut short by the deadline
+    // resumes with the brands it skipped instead of starving them.
     const brands = await this.prisma.brand.findMany({ select: { id: true } });
-    let brandsProcessed = 0; let eventsRecorded = 0; let insightsCreated = 0; let insightsUpdated = 0; let failures = 0;
+    const lastRuns: any[] = await Promise.resolve().then(() => this.prisma.learningRun.groupBy({ by: ['brandId'], _max: { startedAt: true } })).catch(() => []);
+    const lastRunAt = new Map<string, number>(lastRuns.map((row: any): [string, number] => [row.brandId, row._max?.startedAt ? new Date(row._max.startedAt).getTime() : 0]));
+    brands.sort((a, b) => (lastRunAt.get(a.id) ?? 0) - (lastRunAt.get(b.id) ?? 0));
+    let brandsProcessed = 0; let eventsRecorded = 0; let insightsCreated = 0; let insightsUpdated = 0; let failures = 0; let deferred = 0;
     for (const brand of brands) {
+      if (Date.now() > deadline) { deferred++; continue; }
       try {
         const snapshots = await this.prisma.postPerformance.findMany({
           where: { postTarget: { post: { brandId: brand.id } } },
           orderBy: { capturedAt: 'desc' }, take: 100,
           select: { id: true, views: true, likes: true, comments: true, shares: true, postTarget: { select: { postId: true } } },
         });
-        for (const snapshot of snapshots) {
+        // Snapshots are immutable and their events idempotent: only record the
+        // ones not seen before (previously all 100 were re-upserted daily).
+        const keys = snapshots.map((snapshot) => `performance:${snapshot.id}`);
+        const known = keys.length ? await this.prisma.brainEvent.findMany({
+          where: { brandId: brand.id, idempotencyKey: { in: keys } }, select: { idempotencyKey: true },
+        }) : [];
+        const recorded = new Set(known.map((event) => event.idempotencyKey));
+        for (const snapshot of snapshots.filter((item) => !recorded.has(`performance:${item.id}`))) {
           await this.recordOutcome(brand.id, { postId: snapshot.postTarget.postId, idempotencyKey: `performance:${snapshot.id}`, metrics: { views: snapshot.views, likes: snapshot.likes, comments: snapshot.comments, shares: snapshot.shares } });
           eventsRecorded++;
         }
@@ -201,7 +214,7 @@ export class OyincaBrainService {
         this.logger.warn(`Brain learning failed safely for brand ${brand.id}: ${error instanceof Error ? error.message : 'unknown error'}`);
       }
     }
-    return { brandsProcessed, eventsRecorded, insightsCreated, insightsUpdated, failures };
+    return { brandsProcessed, eventsRecorded, insightsCreated, insightsUpdated, failures, deferred };
   }
 
   async listInsights(brandId: string) {

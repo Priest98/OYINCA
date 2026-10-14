@@ -263,3 +263,28 @@ test('sharp is resolved once, kept external, and its native binary is traced', (
   assert.match(config, /outputFileTracingIncludes/);
   assert.match(config, /@img\/sharp-linux-x64/);
 });
+
+test('brain learning skips already-recorded snapshots and stops at its deadline', async () => {
+  const { OyincaBrainService } = require('../apps/api/src/business-brain/oyinca-brain.service');
+  const recorded = [];
+  const prisma = {
+    brand: { findMany: async () => [{ id: 'b1' }, { id: 'b2' }] },
+    learningRun: { groupBy: async () => [{ brandId: 'b1', _max: { startedAt: new Date() } }] },
+    postPerformance: { findMany: async () => [
+      { id: 's1', views: 1, likes: 0, comments: 0, shares: 0, postTarget: { postId: 'p1' } },
+      { id: 's2', views: 2, likes: 0, comments: 0, shares: 0, postTarget: { postId: 'p1' } },
+    ] },
+    brainEvent: { findMany: async () => [{ idempotencyKey: 'performance:s1' }] },
+  };
+  const service = Object.create(OyincaBrainService.prototype);
+  service.prisma = prisma;
+  service.logger = { warn() {}, log() {} };
+  service.recordOutcome = async (brandId, input) => { recorded.push(`${brandId}:${input.idempotencyKey}`); };
+  service.learn = async () => ({ insightsCreated: 0, insightsUpdated: 0 });
+  const result = await service.learnAllBrands('test', Date.now() + 10_000);
+  assert.deepEqual(recorded, ['b2:performance:s2', 'b1:performance:s2']);
+  assert.equal(result.brandsProcessed, 2);
+  const late = await service.learnAllBrands('test', Date.now() - 1);
+  assert.equal(late.deferred, 2);
+  assert.equal(late.brandsProcessed, 0);
+});

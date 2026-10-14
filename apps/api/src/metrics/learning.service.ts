@@ -35,7 +35,7 @@ export class LearningService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async runForAllBrands(): Promise<{ brandsProcessed: number; insightsWritten: number }> {
+  async runForAllBrands(deadline = Date.now() + 40_000): Promise<{ brandsProcessed: number; insightsWritten: number; deferred?: number }> {
     const cutoff = new Date(Date.now() - LEARNING_INTERVAL_DAYS * 24 * 60 * 60 * 1000);
     const dueBrains = await this.prisma.businessBrain.findMany({
       where: { OR: [{ lastLearnedAt: null }, { lastLearnedAt: { lt: cutoff } }] },
@@ -45,7 +45,11 @@ export class LearningService {
     let brandsProcessed = 0;
     let insightsWritten = 0;
 
+    let deferred = 0;
     for (const brain of dueBrains) {
+      // Due brains stay due (lastLearnedAt unchanged), so deferred ones are
+      // picked up by the next run.
+      if (Date.now() > deadline) { deferred++; continue; }
       try {
         insightsWritten += await this.runForBrand(brain.brandId, brain.id);
         brandsProcessed++;
@@ -54,7 +58,7 @@ export class LearningService {
       }
     }
 
-    return { brandsProcessed, insightsWritten };
+    return { brandsProcessed, insightsWritten, ...(deferred ? { deferred } : {}) };
   }
 
   private async runForBrand(brandId: string, brainId: string): Promise<number> {

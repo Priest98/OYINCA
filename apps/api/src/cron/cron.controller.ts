@@ -200,11 +200,16 @@ export class CronController {
   // data rather than trailing a full day behind on a separate schedule.
   private async runSyncPostMetrics(authHeader?: string) {
     this.assertAuthorized(authHeader);
-    const { metrics, learning, brain } = await this.trackedRun('sync_post_metrics', async () => ({
-      metrics: await this.metricsService.syncTikTokMetrics(),
-      learning: await this.learningService.runForAllBrands(),
-      brain: await this.oyincaBrain.learnAllBrands('qstash_metrics_sync'),
-    }));
+    // One serverless invocation is capped at 60s. Metrics sync runs first;
+    // the learning passes share the remaining budget and defer unfinished
+    // brands to the next run instead of being killed mid-write.
+    const deadline = Date.now() + 48_000;
+    const { metrics, learning, brain } = await this.trackedRun('sync_post_metrics', async () => {
+      const metrics = await this.metricsService.syncTikTokMetrics();
+      const learning = await this.learningService.runForAllBrands(Date.now() + Math.max(0, (deadline - Date.now()) / 2));
+      const brain = await this.oyincaBrain.learnAllBrands('qstash_metrics_sync', deadline);
+      return { metrics, learning, brain };
+    });
     this.logger.log(`sync-post-metrics: ${JSON.stringify(metrics)}; learning: ${JSON.stringify(learning)}; brain: ${JSON.stringify(brain)}`);
     return { success: true, metrics, learning, brain };
   }
