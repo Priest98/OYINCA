@@ -269,7 +269,7 @@ export default function ConnectedAccountsPage() {
   const tiktokHandle = tiktokAccounts[0]?.handle || localTikTok?.handle || '@creator';
   const connectionLabel = (account?: ConnectedAccount) => {
     if (account?.needsReauth || account?.status === 'EXPIRED') return 'Reconnect required';
-    if (account?.health === 'EXPIRING_SOON') return 'Token renewal due';
+    if (account?.health === 'EXPIRING_SOON') return 'Reconnect soon';
     if (account?.readiness && !account.readiness.productionApproved) return 'Approval pending';
     if (account?.readiness && !account.readiness.tested) return 'Connected · test required';
     if (account?.readiness?.ready) return 'Ready ✓';

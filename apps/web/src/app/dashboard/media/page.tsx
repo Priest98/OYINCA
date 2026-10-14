@@ -13,7 +13,7 @@ import { pickGoogleDriveFolder } from '@/lib/googleDrivePicker';
 import {
   Trash2, Film, Loader2, Gem, AlertCircle, CheckCircle2, MoreVertical,
   RefreshCw, FolderSync, LogOut, X, Upload, Images, Image as ImageIcon,
-  ArrowUp, ArrowDown, CheckSquare, Square, Wand2,
+  ArrowUp, ArrowDown, CheckSquare, Square, Wand2, Search,
 } from 'lucide-react';
 
 interface MediaAsset {
@@ -729,16 +729,20 @@ export default function MediaLibraryPage() {
       <div className="exec-card p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Uploaded Assets</h2>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 w-full sm:w-auto">
             {assets.length > 0 && (
-              <input
-                type="text"
-                value={librarySearch}
-                onChange={(e) => setLibrarySearch(e.target.value)}
-                placeholder="Search by filename or what's in the photo…"
-                className="w-56 sm:w-72 rounded-[var(--radius-md)] border px-3 py-1.5 text-xs"
-                style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)', color: 'var(--text-primary)' }}
-              />
+              <label className="relative flex-1 sm:flex-none sm:w-60">
+                <span className="sr-only">Search media</span>
+                <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} />
+                <input
+                  type="search"
+                  value={librarySearch}
+                  onChange={(e) => setLibrarySearch(e.target.value)}
+                  placeholder="Search media"
+                  className="input-compact w-full h-10 rounded-[var(--radius-md)] border pl-8 pr-3 leading-none"
+                  style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)', color: 'var(--text-primary)' }}
+                />
+              </label>
             )}
             <span className="text-caption whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>
               {librarySearch.trim() ? `${filteredAssets.length} of ${assets.length}` : `${assets.length} assets`}

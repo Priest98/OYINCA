@@ -185,10 +185,19 @@ function postLimitReachedMessage(billing: BillingSummary): string {
     : `You've reached your ${billing.usage.posts.limit}-post monthly limit. Your allowance resets at the start of your next billing period.`;
 }
 
+type SettingsTabId = 'publishing' | 'brain' | 'billing' | 'profile' | 'help';
+const SETTINGS_TABS: { id: SettingsTabId; label: string; icon: React.ElementType }[] = [
+  { id: 'publishing', label: 'Approval & Persona', icon: Zap },
+  { id: 'brain', label: 'Business Brain', icon: Brain },
+  { id: 'billing', label: 'Billing & Plan', icon: CreditCard },
+  { id: 'profile', label: 'Profile', icon: User },
+  { id: 'help', label: 'Help & Support', icon: LifeBuoy },
+];
+
 export default function SettingsPage() {
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get('tab') as any) || 'publishing';
-  const [activeTab, setActiveTab] = useState<'publishing' | 'brain' | 'billing' | 'profile' | 'help'>(
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(
     ['publishing', 'brain', 'billing', 'profile', 'help'].includes(initialTab) ? initialTab : 'publishing',
   );
   const onboarding = useOnboarding();
@@ -502,18 +511,43 @@ export default function SettingsPage() {
           horizontally on small screens (tabs keep their full label and a
           real tap target) and only stretches to fill the row from md up,
           where there's genuinely space for five equal tabs. */}
+      {/* Mobile: a compact grouped list (one row per section, 48px rows,
+          clear selected state). Desktop keeps the pill tab bar below. Both
+          read SETTINGS_TABS and set the same state. */}
+      <nav aria-label="Settings sections" className="md:hidden exec-card overflow-hidden">
+        <ul className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+          {SETTINGS_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <li key={tab.id} style={{ borderColor: 'var(--border-subtle)' }}>
+                <button
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => setActiveTab(tab.id)}
+                  className="w-full min-h-[48px] px-4 flex items-center gap-3 text-left text-body-sm font-semibold transition-colors"
+                  style={{
+                    color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    backgroundColor: isActive ? 'var(--accent-secondary-subtle)' : 'transparent',
+                    boxShadow: isActive ? 'inset 3px 0 0 var(--accent-secondary)' : 'none',
+                  }}
+                >
+                  <Icon className="h-4 w-4 shrink-0" style={{ color: isActive ? 'var(--accent-secondary)' : 'var(--text-muted)' }} aria-hidden />
+                  <span className="flex-1 min-w-0">{tab.label}</span>
+                  {isActive && <Check className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-secondary)' }} aria-hidden />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
       <div
-        className="surface-tile p-1.5 flex gap-1.5 overflow-x-auto md:overflow-visible scrollbar-none"
+        className="surface-tile p-1.5 hidden md:flex gap-1.5"
         role="tablist"
         aria-label="Settings sections"
       >
-        {[
-          { id: 'publishing', label: 'Approval & Persona', icon: Zap },
-          { id: 'brain', label: 'Business Brain', icon: Brain },
-          { id: 'billing', label: 'Billing & Plan', icon: CreditCard },
-          { id: 'profile', label: 'Profile', icon: User },
-          { id: 'help', label: 'Help & Support', icon: LifeBuoy },
-        ].map((tab) => {
+        {SETTINGS_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
@@ -531,7 +565,7 @@ export default function SettingsPage() {
                 tabs[next]?.focus();
                 tabs[next]?.click();
               }}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id)}
               className="relative shrink-0 md:shrink md:flex-1 py-2.5 px-3.5 rounded-[var(--radius-md)] text-body-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 touch-target whitespace-nowrap"
               style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-muted)' }}
             >

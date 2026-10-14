@@ -611,7 +611,7 @@ export default function ApprovalQueuePage() {
                           className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center space-x-1.5 shadow-md btn-emerald-cta disabled:opacity-50"
                         >
                           {isBusy && busyAction === 'publish' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
-                          <span>Publish Now</span>
+                          <span>Share</span>
                         </button>
                       </div>
 

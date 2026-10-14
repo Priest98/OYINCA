@@ -69,23 +69,21 @@ export default function AnalyticsPage() {
     <div className="space-y-6 max-w-5xl mx-auto pb-24 sm:pb-12">
       <div>
         <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Analytics</h1>
-        <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>How your content is moving through Oyinca.</p>
       </div>
 
       <section className="border-y py-5 space-y-3" style={{ borderColor: 'var(--card-border)' }}>
         <h2 className="text-h3">{counts.failed > 0 ? 'Some posts need attention' : counts.pending > 0 ? 'Your next step is review' : counts.scheduled > 0 ? 'Your publishing plan is moving' : 'Build your publishing history'}</h2>
-        <p className="text-body-sm">{counts.failed > 0 ? `${counts.failed} posts failed. Review their status before retrying.` : counts.pending > 0 ? `${counts.pending} posts are waiting for approval.` : counts.scheduled > 0 ? `${counts.scheduled} posts are scheduled. Check the calendar for timing.` : 'Upload content to start preparing your next posts.'}</p>
+        <p className="text-body-sm">{counts.failed > 0 ? `${counts.failed} posts failed. Review their status before retrying.` : counts.pending > 0 ? `${counts.pending} posts are waiting for approval.` : counts.scheduled > 0 ? `${counts.scheduled} posts are scheduled.` : 'Upload content to prepare your next posts.'}</p>
         <Link className="touch-target inline-flex underline font-semibold" href={counts.failed > 0 ? '/dashboard/calendar' : counts.pending > 0 ? '/dashboard/approval-queue' : counts.scheduled > 0 ? '/dashboard/calendar' : '/dashboard/media'}>{counts.failed > 0 ? 'Review calendar' : counts.pending > 0 ? 'Review posts' : counts.scheduled > 0 ? 'View calendar' : 'Upload content'}</Link>
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>These totals describe publishing activity, not audience reach or engagement.</p>
       </section>
 
       <section aria-labelledby="publishing-summary-title" className="space-y-3">
         <h2 id="publishing-summary-title" className="text-h3">Publishing summary</h2>
         <Reveal className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <StatCard icon={<Clock className="h-4 w-4" style={{ color: 'var(--accent-warning)' }} />} label="Awaiting Approval" value={String(counts.pending)} helperText="In the queue" />
-          <StatCard icon={<CalendarClock className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />} label="Scheduled" value={String(counts.scheduled)} helperText="Queued to publish" />
-          <StatCard icon={<CheckCircle2 className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />} label="Published" value={String(counts.published)} helperText="Live posts" />
-          <StatCard icon={<XCircle className="h-4 w-4" style={{ color: 'var(--accent-error)' }} />} label="Failed" value={String(counts.failed)} helperText="Needs attention" />
+          <StatCard icon={<Clock className="h-4 w-4" style={{ color: 'var(--accent-warning)' }} />} label="Awaiting Approval" value={String(counts.pending)} />
+          <StatCard icon={<CalendarClock className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />} label="Scheduled" value={String(counts.scheduled)} />
+          <StatCard icon={<CheckCircle2 className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />} label="Published" value={String(counts.published)} />
+          <StatCard icon={<XCircle className="h-4 w-4" style={{ color: 'var(--accent-error)' }} />} label="Failed" value={String(counts.failed)} helperText={counts.failed > 0 ? 'Needs attention' : undefined} />
         </Reveal>
       </section>
 
@@ -101,7 +99,7 @@ export default function AnalyticsPage() {
           <EmptyState
             icon={<Activity className="h-6 w-6" />}
             title="No activity yet"
-            description="Upload media in the Media Library and every step Oyinca takes will show up here."
+            description="Activity appears here once you upload media."
           />
         ) : (
           <>

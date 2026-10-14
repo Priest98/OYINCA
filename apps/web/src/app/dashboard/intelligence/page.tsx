@@ -7,7 +7,7 @@ import Badge from '@/components/ui/Badge';
 import StatCard from '@/components/ui/StatCard';
 import { Reveal } from '@/components/ui/Reveal';
 import { brandFetch } from '@/lib/api';
-import { Gem, Layers, Tag, Clock3, TrendingDown, ArrowUpRight, Lock, Sparkles, MessageSquareText } from 'lucide-react';
+import { Gem, Layers, Tag, Clock3, TrendingDown, ArrowUpRight, Lock, MessageSquareText } from 'lucide-react';
 
 interface Pattern {
   label: string;
@@ -105,17 +105,21 @@ function LockedIntelligencePreview() {
 function GatheringData({ measuredCount, minRequired }: { measuredCount: number; minRequired: number }) {
   const pct = Math.min(100, Math.round((measuredCount / minRequired) * 100));
   return (
-    <div className="exec-card p-6 sm:p-8 space-y-4">
-      <div className="flex items-center gap-2">
-        <Sparkles className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />
-        <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Still gathering data</h2>
-      </div>
-      <p className="text-body-sm leading-relaxed max-w-lg" style={{ color: 'var(--text-secondary)' }}>
-        Oyinca needs a handful of published, measured posts before any pattern is real rather than a guess.
-        {' '}{measuredCount} of {minRequired} collected so far &mdash; keep publishing and this fills in on its own.
+    <div className="exec-card p-6 sm:p-8 space-y-3">
+      <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Still gathering data</h2>
+      <p className="text-body-sm max-w-lg" style={{ color: 'var(--text-secondary)' }}>
+        Publish {minRequired} posts to unlock performance insights. {measuredCount} of {minRequired} measured.
       </p>
-      <div className="h-2 rounded-full overflow-hidden max-w-xs" style={{ backgroundColor: 'var(--bg-surface-sunken)' }}>
-        <div className="h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: 'var(--accent-secondary)' }} />
+      <div
+        role="progressbar"
+        aria-label="Measured posts"
+        aria-valuemin={0}
+        aria-valuemax={minRequired}
+        aria-valuenow={Math.min(measuredCount, minRequired)}
+        className="h-2 rounded-full overflow-hidden max-w-xs"
+        style={{ backgroundColor: 'var(--bg-surface-sunken)' }}
+      >
+        <div className="h-full rounded-full transition-all duration-500 motion-reduce:transition-none" style={{ width: `${pct}%`, backgroundColor: 'var(--accent-secondary)' }} />
       </div>
     </div>
   );

@@ -5,7 +5,7 @@ interface StatCardProps {
   icon: React.ReactNode;
   label: string;
   value: string;
-  helperText: string;
+  helperText?: string;
   valueColor?: string;
   onExpand?: () => void;
 }
@@ -54,9 +54,11 @@ export default function StatCard({
         <div className="text-numeric text-2xl sm:text-3xl font-bold leading-tight break-words" style={{ color: valueColor }}>
           {numericValue !== null ? <CountUp value={numericValue} /> : value}
         </div>
-        <div className="text-body-sm leading-tight break-words" style={{ color: "var(--text-secondary)" }}>
-          {helperText}
-        </div>
+        {helperText && (
+          <div className="text-body-sm leading-tight break-words" style={{ color: "var(--text-secondary)" }}>
+            {helperText}
+          </div>
+        )}
       </div>
     </div>
   );

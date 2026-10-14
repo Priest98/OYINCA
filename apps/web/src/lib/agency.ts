@@ -196,7 +196,7 @@ export async function getOrgMembers(): Promise<OrgMember[]> {
 /** Presentation metadata for each health state. Kept in one place so the dashboard, clients list and switcher can't drift. */
 export const HEALTH_META: Record<ConnectionHealth, { label: string; tone: 'ok' | 'warn' | 'error' | 'muted' }> = {
   CONNECTED: { label: 'Connected', tone: 'ok' },
-  EXPIRING_SOON: { label: 'Expires soon', tone: 'warn' },
+  EXPIRING_SOON: { label: 'Reconnect soon', tone: 'warn' },
   REAUTH_REQUIRED: { label: 'Reconnect required', tone: 'error' },
   DISCONNECTED: { label: 'Disconnected', tone: 'error' },
   UNKNOWN: { label: 'Status unknown', tone: 'muted' },
@@ -212,10 +212,12 @@ export function healthColor(tone: 'ok' | 'warn' | 'error' | 'muted'): string {
 }
 
 /** Human phrasing for a countdown, derived from the real expiry rather than a fixed string. */
+// Only shown for states that need the person: Oyinca renews short-lived
+// access tokens itself, so a healthy connection carries no countdown. The
+// wording is based on time remaining, not on calendar dates.
 export function expiryLabel(c: PublicConnection): string | null {
   if (c.health === 'REAUTH_REQUIRED') return 'Reconnect required';
-  if (c.daysUntilExpiry == null) return null;
-  if (c.daysUntilExpiry === 0) return 'Expires today';
-  if (c.daysUntilExpiry === 1) return 'Expires tomorrow';
-  return `Expires in ${c.daysUntilExpiry} days`;
+  if (c.health !== 'EXPIRING_SOON' || c.daysUntilExpiry == null) return null;
+  if (c.daysUntilExpiry < 1) return 'Reconnect within a day';
+  return `Reconnect within ${c.daysUntilExpiry + 1} days`;
 }

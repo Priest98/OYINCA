@@ -6,7 +6,7 @@ import { Platform, ConnectionStatus, EngineEventType, TargetStatus } from '@pris
 import * as crypto from 'crypto';
 import { getAppUrl } from '../common/app-url.util';
 import { EntitlementsService } from '../billing/entitlements.service';
-import { deriveConnectionHealth } from './connection-health';
+import { deriveConnectionHealth, withRefreshExpiry } from './connection-health';
 import { AuthService } from '../auth/auth.service';
 import { deriveTikTokCapabilities } from './tiktok-capabilities';
 import { getTikTokProductionStatus, isTikTokDirectPostEnabled } from './tiktok-production-status';
@@ -802,7 +802,7 @@ export class OAuthService {
         tokenExpiresAt: expiresAt,
         grantedScopes,
         status: ConnectionStatus.CONNECTED,
-        metadata: JSON.stringify({ handle, accountType: 'CREATOR', connectedAt: new Date().toISOString(), stats }),
+        metadata: withRefreshExpiry(JSON.stringify({ handle, accountType: 'CREATOR', connectedAt: new Date().toISOString(), stats }), tokenData.refresh_expires_in),
       },
       create: {
         brandId,
@@ -813,7 +813,7 @@ export class OAuthService {
         tokenExpiresAt: expiresAt,
         grantedScopes,
         status: ConnectionStatus.CONNECTED,
-        metadata: JSON.stringify({ handle, accountType: 'CREATOR', connectedAt: new Date().toISOString(), stats }),
+        metadata: withRefreshExpiry(JSON.stringify({ handle, accountType: 'CREATOR', connectedAt: new Date().toISOString(), stats }), tokenData.refresh_expires_in),
       },
     });
 
@@ -854,12 +854,13 @@ export class OAuthService {
       throw new BadRequestException('TikTok token refresh failed.');
     }
 
-    const { access_token, refresh_token, expires_in } = await tokenRes.json();
+    const { access_token, refresh_token, expires_in, refresh_expires_in } = await tokenRes.json();
     const expiresAt = expires_in ? new Date(Date.now() + expires_in * 1000) : null;
 
     await this.prisma.socialAccount.update({
       where: { id: accountId },
       data: {
+        metadata: withRefreshExpiry(account.metadata, refresh_expires_in),
         accessToken: this.encryption.encrypt(access_token),
         refreshToken: refresh_token ? this.encryption.encrypt(refresh_token) : account.refreshToken,
         tokenExpiresAt: expiresAt,

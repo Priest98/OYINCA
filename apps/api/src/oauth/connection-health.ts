@@ -47,15 +47,70 @@ export interface ConnectionHealthResult {
  * the token itself, so it is impossible to accidentally leak a credential
  * through this path.
  */
+/**
+ * Refresh-token expiry recorded in SocialAccount.metadata (`refreshExpiresAt`)
+ * from the platform's own `refresh_expires_in`. Null when the platform never
+ * reported one; never invented.
+ */
+export function readRefreshExpiresAt(metadata: string | null | undefined): Date | null {
+  if (!metadata) return null;
+  try {
+    const value = JSON.parse(metadata)?.refreshExpiresAt;
+    const date = typeof value === 'string' ? new Date(value) : null;
+    return date && !Number.isNaN(date.getTime()) ? date : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Merges the platform-reported refresh-token lifetime into metadata JSON. */
+export function withRefreshExpiry(metadata: string | null | undefined, refreshExpiresInSeconds: unknown, now: Date = new Date()): string | null {
+  const seconds = Number(refreshExpiresInSeconds);
+  if (!Number.isFinite(seconds) || seconds <= 0) return metadata ?? null;
+  let base: Record<string, unknown> = {};
+  try {
+    const parsed = metadata ? JSON.parse(metadata) : {};
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) base = parsed;
+  } catch {
+    base = {};
+  }
+  base.refreshExpiresAt = new Date(now.getTime() + seconds * 1000).toISOString();
+  return JSON.stringify(base);
+}
+
 export function deriveConnectionHealth(conn: {
   status: ConnectionStatus;
   tokenExpiresAt: Date | null;
   refreshToken?: string | null;
+  metadata?: string | null;
 }, now: Date = new Date()): ConnectionHealthResult {
   // An explicitly EXPIRED row is authoritative: something (a failed publish,
   // a refresh attempt) already established the connection is dead.
   if (conn.status === ConnectionStatus.EXPIRED) {
     return { health: 'REAUTH_REQUIRED', daysUntilExpiry: null, expiresAt: conn.tokenExpiresAt, needsReauth: true };
+  }
+
+  // With a refresh token, the short-lived access token (TikTok: 24 hours)
+  // is renewed automatically before publishing and by the scheduled refresh,
+  // so its expiry is never something the user must act on. Comparing that
+  // 24-hour lifetime against a multi-day warning window made every TikTok
+  // connection permanently "expiring". What can force a reconnect is the
+  // refresh token itself expiring, or a refresh being rejected (which marks
+  // the row EXPIRED, handled above).
+  if (conn.refreshToken) {
+    const refreshExpiresAt = readRefreshExpiresAt(conn.metadata);
+    if (!refreshExpiresAt) {
+      return { health: 'CONNECTED', daysUntilExpiry: null, expiresAt: null, needsReauth: false };
+    }
+    const refreshMsRemaining = refreshExpiresAt.getTime() - now.getTime();
+    if (refreshMsRemaining <= 0) {
+      return { health: 'REAUTH_REQUIRED', daysUntilExpiry: 0, expiresAt: refreshExpiresAt, needsReauth: true };
+    }
+    const refreshDays = Math.floor(refreshMsRemaining / (1000 * 60 * 60 * 24));
+    if (refreshDays < EXPIRY_WARNING_DAYS) {
+      return { health: 'EXPIRING_SOON', daysUntilExpiry: refreshDays, expiresAt: refreshExpiresAt, needsReauth: true };
+    }
+    return { health: 'CONNECTED', daysUntilExpiry: refreshDays, expiresAt: refreshExpiresAt, needsReauth: false };
   }
 
   if (!conn.tokenExpiresAt) {
@@ -67,27 +122,15 @@ export function deriveConnectionHealth(conn: {
   const msRemaining = conn.tokenExpiresAt.getTime() - now.getTime();
 
   if (msRemaining <= 0) {
-    // Short-lived access tokens (TikTok: 24 hours) routinely lapse between
-    // publishes. With a refresh token Oyinca renews them on the next publish
-    // or scheduled refresh, so this is not a reconnect. A refresh that is
-    // actually rejected marks the row EXPIRED, which is handled above.
-    if (conn.refreshToken) {
-      return { health: 'CONNECTED', daysUntilExpiry: null, expiresAt: conn.tokenExpiresAt, needsReauth: false };
-    }
+    // No refresh token: a lapsed access token can only be fixed by the user.
     return { health: 'REAUTH_REQUIRED', daysUntilExpiry: 0, expiresAt: conn.tokenExpiresAt, needsReauth: true };
   }
 
   const daysUntilExpiry = Math.floor(msRemaining / (1000 * 60 * 60 * 24));
 
-  if (daysUntilExpiry <= EXPIRY_WARNING_DAYS) {
-    // A refresh token means Oyinca may be able to renew this without the user,
-    // so it is a warning rather than a hard "you must reconnect".
-    return {
-      health: 'EXPIRING_SOON',
-      daysUntilExpiry,
-      expiresAt: conn.tokenExpiresAt,
-      needsReauth: !conn.refreshToken,
-    };
+  if (daysUntilExpiry < EXPIRY_WARNING_DAYS) {
+    // No refresh token, so the user must reconnect before this expires.
+    return { health: 'EXPIRING_SOON', daysUntilExpiry, expiresAt: conn.tokenExpiresAt, needsReauth: true };
   }
 
   return { health: 'CONNECTED', daysUntilExpiry, expiresAt: conn.tokenExpiresAt, needsReauth: false };

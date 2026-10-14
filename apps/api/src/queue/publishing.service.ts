@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
-import { deriveConnectionHealth } from '../oauth/connection-health';
+import { deriveConnectionHealth, withRefreshExpiry } from '../oauth/connection-health';
 import { EncryptionService, isCredentialDecryptionError } from '../encryption/encryption.service';
 import { StorageService } from '../storage/storage.service';
 import { MediaOptimizationService } from '../media-optimization/media-optimization.service';
@@ -298,7 +298,7 @@ export class PublishingService {
    * the real platform API call is always the final source of truth.
    */
   async ensureFreshAccessToken(
-    account: { id: string; platform: Platform; accessToken: string; refreshToken: string | null; tokenExpiresAt: Date | null },
+    account: { id: string; platform: Platform; accessToken: string; refreshToken: string | null; tokenExpiresAt: Date | null; metadata?: string | null },
     force: boolean = false,
   ): Promise<string> {
     const nearingExpiry =
@@ -348,6 +348,7 @@ export class PublishingService {
           accessToken: this.encryption.encrypt(accessToken),
           refreshToken: data.refresh_token ? this.encryption.encrypt(data.refresh_token) : account.refreshToken,
           tokenExpiresAt: data.expires_in ? new Date(Date.now() + data.expires_in * 1000) : null,
+          ...(account.metadata !== undefined ? { metadata: withRefreshExpiry(account.metadata, data.refresh_expires_in) } : {}),
           status: ConnectionStatus.CONNECTED,
         },
       });
@@ -413,6 +414,7 @@ export class PublishingService {
               accessToken: this.encryption.encrypt(data.access_token),
               refreshToken: data.refresh_token ? this.encryption.encrypt(data.refresh_token) : account.refreshToken,
               tokenExpiresAt: data.expires_in ? new Date(Date.now() + data.expires_in * 1000) : null,
+              metadata: withRefreshExpiry(account.metadata, data.refresh_expires_in),
               status: ConnectionStatus.CONNECTED,
             },
           });

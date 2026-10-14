@@ -17,6 +17,10 @@ A `SocialAccount` with `CONNECTED` status and valid granted scopes is a mounted 
 - `TIKTOK_DIRECT_POST_ENABLED` is an external approval gate and defaults closed. When false, `video.upload` sends content to TikTok for creator completion; `SEND_TO_USER_INBOX` is not publication success.
 - `TIKTOK_CONTENT_AUDITED` controls public visibility only after Direct Post is enabled; it is also an external approval fact. While false, only `SELF_ONLY` is accepted.
 
+## Connection health
+
+`connection-health.ts` derives health on read. With a refresh token, the short-lived access token (TikTok: 24 hours) is renewed automatically, so its expiry is never shown as a warning. Warnings come only from the refresh-token expiry that TikTok reports (`refresh_expires_in`, stored as `metadata.refreshExpiresAt` on connect and every refresh) or from a rejected refresh (row marked `EXPIRED`). Without a refresh token, the access-token expiry is what the user must act on.
+
 ## TikTok Direct Post settings
 
 `tiktok-post-settings.ts` is the single owner of TikTok's Direct Post UX rules (pure functions). Flow:

@@ -8,7 +8,12 @@ interface GlassmorphicToggleProps {
   ariaLabel?: string;
 }
 
-/** A compact, theme-aware switch. The public API stays stable for callers. */
+/**
+ * A conventional switch. The button itself is the 44px touch target and is
+ * transparent; the visible 44×24 track sits inside it. Previously the track
+ * was the button, so the 44px touch-target minimum stretched it into a
+ * near-circle. The public API is unchanged for callers.
+ */
 export default function GlassmorphicToggle({
   checked,
   onChange,
@@ -21,27 +26,25 @@ export default function GlassmorphicToggle({
       aria-checked={checked}
       aria-label={ariaLabel}
       onClick={() => onChange(!checked)}
-      className="relative inline-flex items-center cursor-pointer select-none transition-colors duration-200 focus:outline-none touch-target"
-      style={{
-        width: "48px",
-        height: "28px",
-        padding: "2px",
-        borderRadius: "9999px",
-        backgroundColor: checked ? "var(--action-secondary)" : "var(--surface-recessed)",
-        border: "1px solid var(--border-interactive)",
-      }}
+      className="touch-target shrink-0 cursor-pointer select-none rounded-[var(--radius-md)]"
     >
       <span
         aria-hidden="true"
-        className="absolute top-[2px] left-[2px] rounded-full transition-transform duration-200 pointer-events-none"
+        className="relative inline-block h-6 w-11 rounded-full border transition-colors duration-200 motion-reduce:transition-none"
         style={{
-          width: "22px",
-          height: "22px",
-          transform: checked ? "translateX(20px)" : "translateX(0px)",
-          backgroundColor: "var(--surface-raised)",
-          boxShadow: "var(--elevation-1)",
+          backgroundColor: checked ? "var(--accent-success)" : "var(--surface-recessed)",
+          borderColor: checked ? "var(--accent-success)" : "var(--border-interactive)",
         }}
-      />
+      >
+        <span
+          className="absolute top-1/2 left-0.5 h-5 w-5 rounded-full transition-transform duration-200 motion-reduce:transition-none"
+          style={{
+            transform: `translate(${checked ? "20px" : "0px"}, -50%)`,
+            backgroundColor: "var(--bg-surface-raised)",
+            boxShadow: "0 1px 2px rgba(10, 25, 49, 0.25)",
+          }}
+        />
+      </span>
     </button>
   );
 }

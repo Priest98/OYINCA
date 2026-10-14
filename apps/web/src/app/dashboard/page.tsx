@@ -6,6 +6,7 @@ import StatCard from "@/components/ui/StatCard";
 import Badge from "@/components/ui/Badge";
 import EmptyState from "@/components/ui/EmptyState";
 import EngineWorkflowVisualization from "@/components/engine/EngineWorkflowVisualization";
+import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import { brandFetch, getCurrentUser } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { useDashboardData } from '@/lib/DashboardDataContext';
@@ -16,9 +17,7 @@ import {
   CheckCircle2,
   Clock,
   ArrowUpRight,
-  ShieldCheck,
-  Zap,
-  Pause,
+  ChevronRight,
   Radio,
   Folder,
   CalendarClock,
@@ -88,8 +87,6 @@ export default function DashboardPage() {
   const [insights, setInsights] = useState<CalendarInsightsData | null>(null);
   const [performance, setPerformance] = useState<PerformanceSummary | LockedPerformanceSummary | null>(null);
 
-  const engineState = bootstrap?.engine.state;
-  const approvalMode = bootstrap?.engine.approvalMode;
   const pendingPosts = bootstrap?.stats.pendingPreview ?? [];
   const pendingCount = bootstrap?.stats.needsApprovalCount ?? 0;
   const scheduledCount = bootstrap?.stats.scheduledCount ?? 0;
@@ -168,20 +165,6 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant={engineState === 'ACTIVE' ? 'success' : 'neutral'}>
-              <span className="flex items-center space-x-1.5">
-                {engineState === 'ACTIVE' ? <Zap className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-                <span>{bootstrapLoading ? 'Loading status' : engineState === 'ACTIVE' ? 'Oyinca Active' : 'Oyinca Paused'}</span>
-              </span>
-            </Badge>
-            <Badge variant={approvalMode === 'AUTO' ? 'warning' : 'purple'}>
-              <span className="flex items-center space-x-1.5">
-                <ShieldCheck className="h-3 w-3" />
-                <span>{bootstrapLoading ? 'Loading mode' : approvalMode === 'AUTO' ? 'Auto Approval' : 'Manual Approval'}</span>
-              </span>
-            </Badge>
-          </div>
         </div>
       </div>
 
@@ -229,10 +212,9 @@ export default function DashboardPage() {
         />
       </div>
 
-      <details className="exec-card p-5">
-        <summary className="touch-target cursor-pointer font-semibold">Publishing workflow</summary>
+      <CollapsibleSection title="Publishing workflow">
         <EngineWorkflowVisualization />
-      </details>
+      </CollapsibleSection>
 
       {/* "Performance This Week" -- real week-over-week engagement growth
           computed from PostPerformance snapshots (see
@@ -377,11 +359,16 @@ export default function DashboardPage() {
 
         <motion.aside variants={itemVariants} className="lg:col-span-4 space-y-4">
           <div className="exec-card p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>TikTok Connection</h3>
-                <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>Where Oyinca publishes for you</p>
-              </div>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-h3 min-w-0" style={{ color: 'var(--text-primary)' }}>TikTok</h3>
+              {tiktokAccounts.length > 0 && <Link
+                href="/dashboard/integrations"
+                className="inline-flex items-center gap-1 shrink-0 min-h-[44px] px-3 rounded-[var(--radius-md)] text-body-sm font-semibold border"
+                style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+              >
+                Manage
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </Link>}
             </div>
 
             {(() => {
@@ -438,12 +425,6 @@ export default function DashboardPage() {
               </div>
             )}
 
-            <div className="pt-4 border-t flex items-center justify-between text-body-sm" style={{ borderColor: 'var(--card-border)' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>{mediaCount} media assets</span>
-              <Link href="/dashboard/integrations" className="link-neutral text-body-sm font-semibold hover:underline">
-                Manage →
-              </Link>
-            </div>
           </div>
 
           {/* Plan-aware widget: Free gets usage bars + an upgrade nudge,
