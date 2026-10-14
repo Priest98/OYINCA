@@ -159,7 +159,10 @@ export default function ApprovalQueuePage() {
   /** The TikTok account a post will publish to, if TikTok is a target. */
   const tiktokAccountFor = (post: QueuePost, editing: boolean): string | null => {
     if (editing) return editPlatforms.has('TIKTOK') ? accountFor('TIKTOK')?.id ?? null : null;
-    const target = post.targets?.find((t) => t.platform === 'TIKTOK');
+    // A post prepared before any platform was connected has no targets;
+    // approval attaches the brand's connected accounts, so show TikTok's.
+    if (!post.targets?.length) return accountFor('TIKTOK')?.id ?? null;
+    const target = post.targets.find((t) => t.platform === 'TIKTOK');
     if (!target) return null;
     return target.socialAccountId || accountFor('TIKTOK')?.id || null;
   };

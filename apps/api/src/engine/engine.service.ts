@@ -1111,6 +1111,8 @@ export class EngineService {
 
     if (overrides?.targets && overrides.targets.length > 0) {
       await this.replaceTargets(brandId, postId, overrides.targets);
+    } else {
+      await this.attachConnectedTargetsIfNone(brandId, postId);
     }
 
     // Preflight: catch the same problems publishOne() would eventually hit
@@ -1366,6 +1368,26 @@ export class EngineService {
     // nothing to re-enqueue since there's no queue anymore.
 
     return updated;
+  }
+
+  /**
+   * A post prepared while no platform was connected has no targets. When the
+   * person approves it after connecting one, attach this brand's connected
+   * accounts (the same rule the publish sweep applies to target-less posts)
+   * instead of refusing with "no platform selected". Brand-scoped.
+   */
+  private async attachConnectedTargetsIfNone(brandId: string, postId: string): Promise<void> {
+    const existing = await this.prisma.postTarget.count({ where: { postId, post: { brandId } } });
+    if (existing > 0) return;
+    const connected = await this.prisma.socialAccount.findMany({
+      where: { brandId, status: ConnectionStatus.CONNECTED },
+      select: { id: true, platform: true },
+    });
+    if (connected.length === 0) return; // preflight explains what to connect
+    await this.prisma.postTarget.createMany({
+      data: connected.map((account) => ({ postId, socialAccountId: account.id, platform: account.platform, status: TargetStatus.PENDING })),
+      skipDuplicates: true,
+    });
   }
 
   /**

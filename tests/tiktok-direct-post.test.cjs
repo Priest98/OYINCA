@@ -284,3 +284,19 @@ test('TikTok connect failures show actionable reasons but never provider interna
   assert.match(shown, /We could not connect your TikTok account/);
   assert.doesNotMatch(shown, /invalid_client|log_id|token exchange/);
 });
+
+test('approving a post prepared before any platform was connected attaches the connected accounts', async () => {
+  const created = [];
+  const fake = { prisma: {
+    postTarget: {
+      count: async ({ where }) => { assert.equal(where.post.brandId, 'brand-1', 'tenant scoped'); return created.length; },
+      createMany: async ({ data }) => { created.push(...data); return { count: data.length }; },
+    },
+    socialAccount: { findMany: async ({ where }) => { assert.equal(where.brandId, 'brand-1'); assert.equal(where.status, 'CONNECTED'); return [{ id: 'acc-1', platform: 'TIKTOK' }]; } },
+  } };
+  const attach = EngineService.prototype.attachConnectedTargetsIfNone;
+  await attach.call(fake, 'brand-1', 'post-1');
+  assert.deepEqual(created, [{ postId: 'post-1', socialAccountId: 'acc-1', platform: 'TIKTOK', status: 'PENDING' }]);
+  await attach.call(fake, 'brand-1', 'post-1');
+  assert.equal(created.length, 1, 'existing targets are left alone');
+});
