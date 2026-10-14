@@ -35,8 +35,11 @@ clears the reservation marker and retains the consumed usage.
 
 - Apply `20261001120000_media_processing_state`, then
   `20261004120000_media_ai_reservation`, before deploying this code.
-- Configure QSTASH_TOKEN, CRON_SECRET, and the public APP_URL. None of the first
-  two values are present in the inspected local environment files.
+- Configure QSTASH_TOKEN, CRON_SECRET, and the public APP_URL. QStash tokens are
+  region-specific: set QSTASH_URL (for example `https://qstash-us-east-1.upstash.io`)
+  when the token is not from the EU default region. When dispatch fails, manual
+  retries and the recovery sweep run the bounded pipeline inline, and the
+  scheduler health row reports DEGRADED with the QStash rejection reason.
 - Configure a QStash schedule calling `/api/cron/process-media` every minute
   with the forwarded cron secret. The daily Vercel cron remains a backstop;
   this change does not prove or create a live schedule.
