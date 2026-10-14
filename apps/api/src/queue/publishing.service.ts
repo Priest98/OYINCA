@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { deriveConnectionHealth } from '../oauth/connection-health';
-import { EncryptionService } from '../encryption/encryption.service';
+import { EncryptionService, isCredentialDecryptionError } from '../encryption/encryption.service';
 import { StorageService } from '../storage/storage.service';
 import { MediaOptimizationService } from '../media-optimization/media-optimization.service';
 import { Platform, TargetStatus, PostStatus, MediaStatus, EngineEventType, ConnectionStatus } from '@prisma/client';
@@ -173,6 +173,19 @@ export class PublishingService {
                 !!t.claimedAt && t.claimedAt.getTime() < Date.now() - STALE_CLAIM_MS),
           );
       for (const t of pendingTargets) targetIds.push(t.id);
+
+      // A post can be left PUBLISHING/SCHEDULED after every target already
+      // reached a terminal state (for example a function killed between the
+      // target update and finalization). Nothing is pending, so without this
+      // it is re-selected on every pass forever and never resolves.
+      if (post.targets.length > 0 && pendingTargets.length === 0) {
+        const unresolved = post.targets.some((t) => t.status === TargetStatus.PENDING || t.status === TargetStatus.PUBLISHING);
+        if (!unresolved) {
+          await this.finalizeIfComplete(post.id, post.targets[0].platform, null).catch((error: any) => {
+            this.logger.warn(`Could not finalize post ${post.id}: ${error?.message || error}`);
+          });
+        }
+      }
     }
 
     // Execute phase: PUBLISH_CONCURRENCY workers pulling from a shared
@@ -328,9 +341,81 @@ export class PublishingService {
       this.logger.log(`TikTok access token auto-refreshed for account ${account.id} -- publishing continues with no manual reconnect needed.`);
       return accessToken;
     } catch (error: any) {
+      if (isCredentialDecryptionError(error)) throw error;
       this.logger.warn(`TikTok auto-refresh threw for account ${account.id}: ${error?.message || error} -- using existing token.`);
       return this.encryption.decrypt(account.accessToken);
     }
+  }
+
+  /**
+   * Scheduled renewal of TikTok connections. TikTok access tokens last 24
+   * hours and are otherwise only refreshed at publish time, so a revoked or
+   * unreadable credential was invisible until a post failed. This renews any
+   * token expiring within a day and marks the connection EXPIRED only when
+   * TikTok rejects the refresh token or the stored value cannot be decrypted.
+   * Transient network or 5xx failures leave the row untouched.
+   */
+  async refreshTikTokConnections(): Promise<{ checked: number; refreshed: number; expired: number; deferred: number }> {
+    const clientKey = process.env.TIKTOK_CLIENT_KEY;
+    const clientSecret = process.env.TIKTOK_CLIENT_SECRET;
+    const soon = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const accounts = await this.prisma.socialAccount.findMany({
+      where: {
+        platform: Platform.TIKTOK,
+        status: ConnectionStatus.CONNECTED,
+        refreshToken: { not: null },
+        OR: [{ tokenExpiresAt: null }, { tokenExpiresAt: { lte: soon } }],
+      },
+      take: 50,
+    });
+    let refreshed = 0;
+    let expired = 0;
+    let deferred = 0;
+    for (const account of accounts) {
+      let refreshToken: string;
+      try {
+        refreshToken = this.encryption.decrypt(account.refreshToken!);
+      } catch {
+        await this.prisma.socialAccount.update({ where: { id: account.id }, data: { status: ConnectionStatus.EXPIRED } });
+        expired++;
+        continue;
+      }
+      if (!clientKey || !clientSecret) {
+        deferred++;
+        continue;
+      }
+      try {
+        const response = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+          method: 'POST',
+          signal: AbortSignal.timeout(10_000),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, grant_type: 'refresh_token', refresh_token: refreshToken }),
+        });
+        const data: any = await response.json().catch(() => ({}));
+        if (response.ok && data?.access_token) {
+          await this.prisma.socialAccount.update({
+            where: { id: account.id },
+            data: {
+              accessToken: this.encryption.encrypt(data.access_token),
+              refreshToken: data.refresh_token ? this.encryption.encrypt(data.refresh_token) : account.refreshToken,
+              tokenExpiresAt: data.expires_in ? new Date(Date.now() + data.expires_in * 1000) : null,
+              status: ConnectionStatus.CONNECTED,
+            },
+          });
+          refreshed++;
+        } else if (data?.error === 'invalid_grant' || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
+          await this.prisma.socialAccount.update({ where: { id: account.id }, data: { status: ConnectionStatus.EXPIRED } });
+          this.logger.warn(`TikTok refresh rejected for account ${account.id} (HTTP ${response.status}); marked for reconnect.`);
+          expired++;
+        } else {
+          deferred++;
+        }
+      } catch (error: any) {
+        this.logger.warn(`TikTok refresh deferred for account ${account.id}: ${error?.message || error}`);
+        deferred++;
+      }
+    }
+    return { checked: accounts.length, refreshed, expired, deferred };
   }
 
   /**
@@ -618,7 +703,9 @@ export class PublishingService {
         await this.finalizeIfComplete(target.postId, target.platform, providerPostId, mediaAsset.id);
       }
     } catch (error: any) {
-      const message = error?.message || 'Publish failed for an unknown reason.';
+      const message = isCredentialDecryptionError(error)
+        ? `Your ${target.platform} connection needs to be reconnected before this post can publish. Reconnect it in Integrations, then retry this post.`
+        : error?.message || 'Publish failed for an unknown reason.';
       this.logger.error(`Publish failed for target ${target.id} (${target.platform}): ${message}`);
 
       // attemptCount was incremented by the atomic claim above, so it is the
@@ -630,7 +717,17 @@ export class PublishingService {
         select: { attemptCount: true },
       });
       const attemptsSoFar = claimed?.attemptCount ?? 1;
-      const isTerminal = attemptsSoFar >= MAX_PUBLISH_ATTEMPTS;
+      // An undecryptable credential cannot succeed on retry: the stored token
+      // was written with a different ENCRYPTION_SECRET. Flag the connection so
+      // the UI asks for a reconnect, and stop retrying immediately.
+      const credentialUnreadable = isCredentialDecryptionError(error);
+      if (credentialUnreadable) {
+        await this.prisma.socialAccount.update({
+          where: { id: target.socialAccountId },
+          data: { status: ConnectionStatus.EXPIRED },
+        }).catch(() => {});
+      }
+      const isTerminal = credentialUnreadable || attemptsSoFar >= MAX_PUBLISH_ATTEMPTS;
 
       await this.prisma.$transaction([
         // Releasing the claim: PENDING makes it eligible for the next cron

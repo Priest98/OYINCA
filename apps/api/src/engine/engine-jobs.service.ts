@@ -39,7 +39,7 @@ export class EngineJobsService {
    * MediaAsset is the durable job record; EngineService owns the atomic
    * PENDING/stale-PROCESSING claim, so overlapping cron calls remain safe.
    */
-  async processPendingMedia(): Promise<{ found: number; processed: number; failed: number }> {
+  async processPendingMedia(): Promise<{ found: number; processed: number; failed: number; processedInline: number; lastDispatchError?: string }> {
     const staleBefore = new Date(Date.now() - 2 * 60 * 1000);
     // Reconcile even exhausted and linked jobs, which must never generate again.
     const interrupted = await this.prisma.mediaAsset.findMany({
@@ -76,16 +76,34 @@ export class EngineJobsService {
 
     let processed = 0;
     let failed = 0;
+    let lastDispatchError: string | undefined;
+    const undispatched: string[] = [];
     await Promise.all(jobs.map(async (job) => {
       try {
         await dispatchMediaProcessing(job.id);
         processed++;
       } catch (error: any) {
         failed++;
-        this.logger.warn(`Pending-media recovery failed for ${job.id}: ${error?.message || error}`);
+        undispatched.push(job.id);
+        lastDispatchError = error?.message || String(error);
+        this.logger.warn(`Pending-media recovery failed for ${job.id}: ${lastDispatchError}`);
       }
     }));
-    return { found: jobs.length, processed, failed };
+
+    // When the queue itself is unavailable (misconfigured token/region,
+    // quota), re-dispatching the same rows every run can never make progress.
+    // Process the oldest undispatched upload inline so the backlog still
+    // drains, one bounded pipeline per invocation.
+    let processedInline = 0;
+    if (undispatched.length > 0) {
+      try {
+        const outcome = await this.processOneMedia(undispatched[0]);
+        if (!('skipped' in outcome)) processedInline = 1;
+      } catch (error: any) {
+        this.logger.warn(`Inline media processing failed for ${undispatched[0]}: ${error?.message || error}`);
+      }
+    }
+    return { found: jobs.length, processed, failed, processedInline, ...(lastDispatchError ? { lastDispatchError } : {}) };
   }
 
   async processOneMedia(id: string) {

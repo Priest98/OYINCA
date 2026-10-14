@@ -89,11 +89,15 @@ export class HealthEngineService {
   /** Persists the outcome of a QStash/Vercel scheduled operation in the
    * same health history used by the admin operations panel. */
   async recordSchedulerRun(subsystem: string, startedAt: number, result?: unknown, error?: unknown): Promise<void> {
+    // A run that completes but reports failed items (e.g. every media
+    // dispatch rejected) is not healthy; recording it as OK hid a stuck
+    // pipeline for days.
+    const failedItems = result && typeof result === 'object' ? Number((result as any).failed || 0) : 0;
     await this.persistAndRaise({
       subsystem: `scheduler_${subsystem}`,
-      status: error ? HealthStatus.DOWN : HealthStatus.OK,
+      status: error ? HealthStatus.DOWN : failedItems > 0 ? HealthStatus.DEGRADED : HealthStatus.OK,
       responseTimeMs: Date.now() - startedAt,
-      message: error ? `${subsystem} failed` : `${subsystem} completed`,
+      message: error ? `${subsystem} failed` : failedItems > 0 ? `${subsystem} completed with ${failedItems} failure(s)` : `${subsystem} completed`,
       error: error instanceof Error ? error.message : error ? String(error) : undefined,
       metadata: result && typeof result === 'object' ? result as Record<string, unknown> : undefined,
     });

@@ -67,6 +67,13 @@ export function deriveConnectionHealth(conn: {
   const msRemaining = conn.tokenExpiresAt.getTime() - now.getTime();
 
   if (msRemaining <= 0) {
+    // Short-lived access tokens (TikTok: 24 hours) routinely lapse between
+    // publishes. With a refresh token Oyinca renews them on the next publish
+    // or scheduled refresh, so this is not a reconnect. A refresh that is
+    // actually rejected marks the row EXPIRED, which is handled above.
+    if (conn.refreshToken) {
+      return { health: 'CONNECTED', daysUntilExpiry: null, expiresAt: conn.tokenExpiresAt, needsReauth: false };
+    }
     return { health: 'REAUTH_REQUIRED', daysUntilExpiry: 0, expiresAt: conn.tokenExpiresAt, needsReauth: true };
   }
 

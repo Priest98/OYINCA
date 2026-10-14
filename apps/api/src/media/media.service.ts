@@ -1,4 +1,5 @@
-import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, Logger, Optional } from '@nestjs/common';
+import { EngineService } from '../engine/engine.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { EntitlementsService } from '../billing/entitlements.service';
@@ -41,6 +42,7 @@ export class MediaService {
     private prisma: PrismaService,
     private storage: StorageService,
     private entitlementsService: EntitlementsService,
+    @Optional() private engineService?: EngineService,
   ) {}
 
   /**
@@ -262,7 +264,19 @@ export class MediaService {
       where: { id: assetId, brandId, linkedPostId: null, status: { in: [MediaStatus.PENDING, MediaStatus.FAILED] } },
       data: { status: MediaStatus.PENDING, processingIntent: 'SINGLE', processingStage: 'QUEUED', processingAttempts: 0, processingNextAttemptAt: null, lastErrorMessage: null },
     });
-    if (claim.count) await dispatchMediaProcessing(assetId);
+    if (claim.count) {
+      try {
+        await dispatchMediaProcessing(assetId);
+      } catch (error) {
+        // The queue is unavailable. Run the bounded pipeline in this request
+        // (EngineService enforces its own deadline and atomic claim) instead
+        // of returning a 500 and leaving the upload PENDING until a daily
+        // recovery sweep.
+        this.logger.warn(`QStash dispatch failed for asset ${assetId}; processing inline: ${error instanceof Error ? error.message : error}`);
+        if (!this.engineService) throw error;
+        await this.engineService.handleMediaUploaded({ mediaAssetId: assetId });
+      }
+    }
     const queued = await this.prisma.mediaAsset.findFirst({ where: { id: assetId, brandId } });
     return queued;
   }

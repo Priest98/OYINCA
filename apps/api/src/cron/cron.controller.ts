@@ -145,6 +145,13 @@ export class CronController {
   private async runHealthCheck(authHeader?: string) {
     this.assertAuthorized(authHeader);
     await this.healthEngineService.checkEngineHeartbeat();
+    // Renew short-lived TikTok tokens before evaluating connection health so
+    // the check reflects real reconnect needs, not routine 24h expiry.
+    const tokenRefresh = await this.publishingService.refreshTikTokConnections().catch((error: any) => {
+      this.logger.warn(`TikTok token refresh failed: ${error?.message || error}`);
+      return null;
+    });
+    if (tokenRefresh) this.logger.log(`tiktok-token-refresh: ${JSON.stringify(tokenRefresh)}`);
     const results = await this.healthEngineService.runAll();
     this.logger.log(`health-check: ${JSON.stringify(results.map((r) => ({ subsystem: r.subsystem, status: r.status })))}`);
     return { success: true, results };
