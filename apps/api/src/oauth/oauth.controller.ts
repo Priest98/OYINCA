@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { getAppUrl } from '../common/app-url.util';
 import { UpdateGoogleFolderDto, RefreshAccountDto, RenameAccountDto } from './dto';
-import { AUTH_COOKIE_NAME } from '../common/cookies.util';
+import { AUTH_COOKIE_NAME, OAUTH_NONCE_COOKIE_NAME, parseCookieHeader } from '../common/cookies.util';
 
 @Controller('oauth')
 export class OAuthController {
@@ -85,13 +85,34 @@ export class OAuthController {
   // so it can't carry an Authorization header -- authenticates via the
   // same `?token=` query-param fallback JwtStrategy already supports for
   // the SSE stream (EventSource has the identical constraint).
+  /** Issues the browser-bound nonce for an Instagram/Google round trip. */
+  private issueOAuthNonce(res: any): string {
+    const nonce = this.oauthService.createOAuthNonce();
+    res.cookie(OAUTH_NONCE_COOKIE_NAME, nonce, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      // Lax is sent on the provider's top-level GET redirect back to us.
+      sameSite: 'lax',
+      path: '/api/oauth',
+      maxAge: 15 * 60 * 1000,
+    });
+    return nonce;
+  }
+
+  /** Reads and clears the nonce; an absent cookie yields '' so verification fails closed. */
+  private consumeOAuthNonce(req: any, res: any): string {
+    const nonce = parseCookieHeader(req?.headers?.cookie)[OAUTH_NONCE_COOKIE_NAME] || '';
+    res.clearCookie(OAUTH_NONCE_COOKIE_NAME, { path: '/api/oauth' });
+    return nonce;
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('google/connect')
   async getGoogleConnect(@Req() req: any, @Query('brandId') brandId: string, @Res() res: any) {
     try {
       const targetBrand = brandId || req.user.brandId;
       await this.assertBrandAccess(req.user.id, targetBrand);
-      const authUrl = this.oauthService.getGoogleAuthUrl(targetBrand);
+      const authUrl = this.oauthService.getGoogleAuthUrl(targetBrand, this.issueOAuthNonce(res));
       return res.redirect(authUrl);
     } catch (err: any) {
       // Security audit fix (4.5): err.message used to be reflected straight
@@ -107,6 +128,7 @@ export class OAuthController {
 
   @Get('google/callback')
   async handleGoogleCallback(
+    @Req() req: any,
     @Query('code') code: string,
     @Query('state') state: string,
     @Query('error') error: string,
@@ -125,7 +147,7 @@ export class OAuthController {
     }
 
     try {
-      const result = await this.oauthService.handleGoogleCallback(code, state);
+      const result = await this.oauthService.handleGoogleCallback(code, state, this.consumeOAuthNonce(req, res));
       return res.redirect(
         `${this.appUrl}/dashboard/media?success=true&platform=Google%20Drive&account=${encodeURIComponent(result.accountEmail)}`,
       );
@@ -173,7 +195,7 @@ export class OAuthController {
     try {
       const targetBrand = brandId || req.user.brandId;
       await this.assertBrandAccess(req.user.id, targetBrand);
-      const authUrl = this.oauthService.getInstagramAuthUrl(targetBrand);
+      const authUrl = this.oauthService.getInstagramAuthUrl(targetBrand, this.issueOAuthNonce(res));
       return res.redirect(authUrl);
     } catch (err: any) {
       this.logger.error(`Instagram connect failed: ${err?.message || err}`);
@@ -185,6 +207,7 @@ export class OAuthController {
 
   @Get('instagram/callback')
   async handleInstagramCallback(
+    @Req() req: any,
     @Query('code') code: string,
     @Query('state') state: string,
     @Query('error') error: string,
@@ -204,7 +227,7 @@ export class OAuthController {
     }
 
     try {
-      const result = await this.oauthService.handleInstagramCallback(code, state);
+      const result = await this.oauthService.handleInstagramCallback(code, state, this.consumeOAuthNonce(req, res));
       return res.redirect(
         `${this.appUrl}/dashboard/integrations?success=true&platform=Instagram&account=${encodeURIComponent(result.handle)}`,
       );

@@ -75,10 +75,11 @@ const nestAndPrismaPackages = [
   "sharp",
 ];
 
-// Baseline browser protections for every route. A full Content-Security-
-// Policy is deliberately not set here: the Google Picker, Sentry, PostHog and
-// landing media need an allow-list that should be rolled out in report-only
-// mode first.
+// Baseline browser protections for every route. A Content-Security-Policy
+// is not set here: Next.js 15 did not emit a Report-Only CSP declared in
+// headers() (verified with next start), and an enforced policy needs an
+// allow-list for the Google Picker, Sentry, PostHog and landing media first.
+// Roll it out from middleware in report-only mode.
 const securityHeaders = [
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },

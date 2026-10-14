@@ -135,12 +135,16 @@ export class AiService {
    * gap rather than a plausible-looking guess.
    */
   private logUsage(brandId: string | undefined, userId: string | undefined, prompt: string, completion: string, tokensUsed: number | undefined): void {
+    // Data minimization: cost reporting only needs the call kind, sizes and
+    // tokens. Raw prompts carry brand context and customer content, and raw
+    // completions are already persisted on the posts they produce.
+    const kind = prompt.startsWith('[vision]') ? '[vision]' : '[text]';
     this.prisma.aiUsageLog.create({
       data: {
         brandId: brandId || 'primary_brand',
         userId: userId || 'amai_engine',
-        prompt,
-        completion,
+        prompt: `${kind} ${prompt.length} chars`,
+        completion: `${completion?.length ?? 0} chars`,
         tokensUsed: tokensUsed ?? 0,
       },
     }).catch(() => {});

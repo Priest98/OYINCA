@@ -1,5 +1,6 @@
 import { Controller, Get, NotFoundException, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { Readable } from 'stream';
 
 /**
  * Streams Oyinca's Vercel Blob storage content through the app's own
@@ -68,7 +69,12 @@ export class MediaProxyController {
     // is safe to cache hard at any layer (browser, CDN, TikTok's own
     // fetcher) between here and the origin.
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    const buffer = Buffer.from(await upstream.arrayBuffer());
-    res.send(buffer);
+    const length = upstream.headers.get('content-length');
+    if (length) res.setHeader('Content-Length', length);
+    // Stream rather than buffer: originals can be hundreds of megabytes and
+    // buffering them held the whole file in serverless memory.
+    const body = Readable.fromWeb(upstream.body as any);
+    body.on('error', () => res.destroy());
+    body.pipe(res);
   }
 }

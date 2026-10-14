@@ -18,6 +18,9 @@
 
 export const AUTH_COOKIE_NAME = 'amai_session';
 
+/** One-time nonce binding an Instagram/Google OAuth round trip to the browser that started it. */
+export const OAUTH_NONCE_COOKIE_NAME = 'oy_oauth_nonce';
+
 export function parseCookieHeader(header: string | undefined | null): Record<string, string> {
   const out: Record<string, string> = {};
   if (!header) return out;

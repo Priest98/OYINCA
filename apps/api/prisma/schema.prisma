@@ -97,6 +97,7 @@ model OAuthTransaction {
   user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([provider, expiresAt])
+  @@index([userId], map: "OAuthTransaction_userId_idx")
 }
 
 // Platform-wide admin permission tier, distinct from any organization's
@@ -289,6 +290,7 @@ model UsageRecord {
 
   @@unique([organizationId, metric, periodStart])
   @@index([organizationId, metric], map: "idx_usage_record_org_metric")
+  @@index([subscriptionId], map: "UsageRecord_subscriptionId_idx")
 }
 
 /// Idempotency guard for webhook processing -- payment providers routinely
@@ -416,6 +418,7 @@ model BrainDecision {
   @@index([brandId, createdAt], map: "idx_brain_decision_brand_created")
   @@index([outcome, createdAt], map: "idx_brain_decision_outcome_created")
   @@index([postId], map: "idx_brain_decision_post")
+  @@index([contentAnalysisId], map: "BrainDecision_contentAnalysisId_idx")
 }
 
 /// Cached, structured understanding of one immutable uploaded asset.
@@ -440,6 +443,7 @@ model ContentAnalysis {
 
   @@unique([brandId, mediaAssetId, fingerprint])
   @@index([organizationId, brandId, createdAt], map: "idx_content_analysis_tenant_created")
+  @@index([mediaAssetId], map: "ContentAnalysis_mediaAssetId_idx")
 }
 
 /// Immutable experience/feedback/outcome record. Payloads are structured and
@@ -465,6 +469,7 @@ model BrainEvent {
   @@unique([brandId, idempotencyKey])
   @@index([organizationId, brandId, type, occurredAt], map: "idx_brain_event_tenant_type_time")
   @@index([postId], map: "idx_brain_event_post")
+  @@index([decisionId], map: "BrainEvent_decisionId_idx")
 }
 
 model LearnedInsight {
@@ -525,6 +530,7 @@ model LearningRun {
   brand        Brand        @relation(fields: [brandId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([organizationId, brandId, startedAt], map: "idx_learning_run_tenant_started")
+  @@index([brandId], map: "LearningRun_brandId_idx")
 }
 
 /// The one structural gap flagged in the $1M ARR blueprint's audit: there
@@ -657,6 +663,7 @@ model MemoryEntry {
 
   @@index([brandId, type], map: "idx_memory_entry_brand_type")
   @@index([brandId, active], map: "idx_memory_entry_brand_active")
+  @@index([brainId], map: "MemoryEntry_brainId_idx")
 }
 
 model GrowthSettings {
@@ -769,6 +776,7 @@ model MediaAsset {
   @@index([brandId, folderId, createdAt], map: "idx_media_brand_folder_created")
   @@index([brandId, status], map: "idx_media_brand_status")
   @@index([processingIntent, status, processingNextAttemptAt])
+  @@index([folderId], map: "MediaAsset_folderId_idx")
 }
 
 /// One row per (MediaAsset, platform) pair produced by the Media
@@ -1295,6 +1303,7 @@ model HealthCheckResult {
 
   @@index([subsystem, checkedAt], map: "idx_health_check_subsystem_checked")
   @@index([checkedAt], map: "idx_health_check_checked")
+  @@index([errorGroupId], map: "HealthCheckResult_errorGroupId_idx")
 }
 
 enum Role {
@@ -1455,6 +1464,7 @@ model EarlyAccessSignup {
   @@index([position], map: "idx_early_access_position")
   @@index([email], map: "idx_early_access_email")
   @@index([createdAt], map: "idx_early_access_created")
+  @@index([referredById], map: "EarlyAccessSignup_referredById_idx")
 }
 
 model FoundingCreatorApplication {

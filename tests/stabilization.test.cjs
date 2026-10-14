@@ -288,3 +288,45 @@ test('brain learning skips already-recorded snapshots and stops at its deadline'
   assert.equal(late.deferred, 2);
   assert.equal(late.brandsProcessed, 0);
 });
+
+test('Instagram/Google OAuth state only completes in the browser that started it', async () => {
+  await withEnv({ JWT_SECRET: 'state-secret' }, async () => {
+    const { OAuthService } = require('../apps/api/src/oauth/oauth.service');
+    const service = new OAuthService({}, {}, {}, {}, {});
+    const nonce = service.createOAuthNonce();
+    const state = service.buildState('b1', nonce);
+    assert.equal(service.parseState(state, nonce).brandId, 'b1');
+    assert.throws(() => service.parseState(state, ''), /different browser session/);
+    assert.throws(() => service.parseState(state, service.createOAuthNonce()), /different browser session/);
+    // A state minted without a nonce cannot be used at a callback.
+    assert.throws(() => service.parseState(service.buildState('b1'), ''), /CSRF/);
+  });
+});
+
+test('AI usage logs keep cost data but not prompt or completion text', async () => {
+  const { AiService } = require('../apps/api/src/ai/ai.service');
+  let row;
+  const service = new AiService({ aiUsageLog: { create: ({ data }) => { row = data; return Promise.resolve(); } } }, {});
+  service.logUsage('b1', 'u1', '[vision] Describe this private product launch', 'Secret launch caption', 42);
+  assert.equal(row.prompt, '[vision] 45 chars');
+  assert.equal(row.completion, '21 chars');
+  assert.equal(row.tokensUsed, 42);
+  service.logUsage('b1', 'u1', 'Write a caption', 'ok', 1);
+  assert.match(row.prompt, /^\[text\] /);
+});
+
+test('media proxy streams instead of buffering whole files', () => {
+  const source = fs.readFileSync(path.join(root, 'apps/api/src/media/media-proxy.controller.ts'), 'utf8');
+  assert.doesNotMatch(source, /arrayBuffer\(\)/);
+  assert.match(source, /Readable\.fromWeb/);
+});
+
+test('foreign keys flagged by the advisor are indexed in schema and migration, and functions run next to the database', () => {
+  const schema = fs.readFileSync(path.join(root, 'apps/api/prisma/schema.prisma'), 'utf8');
+  const migration = fs.readFileSync(path.join(root, 'apps/api/prisma/migrations/20261014120000_index_foreign_keys/migration.sql'), 'utf8');
+  for (const name of ['BrainDecision_contentAnalysisId_idx', 'MediaAsset_folderId_idx', 'UsageRecord_subscriptionId_idx']) {
+    assert.match(schema, new RegExp(`map: "${name}"`));
+    assert.match(migration, new RegExp(`CREATE INDEX IF NOT EXISTS "${name}"`));
+  }
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).regions, ['dub1']);
+});

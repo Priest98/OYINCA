@@ -67,13 +67,14 @@ Status codes: **F** fixed and covered by tests · **F\*** fixed, needs deploymen
 | 13 | Medium | `jwt.strategy.ts` | JWT accepted from `?token=` (leaks into logs and Referer); `req.user` carried password and token hashes | Extractor removed; hashes stripped | F |
 | 14 | High | `cron.controller.ts`, `oyinca-brain.service.ts`, `learning.service.ts` | `sync_post_metrics` completed 1/7 days, matching Vercel "Task timed out after 60 seconds". 100 snapshots × brands re-upserted daily over a transatlantic link | Record only new snapshots; least-recently-learned first; shared deadline defers the rest | F |
 | 15 | Medium | `web/src/lib/backendPort.ts` | A Nest boot failure called `process.exit()`, killing the whole Next instance (reproduced locally) | `abortOnError: false`, so the API returns 500 and pages stay up (verified) | F |
-| 16 | Low | `next.config.ts` | No frame, nosniff, referrer or permissions headers; `X-Powered-By` exposed | Added; CSP deferred (needs report-only rollout) | F |
+| 16 | Low | `next.config.ts` | No frame, nosniff, referrer or permissions headers; `X-Powered-By` exposed | Added. CSP not shipped: Next 15 dropped a Report-Only CSP declared in `headers()` (verified locally); do it from middleware | F / D |
 | 17 | High | QStash / `vercel.json` | `publish_due` ran only at ~12:16 UTC each day; Hobby cron is daily | Configure QStash schedules (see checklist) | D |
-| 18 | Medium | Vercel region | Functions run in `iad1`, DB in `eu-west-1`; health `SELECT 1` = 353 ms | Recommend `"regions": ["dub1"]` in `vercel.json` (also closer to Lagos). Not changed: infrastructure decision | D |
+| 18 | Medium | `vercel.json` | Functions run in `iad1`, DB in `eu-west-1`; health `SELECT 1` = 353 ms | `"regions": ["dub1"]` (Dublin, next to the DB and closer to Lagos; Hobby allows one region) | F\* |
 | 19 | Low | `auth.service.ts` | Register returns 409 for existing emails (account enumeration) | Product trade-off. Left as is | D |
-| 20 | Low | `media-proxy.controller.ts` | Buffers whole blobs in memory (up to 500 MB) | Stream instead when video traffic grows | D |
-| 21 | Low | `AiUsageLog` | Stores raw prompts/completions | Already documented privacy follow-up | D |
-| 22 | Low | Instagram/Google OAuth | Stateless HMAC state isn't bound to the browser session (TikTok's is) | Move to `OAuthTransaction` like TikTok | D |
+| 20 | Low | `media-proxy.controller.ts` | Buffered whole blobs in memory (up to 500 MB) | Streams with `Readable.fromWeb` | F |
+| 21 | Low | `ai.service.ts` | `AiUsageLog` stored raw prompts and completions | New rows keep only call kind, sizes and tokens (all the reports use). The 185 existing rows still hold text; redacting them is a data change left for your decision | F |
+| 22 | Medium | `oauth.controller.ts`, `oauth.service.ts` | Instagram/Google state wasn't bound to the browser, so a link could be replayed to connect a victim's account to another workspace | One-time httpOnly nonce cookie, hashed into the signed state and required at callback | F |
+| 23 | Low | `schema.prisma`, migration `20261014120000_index_foreign_keys` | 10 foreign keys without covering indexes (advisor) | Additive `CREATE INDEX IF NOT EXISTS`, modeled in the schema | F\* |
 
 ## Authentication report
 
@@ -106,7 +107,7 @@ All 10 mocked-API browser checks pass against a local production build: landing 
 
 | Check | Baseline | Final |
 |---|---|---|
-| `npm test` (node:test) | 86/86 | **109/109** (+17 regression tests in `tests/stabilization.test.cjs`, plus 6 existing landing-plan-intent tests now in the suite) |
+| `npm test` (node:test) | 86/86 | **113/113** (+21 regression tests in `tests/stabilization.test.cjs`, plus 6 existing landing-plan-intent tests now in the suite) |
 | API typecheck (`tsconfig.build.json`) / `nest build` | pass / pass | pass / pass |
 | Web typecheck / `next build` | pass / pass, sharp warning | pass / **pass, 0 warnings** |
 | Browser checks (`tests/e2e/*.cjs`) | 8/10 once env issues were removed (2 stale) | **10/10** |
@@ -121,6 +122,7 @@ All 10 mocked-API browser checks pass against a local production build: landing 
 | `20260921153000_add_welcome_email_sent_at` | Already applied in prod; file restored (checksum-identical) |
 | `20261014100000_lock_down_supabase_data_api` | **Applied to prod manually**; idempotent, so `migrate deploy` re-runs and records it |
 | `20261014110000_user_session_version` | Pending. Additive `ADD COLUMN IF NOT EXISTS`; `vercel-build` runs `migrate deploy` before building |
+| `20261014120000_index_foreign_keys` | Pending. Additive `CREATE INDEX IF NOT EXISTS` on small tables |
 
 ## Environment checklist (no values shown)
 
@@ -129,10 +131,10 @@ All 10 mocked-API browser checks pass against a local production build: landing 
 3. **`SUPABASE_SERVICE_ROLE_KEY`** and **`SUPABASE_URL`** (optional, server-only): restore instant live activity. Without them the activity stream polls every 4s.
 4. **`ENCRYPTION_SECRET_PREVIOUS`:** set this only if you still have the production secret used before 30 Sep. Neither local `.env` secret matches any stored token. Otherwise, reconnect the TikTok account connected on 28 Aug.
 5. **Payments:** `STRIPE_*` and/or `PAYSTACK_*` keys plus active `PlanPrice` rows before selling paid plans.
-6. Optional: `"regions": ["dub1"]` in `vercel.json` (#18).
+6. After deploying, check in Vercel that functions now run in `dub1` (#18).
 
 ## Prioritized remaining work
 
 1. **Blockers:** deploy this branch; QStash region and schedules (1–2); payments (5); reconnect the affected TikTok account and retry its failed posts.
-2. **High:** set the Vercel region; run one real signup/verification round trip and one authenticated dashboard pass on production; confirm the 3 comp subscriptions.
-3. **Lower:** bind Instagram/Google OAuth state to `OAuthTransaction`; stream the media proxy; CSP in report-only mode; trim `AiUsageLog`; adopt Prettier in one isolated commit; index the 10 flagged foreign keys as data grows.
+2. **High:** run one real signup/verification round trip and one authenticated dashboard pass on production; confirm the 3 comp subscriptions.
+3. **Lower:** CSP from middleware in report-only mode; decide whether to redact the existing `AiUsageLog` text; adopt Prettier in one isolated commit.

@@ -3,6 +3,9 @@
   "framework": "nextjs",
   "buildCommand": "npm run vercel-build",
   "outputDirectory": "apps/web/.next",
+  "regions": [
+    "dub1"
+  ],
   "crons": [
     {
       "path": "/api/cron/publish-due",

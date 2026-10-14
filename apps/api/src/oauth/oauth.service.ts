@@ -49,8 +49,17 @@ export class OAuthService {
   // ─────────────────────────────────────────────────────────────
 
   /** Build an opaque CSRF state token that binds brandId + timestamp */
-  private buildState(brandId: string): string {
-    const payload = JSON.stringify({ brandId, ts: Date.now() });
+  /** Fresh random nonce for an OAuth round trip; the caller stores it in an httpOnly cookie. */
+  createOAuthNonce(): string {
+    return crypto.randomBytes(24).toString('base64url');
+  }
+
+  private hashNonce(nonce: string): string {
+    return crypto.createHash('sha256').update(nonce).digest('hex');
+  }
+
+  private buildState(brandId: string, nonce?: string): string {
+    const payload = JSON.stringify({ brandId, ts: Date.now(), ...(nonce ? { n: this.hashNonce(nonce) } : {}) });
     const signature = crypto.createHmac('sha256', process.env.JWT_SECRET as string)
       .update(payload)
       .digest('hex');
@@ -85,7 +94,7 @@ export class OAuthService {
    * Fix: verify-or-reject, no unsigned fallback. A missing/malformed/
    * mismatched signature now always throws BadRequestException.
    */
-  private parseState(stateStr: string): { brandId: string } {
+  private parseState(stateStr: string, nonce?: string): { brandId: string } {
     let decoded: string;
     try {
       decoded = Buffer.from(stateStr, 'base64url').toString('utf8');
@@ -119,6 +128,18 @@ export class OAuthService {
     if (!parsedPayload.brandId || typeof parsedPayload.brandId !== 'string') {
       throw new BadRequestException('Invalid OAuth state. CSRF verification failed.');
     }
+    // Bind the callback to the browser that started the flow. Without this a
+    // signed state could be replayed into a victim's browser so that the
+    // victim's social account is connected to the attacker's workspace.
+    if (typeof parsedPayload.n === 'string') {
+      const expectedNonce = Buffer.from(parsedPayload.n, 'hex');
+      const providedNonce = Buffer.from(nonce ? this.hashNonce(nonce) : '', 'hex');
+      if (expectedNonce.length !== providedNonce.length || !crypto.timingSafeEqual(expectedNonce, providedNonce)) {
+        throw new BadRequestException('This connection was started in a different browser session. Please start the connection again.');
+      }
+    } else if (nonce !== undefined) {
+      throw new BadRequestException('Invalid OAuth state. CSRF verification failed.');
+    }
     // A signed state is only meant to survive one consent round trip.
     const issuedAt = Number(parsedPayload.ts);
     if (!Number.isFinite(issuedAt) || Date.now() - issuedAt > OAUTH_STATE_TTL_MS || issuedAt - Date.now() > 60_000) {
@@ -144,7 +165,7 @@ export class OAuthService {
   // GOOGLE DRIVE OAUTH
   // ─────────────────────────────────────────────────────────────
 
-  getGoogleAuthUrl(brandId: string): string {
+  getGoogleAuthUrl(brandId: string, nonce?: string): string {
     const clientId = process.env.GOOGLE_CLIENT_ID;
     if (!clientId) {
       throw new BadRequestException(
@@ -167,7 +188,7 @@ export class OAuthService {
     const scope = encodeURIComponent(
       'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/userinfo.profile',
     );
-    const state = encodeURIComponent(this.buildState(brandId));
+    const state = encodeURIComponent(this.buildState(brandId, nonce));
 
     return (
       `https://accounts.google.com/o/oauth2/v2/auth` +
@@ -181,8 +202,8 @@ export class OAuthService {
     );
   }
 
-  async handleGoogleCallback(code: string, stateStr: string) {
-    const { brandId: rawBrandId } = this.parseState(stateStr);
+  async handleGoogleCallback(code: string, stateStr: string, nonce?: string) {
+    const { brandId: rawBrandId } = this.parseState(stateStr, nonce ?? '');
     const brandId = await this.ensureBrand(rawBrandId);
 
     const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -324,7 +345,7 @@ export class OAuthService {
     return `${getAppUrl()}/api/oauth/instagram/callback`;
   }
 
-  getInstagramAuthUrl(brandId: string): string {
+  getInstagramAuthUrl(brandId: string, nonce?: string): string {
     const instagramAppId = process.env.INSTAGRAM_CLIENT_ID;
     const metaAppId = process.env.META_APP_ID;
     const clientId = instagramAppId || metaAppId;
@@ -336,7 +357,7 @@ export class OAuthService {
     }
 
     const redirectUri = this.getInstagramRedirectUri();
-    const state = this.buildState(brandId);
+    const state = this.buildState(brandId, nonce);
 
     // If using Instagram Business Login (Instagram App ID)
     if (instagramAppId) {
@@ -361,7 +382,7 @@ export class OAuthService {
     return `https://www.facebook.com/v19.0/dialog/oauth?${params.toString()}`;
   }
 
-  async handleInstagramCallback(code: string, stateStr: string) {
+  async handleInstagramCallback(code: string, stateStr: string, nonce?: string) {
     // Strip trailing #_ or # fragment appended by Instagram OAuth redirect
     const cleanCode = code ? code.split('#')[0].trim() : '';
     const redirectUri = this.getInstagramRedirectUri();
@@ -382,7 +403,7 @@ export class OAuthService {
       setTimeout(() => this.processedCodes.delete(cleanCode), 5 * 60 * 1000);
     }
 
-    const { brandId: rawBrandId } = this.parseState(stateStr);
+    const { brandId: rawBrandId } = this.parseState(stateStr, nonce ?? '');
     const brandId = await this.ensureBrand(rawBrandId);
 
     const instagramAppId = process.env.INSTAGRAM_CLIENT_ID;
