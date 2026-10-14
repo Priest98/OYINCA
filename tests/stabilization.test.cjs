@@ -252,3 +252,14 @@ test('OAuth callbacks never attach credentials to another tenant or accept stale
     }
   });
 });
+
+test('sharp is resolved once, kept external, and its native binary is traced', () => {
+  const apiPackage = JSON.parse(fs.readFileSync(path.join(root, 'apps/api/package.json'), 'utf8'));
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+  assert.equal(lock.packages['apps/api/node_modules/sharp'], undefined, 'a nested sharp copy gets bundled by webpack');
+  assert.match(apiPackage.dependencies.sharp, /^\^0\.34\./);
+  const config = fs.readFileSync(path.join(root, 'apps/web/next.config.ts'), 'utf8');
+  assert.match(config, /request === "sharp"/);
+  assert.match(config, /outputFileTracingIncludes/);
+  assert.match(config, /@img\/sharp-linux-x64/);
+});

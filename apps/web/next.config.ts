@@ -83,6 +83,17 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   outputFileTracingRoot: path.join(__dirname, "../../"),
+  // sharp loads its platform binary with a computed require(), which file
+  // tracing cannot follow. Ship the Linux x64 binaries (Vercel's runtime)
+  // with every function that can reach the image pipeline.
+  outputFileTracingIncludes: {
+    // Keys are globs, so "[...path]" would be read as a character class.
+    "/api/**/*": [
+      "../../node_modules/sharp/**/*",
+      "../../node_modules/@img/sharp-linux-x64/**/*",
+      "../../node_modules/@img/sharp-libvips-linux-x64/**/*",
+    ],
+  },
   serverExternalPackages: nestAndPrismaPackages,
   webpack: (config) => {
     // sharp's own lib/utility.js does a guarded, try/catch-wrapped
@@ -105,7 +116,10 @@ const nextConfig: NextConfig = {
     config.externals = config.externals || [];
     (config.externals as unknown[]).push(
       ({ request }: { request?: string }, callback: (err?: null, result?: string) => void) => {
-        if (request && /^@img\/sharp-/.test(request)) {
+        // sharp itself is also forced external. serverExternalPackages alone
+        // did not catch it when it resolved from apps/api/node_modules, so the
+        // native loader was bundled and every image optimization failed.
+        if (request && (request === "sharp" || /^@img\/sharp-/.test(request))) {
           return callback(null, `commonjs ${request}`);
         }
         callback();
