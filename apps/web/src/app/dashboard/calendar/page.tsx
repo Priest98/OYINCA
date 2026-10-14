@@ -1,5 +1,6 @@
 "use client";
 import Modal from "@/components/ui/Modal";
+import TikTokPostSettings, { type TikTokPanelState } from "@/components/tiktok/TikTokPostSettings";
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import SectionHeader from '@/components/ui/SectionHeader';
@@ -29,7 +30,7 @@ interface CalendarPost {
   hashtags: string[];
   status: PostStatus;
   scheduledAt: string | null;
-  targets?: { platform: string; status?: string }[];
+  targets?: { platform: string; status?: string; socialAccountId?: string }[];
   media?: { asset: { blobUrl: string | null; mimeType: string; filename?: string } }[];
 }
 
@@ -97,6 +98,7 @@ export default function CalendarPage() {
   const [loadError, setLoadError] = useState('');
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [editPost, setEditPost] = useState<CalendarPost | null>(null);
+  const [tiktokState, setTikTokState] = useState<TikTokPanelState | null>(null);
   const [editCaption, setEditCaption] = useState('');
   const [editHashtags, setEditHashtags] = useState('');
   const [editTime, setEditTime] = useState('');
@@ -176,7 +178,7 @@ export default function CalendarPage() {
     setMessage('');
   };
 
-  const closeEdit = () => setEditPost(null);
+  const closeEdit = () => { setEditPost(null); setTikTokState(null); };
 
   const saveEdit = async () => {
     if (!editPost) return;
@@ -220,7 +222,8 @@ export default function CalendarPage() {
     if (!editPost) return;
     setSaving(true);
     try {
-      await brandFetch(`/posts/${editPost.id}/approve`, { method: 'POST', body: JSON.stringify({}) });
+      const body = tiktokState?.mode === 'direct' && tiktokState.settings ? { tiktokSettings: tiktokState.settings } : {};
+      await brandFetch(`/posts/${editPost.id}/approve`, { method: 'POST', body: JSON.stringify(body) });
       flash('Post approved and scheduled.');
       closeEdit();
       load();
@@ -230,6 +233,11 @@ export default function CalendarPage() {
       setSaving(false);
     }
   };
+
+  const tiktokAccountId = editPost?.targets?.find((t) => t.platform === 'TIKTOK')?.socialAccountId ?? null;
+  const tiktokBlock = editPost?.status === 'NEEDS_APPROVAL' && tiktokAccountId
+    ? (tiktokState?.ready ? null : tiktokState?.blockReason || 'Loading your TikTok account…')
+    : null;
 
   const totalVisible = days.reduce((sum, d) => sum + (postsByDay[civilKey(d, timeZone)]?.length || 0), 0);
 
@@ -425,6 +433,16 @@ export default function CalendarPage() {
               />
             </div>
 
+            {editPost.status === 'NEEDS_APPROVAL' && tiktokAccountId && (
+              <TikTokPostSettings
+                key={`${editPost.id}-${tiktokAccountId}`}
+                accountId={tiktokAccountId}
+                media={(editPost.media || []).map((m) => ({ url: m.asset.blobUrl, mimeType: m.asset.mimeType }))}
+                caption={editPost.caption + (editPost.hashtags?.length ? `\n\n${editPost.hashtags.join(' ')}` : '')}
+                onChange={setTikTokState}
+              />
+            )}
+
             <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Save any edits before approving this post.</p>
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               {(editPost.status === 'SCHEDULED' || editPost.status === 'NEEDS_APPROVAL') && (
@@ -449,7 +467,8 @@ export default function CalendarPage() {
               {editPost.status === 'NEEDS_APPROVAL' && (
                 <button
                   onClick={approvePost}
-                  disabled={saving || editTime !== originalTime || editCaption !== editPost.caption || editHashtags !== (editPost.hashtags?.join(' ') || '')}
+                  disabled={saving || !!tiktokBlock || editTime !== originalTime || editCaption !== editPost.caption || editHashtags !== (editPost.hashtags?.join(' ') || '')}
+                  title={tiktokBlock || undefined}
                   className="touch-target px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-md disabled:opacity-50"
                 >
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />} Approve

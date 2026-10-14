@@ -1,6 +1,6 @@
 import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { EncryptionService } from '../encryption/encryption.service';
+import { EncryptionService, isCredentialDecryptionError } from '../encryption/encryption.service';
 import { EngineService } from '../engine/engine.service';
 import { Platform, ConnectionStatus, EngineEventType, TargetStatus } from '@prisma/client';
 import * as crypto from 'crypto';
@@ -9,7 +9,9 @@ import { EntitlementsService } from '../billing/entitlements.service';
 import { deriveConnectionHealth } from './connection-health';
 import { AuthService } from '../auth/auth.service';
 import { deriveTikTokCapabilities } from './tiktok-capabilities';
-import { getTikTokProductionStatus } from './tiktok-production-status';
+import { getTikTokProductionStatus, isTikTokDirectPostEnabled } from './tiktok-production-status';
+import { PublishingService } from '../queue/publishing.service';
+import { isTikTokContentAudited } from './tiktok-post-settings';
 
 const OAUTH_STATE_TTL_MS = 15 * 60 * 1000;
 
@@ -25,6 +27,7 @@ export class OAuthService {
     private engineService: EngineService,
     private entitlementsService: EntitlementsService,
     private authService: AuthService,
+    private publishingService: PublishingService,
   ) {}
 
   /**
@@ -898,6 +901,33 @@ export class OAuthService {
     await this.prisma.socialAccount.update({ where: { id: accountId }, data: { metadata: JSON.stringify(meta) } });
 
     return { success: true, stats };
+  }
+
+  /**
+   * Live TikTok creator info for the Approval Queue's TikTok panel
+   * (nickname, avatar, privacy options, interaction availability, max video
+   * duration, and whether the account can post right now). Queried each
+   * time the panel renders, as TikTok's Direct Post guidelines require.
+   * Tokens never leave the server; only display fields are returned.
+   */
+  async getTikTokCreatorInfo(accountId: string, brandId: string) {
+    const directPostEnabled = isTikTokDirectPostEnabled();
+    const contentAudited = isTikTokContentAudited();
+    if (!directPostEnabled) {
+      // Inbox flow: the creator chooses these settings inside TikTok.
+      return { directPostEnabled, contentAudited, creator: null };
+    }
+    try {
+      const creator = await this.publishingService.getTikTokCreatorInfoForAccount(accountId, brandId);
+      return { directPostEnabled, contentAudited, creator };
+    } catch (error: any) {
+      if (isCredentialDecryptionError(error)) {
+        throw new BadRequestException('Your TikTok connection needs to be reconnected. Reconnect it in Integrations.');
+      }
+      if (/not found/i.test(error?.message || '')) throw new NotFoundException('TikTok account not found for this brand.');
+      this.logger.warn(`TikTok creator info failed for ${accountId}: ${error?.message || error}`);
+      throw new BadRequestException('TikTok account details could not be loaded. Try again shortly.');
+    }
   }
 
   /**

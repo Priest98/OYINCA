@@ -4,9 +4,10 @@ import { OAuthService } from './oauth.service';
 import { EngineModule } from '../engine/engine.module';
 import { BillingModule } from '../billing/billing.module';
 import { AuthModule } from '../auth/auth.module';
+import { QueueModule } from '../queue/queue.module';
 
 @Module({
-  imports: [EngineModule, BillingModule, AuthModule],
+  imports: [EngineModule, BillingModule, AuthModule, QueueModule],
   controllers: [OAuthController],
   providers: [OAuthService],
   exports: [OAuthService],

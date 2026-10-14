@@ -15,8 +15,22 @@ A `SocialAccount` with `CONNECTED` status and valid granted scopes is a mounted 
 - Login intent requests identity scope only; connection intent requests product scopes.
 - Validate callback state and webhook signatures. Refresh before expiry and fail closed when required scope is absent.
 - `TIKTOK_DIRECT_POST_ENABLED` is an external approval gate and defaults closed. When false, `video.upload` sends content to TikTok for creator completion; `SEND_TO_USER_INBOX` is not publication success.
-- `TIKTOK_CONTENT_AUDITED` controls public visibility only after Direct Post is enabled; it is also an external approval fact.
+- `TIKTOK_CONTENT_AUDITED` controls public visibility only after Direct Post is enabled; it is also an external approval fact. While false, only `SELF_ONLY` is accepted.
+
+## TikTok Direct Post settings
+
+`tiktok-post-settings.ts` is the single owner of TikTok's Direct Post UX rules (pure functions). Flow:
+
+1. The Approval Queue (and calendar review dialog) renders `components/tiktok/TikTokPostSettings.tsx`, which calls `GET /oauth/tiktok/:accountId/creator-info` (account access re-verified) on every render, cached 60s per account in the browser.
+2. The creator chooses visibility (no default, only from `privacy_level_options`), interactions (off by default, unavailable when disabled in TikTok; photos: comments only), commercial disclosure (Your brand / Branded content; branded content cannot be private), optional AI-generated label (video) or recommended music (photo), and sees the music / branded-content declaration.
+3. `EngineService.approvePost` re-fetches creator info server-side, validates with `validateTikTokPostSettings`, and stores the result in `PostTarget.platformSpecificMetadata.tiktok`. A refusal leaves the post in `NEEDS_APPROVAL`.
+4. `PublishingService` uses Direct Post only when the gate is open **and** a target has stored settings. It re-checks creator info before posting and builds `post_info` with `buildTikTokPostInfo`; it never invents privacy, interaction, or disclosure values. A withdrawn privacy option fails terminally with a reason.
+5. Targets without stored settings — AutoPilot posts, API callers that omit them, or posts whose caption changed after confirmation (`editPost` clears them) — use the inbox (`MEDIA_UPLOAD`) flow, where the creator finishes in TikTok.
+
+The publish id is persisted as soon as TikTok accepts init; a reclaimed stale claim with a publish id is reconciled by status rather than re-initiated. Direct Post jobs are polled at the end of each publish pass (`reconcileTikTokDirectPosts`, 20 per pass); inbox jobs stay on the daily metrics sync. Both use `PublishingService.applyTikTokPublishStatus`.
+
+Scopes: all six connect scopes are in use — `user.info.basic`/`user.info.profile` (identity, creator display), `user.info.stats` (account stats), `video.list` (recent videos and metrics matching), `video.upload` (inbox flow), `video.publish` (Direct Post).
 
 ## Entry points and tests
 
-Start with `oauth.controller.ts`, `oauth.service.ts`, `connection-health.ts`, `tiktok-capabilities.ts`, `../queue/publishing.service.ts`, and `tests/tiktok-native-auth.test.cjs`. Legacy `oauth-system` is not part of the active workspace/runtime and must not be revived without an explicit migration decision.
+Start with `oauth.controller.ts`, `oauth.service.ts`, `connection-health.ts`, `tiktok-capabilities.ts`, `tiktok-post-settings.ts`, `../queue/publishing.service.ts`, `tests/tiktok-native-auth.test.cjs`, `tests/tiktok-direct-post.test.cjs`, and `tests/e2e/tiktok-direct-post-check.cjs`. Legacy `oauth-system` is not part of the active workspace/runtime and must not be revived without an explicit migration decision.

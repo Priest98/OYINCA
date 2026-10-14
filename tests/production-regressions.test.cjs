@@ -319,6 +319,7 @@ test('TikTok job ID resolves to video ID before engagement matching', async (t) 
   const service = new MetricsService(prisma, {}, {
     ensureFreshAccessToken: async () => 'test-token',
     confirmTikTokPublication: async (_, videoId) => { savedId = videoId; },
+    applyTikTokPublishStatus: PublishingService.prototype.applyTikTokPublishStatus,
   });
   service.fetchTikTokVideoPage = async () => ({ videos: [{ id: '123456', view_count: 42 }], hasMore: false });
   assert.equal(await service.syncOneAccount('account', new Map([['v_pub_job', { targetId: 'target', createdAt: new Date() }]])), 1);
@@ -339,6 +340,7 @@ test('TikTok terminal failures and private publish completion leave no target st
     ensureFreshAccessToken: async () => 'test-token',
     failTikTokPublication: async (id, reason) => calls.push(['failed', id, reason]),
     confirmTikTokPublication: async (id, publicId) => calls.push(['published', id, publicId]),
+    applyTikTokPublishStatus: PublishingService.prototype.applyTikTokPublishStatus,
   };
   const service = new MetricsService(prisma, {}, publishing);
   service.fetchTikTokVideoPage = async () => ({ videos: [], hasMore: false });

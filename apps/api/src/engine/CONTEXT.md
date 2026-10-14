@@ -14,6 +14,7 @@ Media upload/Drive sync → persisted `MediaAsset` → Brain analysis and bounde
 - Publishing requires connected capability, entitlement/quota, approval policy, and due status.
 - Atomic `PENDING`→`PUBLISHING` claims, unique targets, stale-claim recovery, and provider IDs prevent/reconcile duplicate work.
 - TikTok uses creator-completed `video.upload` while `TIKTOK_DIRECT_POST_ENABLED` is false. Only `PUBLISH_COMPLETE` is a publication success; inbox delivery remains `PUBLISHING`/awaiting completion.
+- TikTok Direct Post requires creator-confirmed per-post settings stored on the target at approval (see `../oauth/CONTEXT.md`). AutoPilot never supplies them, so auto-approved TikTok targets use the inbox flow even when Direct Post is enabled; other platforms are unaffected.
 - Direct Post remains `SELF_ONLY` until the external content-posting audit flag is explicitly enabled.
 - Cron routes require `CRON_SECRET`; both GET and POST handlers are intentional for Vercel Cron and QStash.
 - Preserve originals while any sibling target is pending/failed or TikTok processing is asynchronous.

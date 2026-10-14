@@ -8,6 +8,7 @@ import { Reveal } from '@/components/ui/Reveal';
 import { apiFetch, brandFetch } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
+import TikTokPostSettings, { type TikTokPanelState } from '@/components/tiktok/TikTokPostSettings';
 import {
   CheckCircle2,
   XCircle,
@@ -88,6 +89,12 @@ export default function ApprovalQueuePage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [liveProgress, setLiveProgress] = useState<string | null>(null);
+  // Per-post TikTok panel state: Direct Post needs the creator's explicit
+  // choices before any approve/schedule/publish action is allowed.
+  const [tiktokByPost, setTiktokByPost] = useState<Record<string, TikTokPanelState>>({});
+  const setTikTokState = useCallback((postId: string, state: TikTokPanelState) => {
+    setTiktokByPost((prev) => (prev[postId] === state ? prev : { ...prev, [postId]: state }));
+  }, []);
 
   const loadPosts = useCallback(async () => {
     setLoadError('');
@@ -149,6 +156,28 @@ export default function ApprovalQueuePage() {
     );
   };
 
+  /** The TikTok account a post will publish to, if TikTok is a target. */
+  const tiktokAccountFor = (post: QueuePost, editing: boolean): string | null => {
+    if (editing) return editPlatforms.has('TIKTOK') ? accountFor('TIKTOK')?.id ?? null : null;
+    const target = post.targets?.find((t) => t.platform === 'TIKTOK');
+    if (!target) return null;
+    return target.socialAccountId || accountFor('TIKTOK')?.id || null;
+  };
+
+  /** Adds the creator's TikTok choices to an approve body (Direct Post only). */
+  const withTikTok = (postId: string, body: Record<string, unknown>) => {
+    const state = tiktokByPost[postId];
+    return state?.mode === 'direct' && state.settings ? { ...body, tiktokSettings: state.settings } : body;
+  };
+
+  /** Non-null when TikTok settings still block the post's actions. */
+  const tiktokBlock = (post: QueuePost, editing: boolean): string | null => {
+    if (!tiktokAccountFor(post, editing)) return null;
+    const state = tiktokByPost[post.id];
+    if (!state) return 'Loading your TikTok account…';
+    return state.ready ? null : state.blockReason;
+  };
+
   /**
    * Optimistic UI: the post leaves the visible queue the instant the button
    * is clicked, not after the network round-trip resolves. Safe to do
@@ -181,7 +210,7 @@ export default function ApprovalQueuePage() {
     setEditingPostId((cur) => (cur === id ? null : cur));
     setBusyId(id); setBusyAction('approve');
     try {
-      await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify({}) });
+      await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, {})) });
       flash('Post approved and scheduled for publishing.');
     } catch (e: any) {
       setPosts(snapshot);
@@ -242,7 +271,7 @@ export default function ApprovalQueuePage() {
     setEditingPostId((cur) => (cur === id ? null : cur));
     setBusyId(id); setBusyAction('schedule');
     try {
-      await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(buildEditBody()) });
+      await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, buildEditBody())) });
       flash('📅 Post scheduled. Check Scheduled Posts.');
     } catch (e: any) {
       setPosts(snapshot);
@@ -278,7 +307,7 @@ export default function ApprovalQueuePage() {
     try {
       const result = await brandFetch<{ status: string; publishErrors?: { platform: string; error: string }[] }>(
         `/posts/${id}/approve`,
-        { method: 'POST', body: JSON.stringify({ ...buildEditBody(), publishNow: true }) },
+        { method: 'POST', body: JSON.stringify(withTikTok(id, { ...buildEditBody(), publishNow: true })) },
       );
 
       const reasons = (result.publishErrors || []).map((e) => `${e.platform}: ${e.error}`).join(' · ');
@@ -293,8 +322,10 @@ export default function ApprovalQueuePage() {
         // retry automatically on the next publish pass, this is not a fake
         // success message.
         flash(`Hit a temporary issue and will retry automatically. ${reasons}`);
+      } else if (tiktokByPost[id]?.mode === 'inbox') {
+        flash('Sent to TikTok. Open the TikTok inbox notification to finish posting.');
       } else {
-        flash('Publishing. Check Scheduled Posts for status.');
+        flash('Sent to TikTok. Processing can take a few minutes. Check Scheduled Posts for status.');
       }
     } catch (e: any) {
       // A genuine request-level failure (network error, 500 before the
@@ -375,6 +406,21 @@ export default function ApprovalQueuePage() {
                 : 'AI-selected best time';
               const isEditing = editingPostId === post.id;
               const isBusy = busyId === post.id;
+              const tiktokAccountId = tiktokAccountFor(post, isEditing);
+              const blockedReason = tiktokBlock(post, isEditing);
+              const tiktokCaption = isEditing
+                ? editCaption + (parseHashtags(editHashtags).length ? `\n\n${parseHashtags(editHashtags).join(' ')}` : '')
+                : post.caption + (post.hashtags?.length ? `\n\n${post.hashtags.join(' ')}` : '');
+              const tiktokPanel = tiktokAccountId ? (
+                <TikTokPostSettings
+                  key={`${post.id}-${tiktokAccountId}`}
+                  accountId={tiktokAccountId}
+                  media={[...(post.media || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((m) => ({ url: m.asset.blobUrl, mimeType: m.asset.mimeType }))}
+                  caption={tiktokCaption}
+                  onChange={(state) => setTikTokState(post.id, state)}
+                  onEditCaption={isEditing ? undefined : () => startEdit(post)}
+                />
+              ) : null;
 
               return (
                 <Reveal
@@ -437,6 +483,9 @@ export default function ApprovalQueuePage() {
                     </div>
                   )}
 
+                  {/* Same tree position in view and edit mode, so the
+                      creator's TikTok choices survive opening the editor. */}
+                  {tiktokPanel}
                   {isEditing ? (
                     <div className="space-y-4 pt-2">
                       <div className="space-y-1.5">
@@ -545,7 +594,8 @@ export default function ApprovalQueuePage() {
                         </button>
                         <button
                           onClick={() => handleSchedule(post.id)}
-                          disabled={isBusy}
+                          disabled={isBusy || !!blockedReason}
+                          title={blockedReason || undefined}
                           className="px-3 py-2 rounded-lg text-xs font-bold text-blue-600 dark:text-blue-400 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 flex items-center space-x-1.5 transition disabled:opacity-50"
                         >
                           {isBusy && busyAction === 'schedule' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Calendar className="h-3.5 w-3.5" />}
@@ -553,7 +603,8 @@ export default function ApprovalQueuePage() {
                         </button>
                         <button
                           onClick={() => handlePublishNow(post.id)}
-                          disabled={isBusy}
+                          disabled={isBusy || !!blockedReason}
+                          title={blockedReason || undefined}
                           className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center space-x-1.5 shadow-md btn-emerald-cta disabled:opacity-50"
                         >
                           {isBusy && busyAction === 'publish' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
@@ -564,6 +615,10 @@ export default function ApprovalQueuePage() {
                       {/* Real progress from the backend as it actually talks to
                           Instagram/TikTok — driven by PUBLISH_STARTED /
                           PUBLISH_UPLOADING SSE events, not a fake timer. */}
+                      {blockedReason && tiktokByPost[post.id]?.mode === 'direct' && (
+                        <p className="text-xs text-right" style={{ color: 'var(--text-muted)' }}>{blockedReason}</p>
+                      )}
+
                       {isBusy && busyAction === 'publish' && liveProgress && (
                         <div
                           className="flex items-center space-x-2 text-[11px] font-semibold rounded-lg px-3 py-2 border"
@@ -574,6 +629,9 @@ export default function ApprovalQueuePage() {
                         </div>
                       )}
                     </div>
+                  ) : tiktokByPost[post.id]?.mode === 'direct' && tiktokAccountId ? (
+                    // The TikTok panel above already previews the exact caption.
+                    post.ctaText ? <p className="text-xs font-semibold text-blue-500">{post.ctaText}</p> : null
                   ) : (
                     <>
                       <p className="text-xs leading-relaxed whitespace-pre-line" style={{ color: 'var(--text-primary)' }}>
@@ -592,7 +650,10 @@ export default function ApprovalQueuePage() {
 
                   {/* Actions */}
                   {!isEditing && (
-                    <div className="flex items-center justify-end space-x-3 pt-4 border-t" style={{ borderColor: 'var(--card-border)' }}>
+                    <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t" style={{ borderColor: 'var(--card-border)' }}>
+                      {blockedReason && tiktokByPost[post.id]?.mode === 'direct' && (
+                        <p className="text-xs mr-auto" style={{ color: 'var(--text-muted)' }}>{blockedReason}</p>
+                      )}
                       <button
                         onClick={() => handleReject(post.id)}
                         disabled={isBusy}
@@ -605,7 +666,8 @@ export default function ApprovalQueuePage() {
 
                       <button
                         onClick={() => handleApprove(post.id)}
-                        disabled={isBusy}
+                        disabled={isBusy || !!blockedReason}
+                        title={blockedReason || undefined}
                         className="touch-target px-5 rounded-[var(--radius-md)] text-xs font-semibold text-white transition flex items-center space-x-1.5 btn-emerald-cta disabled:opacity-50"
                       >
                         {isBusy && busyAction === 'approve' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}

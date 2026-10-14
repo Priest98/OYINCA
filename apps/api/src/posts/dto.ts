@@ -3,13 +3,18 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsISO8601,
   IsNotEmpty,
+  IsNumber,
   IsObject,
   IsOptional,
   IsString,
+  Max,
+  Min,
   ValidateNested,
 } from 'class-validator';
+import { TIKTOK_PRIVACY_LEVELS } from '../oauth/tiktok-post-settings';
 import { Platform, PostStatus } from '@prisma/client';
 
 // Security audit fix (4.1): these endpoints used to accept plain inline
@@ -80,6 +85,29 @@ export class ApprovePostTargetDto {
   socialAccountId!: string;
 }
 
+/** The creator's explicit TikTok Direct Post choices for one post. */
+export class TikTokPostSettingsDto {
+  @IsOptional()
+  @IsIn([...TIKTOK_PRIVACY_LEVELS])
+  privacyLevel?: string;
+
+  @IsOptional() @IsBoolean() allowComment?: boolean;
+  @IsOptional() @IsBoolean() allowDuet?: boolean;
+  @IsOptional() @IsBoolean() allowStitch?: boolean;
+  @IsOptional() @IsBoolean() commercialContent?: boolean;
+  @IsOptional() @IsBoolean() yourBrand?: boolean;
+  @IsOptional() @IsBoolean() brandedContent?: boolean;
+  @IsOptional() @IsBoolean() isAigc?: boolean;
+  @IsOptional() @IsBoolean() autoAddMusic?: boolean;
+  @IsOptional() @IsBoolean() consentAcknowledged?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(36000)
+  videoDurationSec?: number;
+}
+
 export class ApprovePostDto {
   @IsOptional()
   @IsString()
@@ -107,6 +135,11 @@ export class ApprovePostDto {
   @IsOptional()
   @IsBoolean()
   publishNow?: boolean;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TikTokPostSettingsDto)
+  tiktokSettings?: TikTokPostSettingsDto;
 }
 
 export class EditPostDto {

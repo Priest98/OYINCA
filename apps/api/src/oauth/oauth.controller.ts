@@ -338,6 +338,15 @@ export class OAuthController {
     return this.oauthService.getTikTokStats(accountId, brandId);
   }
 
+  // Backs the TikTok post settings panel in the Approval Queue. Same
+  // assertAccountAccess pattern: membership is re-verified server-side.
+  @UseGuards(JwtAuthGuard)
+  @Get('tiktok/:accountId/creator-info')
+  async getTikTokCreatorInfo(@Req() req: any, @Param('accountId') accountId: string) {
+    const brandId = await this.assertAccountAccess(req.user.id, accountId);
+    return this.oauthService.getTikTokCreatorInfo(accountId, brandId);
+  }
+
   // Backs the "Recent Videos" panel in the integrations detail view
   // (video.list scope).
   @UseGuards(JwtAuthGuard)

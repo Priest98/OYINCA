@@ -13,6 +13,15 @@ import { randomUUID } from 'node:crypto';
 import { OyincaBrainService } from '../business-brain/oyinca-brain.service';
 import type { BrainEvaluation } from '../business-brain/oyinca-brain.types';
 import { assertSupportedVideoSize } from '../media/analysis-limits';
+import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
+import {
+  composeTikTokCaption,
+  isTikTokContentAudited,
+  readStoredTikTokSettings,
+  TikTokPostSettingsInput,
+  validateTikTokPostSettings,
+  writeStoredTikTokSettings,
+} from '../oauth/tiktok-post-settings';
 import {
   EngineState,
   ApprovalMode,
@@ -1078,6 +1087,7 @@ export class EngineService {
       scheduledAt?: string;
       targets?: { platform: Platform; socialAccountId: string }[];
       publishNow?: boolean;
+      tiktokSettings?: TikTokPostSettingsInput;
     },
   ) {
     const post = await this.getBrandPostOrThrow(brandId, postId);
@@ -1096,6 +1106,16 @@ export class EngineService {
     // SCHEDULED for hours only to fail silently when the cron finally
     // reaches it.
     await this.runPublishPreflight(brandId, postId, overrides?.caption ?? post.caption);
+
+    // TikTok Direct Post choices are validated against TikTok's live creator
+    // info and stored per target before the post leaves the queue, so a
+    // refusal leaves the post exactly where it was.
+    await this.applyTikTokPostSettings(
+      brandId,
+      postId,
+      composeTikTokCaption(overrides?.caption ?? post.caption, overrides?.hashtags ?? post.hashtags),
+      overrides?.tiktokSettings,
+    );
 
     // Monthly post-limit enforcement, Manual Approval path: this is the one
     // chokepoint every non-AutoPilot post goes through on its way to
@@ -1299,6 +1319,27 @@ export class EngineService {
     });
 
     await this.logEvent(brandId, EngineEventType.POST_EDITED, { postId, message: 'Post edited.' });
+
+    // The creator confirmed TikTok settings for a specific caption. If that
+    // text changes afterwards, the confirmation no longer covers it, so the
+    // TikTok leg falls back to the inbox flow for the creator to finish.
+    const captionChanged =
+      (dto.caption !== undefined && dto.caption !== post.caption) ||
+      (dto.hashtags !== undefined && JSON.stringify(dto.hashtags) !== JSON.stringify(post.hashtags));
+    if (captionChanged) {
+      const confirmed = (await this.prisma.postTarget.findMany({ where: { postId, platform: Platform.TIKTOK } }))
+        .filter((t) => readStoredTikTokSettings(t.platformSpecificMetadata));
+      if (confirmed.length) {
+        await Promise.all(confirmed.map((t) => this.prisma.postTarget.update({
+          where: { id: t.id },
+          data: { platformSpecificMetadata: writeStoredTikTokSettings(t.platformSpecificMetadata, null) },
+        })));
+        await this.logEvent(brandId, EngineEventType.POST_EDITED, {
+          postId,
+          message: 'The caption changed after TikTok settings were confirmed, so TikTok will send this post to your TikTok inbox to finish.',
+        });
+      }
+    }
     const edits: Promise<unknown>[] = [];
     if (dto.caption !== undefined && dto.caption.trim() !== post.caption.trim()) edits.push(this.oyincaBrain.recordFeedback(brandId, { type: 'CAPTION_EDITED', idempotencyKey: `edit-caption:${postId}:${post.updatedAt.toISOString()}`, postId, before: post.caption, after: dto.caption }));
     if (dto.hashtags && JSON.stringify(dto.hashtags) !== JSON.stringify(post.hashtags)) edits.push(this.oyincaBrain.recordFeedback(brandId, { type: 'HASHTAGS_EDITED', idempotencyKey: `edit-hashtags:${postId}:${post.updatedAt.toISOString()}`, postId, before: post.hashtags, after: dto.hashtags }));
@@ -1311,6 +1352,57 @@ export class EngineService {
     // nothing to re-enqueue since there's no queue anymore.
 
     return updated;
+  }
+
+  /**
+   * Validates and stores the creator's TikTok Direct Post choices on each
+   * TikTok target. Without the Direct Post gate, or without explicit
+   * choices, any stored choices are cleared and the TikTok leg uses the
+   * inbox flow, where the creator makes these choices inside TikTok.
+   */
+  private async applyTikTokPostSettings(
+    brandId: string,
+    postId: string,
+    tiktokCaption: string,
+    input: TikTokPostSettingsInput | undefined,
+  ): Promise<void> {
+    const targets = await this.prisma.postTarget.findMany({
+      where: { postId, platform: Platform.TIKTOK, post: { brandId } },
+    });
+    if (targets.length === 0) return;
+
+    if (!isTikTokDirectPostEnabled() || !input) {
+      await Promise.all(targets
+        .filter((t) => readStoredTikTokSettings(t.platformSpecificMetadata))
+        .map((t) => this.prisma.postTarget.update({
+          where: { id: t.id },
+          data: { platformSpecificMetadata: writeStoredTikTokSettings(t.platformSpecificMetadata, null) },
+        })));
+      return;
+    }
+
+    const media = await this.prisma.postMedia.findMany({ where: { postId }, include: { asset: { select: { mimeType: true } } } });
+    const mediaKind = media.length === 1 && media[0].asset.mimeType?.startsWith('video/') ? 'VIDEO' : 'PHOTO';
+
+    const validated = await Promise.all(targets.map(async (target) => {
+      let creator;
+      try {
+        creator = await this.publishingService.getTikTokCreatorInfoForAccount(target.socialAccountId, brandId);
+      } catch {
+        throw new BadRequestException('TikTok account details could not be loaded. Check the TikTok connection, then try again.');
+      }
+      const result = validateTikTokPostSettings(input, creator, mediaKind, {
+        caption: tiktokCaption,
+        contentAudited: isTikTokContentAudited(),
+      });
+      if ('errors' in result) throw new BadRequestException(result.errors.join(' '));
+      return { target, settings: result.settings };
+    }));
+
+    await this.prisma.$transaction(validated.map(({ target, settings }) => this.prisma.postTarget.update({
+      where: { id: target.id },
+      data: { platformSpecificMetadata: writeStoredTikTokSettings(target.platformSpecificMetadata, settings) },
+    })));
   }
 
   /**

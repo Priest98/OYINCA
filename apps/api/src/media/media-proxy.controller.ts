@@ -37,15 +37,25 @@ import { Readable } from 'stream';
  * record) before photo publishing will work again -- verification does
  * NOT carry over automatically from the old domain.
  *
- * Deliberately generic (matches any pathname) rather than validating
- * against known MediaAsset rows, so it keeps working for any current or
- * future blob without a matching code change -- it's a transparent proxy,
- * not an access-control boundary. The underlying blobs are already
- * `access: 'public'` (see storage.service.ts), so this doesn't expose
- * anything that wasn't already publicly fetchable at its original URL.
+ * Matches any pathname rather than validating against known MediaAsset
+ * rows, so it keeps working for any current or future blob without a
+ * matching code change. The underlying blobs are already `access: 'public'`
+ * (see storage.service.ts), so this exposes nothing new -- but because it
+ * serves content from Oyinca's own verified domain, it only serves images
+ * (the one thing TikTok pulls through it) and rejects path tricks, so the
+ * domain can't be used to host arbitrary files such as HTML or scripts.
  */
 const BLOB_STORAGE_ORIGIN = 'https://nngbo9dlq90oakni.public.blob.vercel-storage.com';
 const ROUTE_PREFIX = '/api/media/proxy/';
+/** Only raster images TikTok photo posts accept; never SVG/HTML/scripts. */
+const PROXYABLE_CONTENT_TYPE = /^image\/(jpeg|jpg|png|webp)(;|$)/;
+
+/** A plain blob pathname: no traversal, query, fragment, or encoded slashes. */
+export function isSafeProxyPath(suffix: string): boolean {
+  if (!suffix || suffix.length > 512) return false;
+  if (/[?#\\]|%2f|%5c|%2e/i.test(suffix)) return false;
+  return suffix.split('/').every((segment) => segment.length > 0 && segment !== '.' && segment !== '..');
+}
 
 @Controller('media')
 export class MediaProxyController {
@@ -53,7 +63,7 @@ export class MediaProxyController {
   async proxyBlob(@Req() req: Request, @Res() res: Response) {
     const idx = req.originalUrl.indexOf(ROUTE_PREFIX);
     const suffix = idx >= 0 ? req.originalUrl.slice(idx + ROUTE_PREFIX.length) : '';
-    if (!suffix) {
+    if (!isSafeProxyPath(suffix)) {
       throw new NotFoundException();
     }
 
@@ -62,8 +72,15 @@ export class MediaProxyController {
       res.status(upstream.status || 404).end();
       return;
     }
+    const contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+    if (!PROXYABLE_CONTENT_TYPE.test(contentType)) {
+      await upstream.body.cancel().catch(() => {});
+      res.status(404).end();
+      return;
+    }
 
-    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/octet-stream');
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     // Blob content is immutable once written (uploads always get a new
     // pathname -- see storage.service.ts's addRandomSuffix: true), so this
     // is safe to cache hard at any layer (browser, CDN, TikTok's own

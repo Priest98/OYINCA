@@ -3,7 +3,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EncryptionService } from '../encryption/encryption.service';
 import { Platform, TargetStatus } from '@prisma/client';
 import { PublishingService } from '../queue/publishing.service';
-import { decodeTikTokProviderId } from '../oauth/tiktok-production-status';
 
 // How far back a post is still considered worth checking. TikTok engagement
 // mostly plateaus well before this, and bounding the window keeps each sync
@@ -17,7 +16,6 @@ const TRACKING_WINDOW_DAYS = 30;
 // have every tracked video well within this many pages; this is a hard
 // ceiling so one very active account can't blow out the whole run's cost.
 const MAX_PAGES_PER_ACCOUNT = 5;
-const TIKTOK_RECONCILIATION_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Turns "Oyinca published this" into "here's how it actually performed" --
@@ -107,49 +105,16 @@ export class MetricsService {
     // used by Display API. Resolve it before matching engagement records.
     for (const [providerId, target] of [...providerIdToTarget]) {
       if (/^\d+$/.test(providerId)) continue;
-      const { publishId, method } = decodeTikTokProviderId(providerId);
-      const response = await fetch('https://open.tiktokapis.com/v2/post/publish/status/fetch/', {
-        method: 'POST',
-        signal: AbortSignal.timeout(10_000),
-        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ publish_id: publishId }),
-      });
-      const result = await response.json();
-      if (!response.ok || result.error?.code !== 'ok') throw new Error('TikTok publish status could not be checked.');
-      const status = result.data?.status;
-      if (status === 'FAILED') {
-        await this.publishing.failTikTokPublication(target.targetId, result.data?.fail_reason || 'TikTok rejected the post.');
-        providerIdToTarget.delete(providerId);
-        continue;
-      }
-
-      const videoIdValue = result.data?.publicaly_available_post_id?.[0];
-      const videoId = videoIdValue == null ? undefined : String(videoIdValue);
-      if (typeof videoId === 'string' && /^\d+$/.test(videoId)) {
-        await this.publishing.confirmTikTokPublication(target.targetId, videoId);
-        providerIdToTarget.delete(providerId);
-        providerIdToTarget.set(videoId, target);
-      } else if (status === 'PUBLISH_COMPLETE') {
-        // For MEDIA_UPLOAD this only becomes complete after the creator has
-        // opened TikTok and finished the post. SEND_TO_USER_INBOX is not a
-        // publication success and must remain awaiting completion.
-        await this.publishing.confirmTikTokPublication(target.targetId);
-        providerIdToTarget.delete(providerId);
-      } else if (status === 'SEND_TO_USER_INBOX' && method === 'MEDIA_UPLOAD') {
-        // Delivery is successful, but the creator still has to finish the
-        // post in TikTok. Exclude it from the video-list lookup in this run;
-        // the next reconciliation pass will poll this publish id again.
-        providerIdToTarget.delete(providerId);
-      } else if (
-        method === 'DIRECT_POST' &&
-        Date.now() - target.createdAt.getTime() > TIKTOK_RECONCILIATION_TIMEOUT_MS
-      ) {
-        await this.publishing.failTikTokPublication(
-          target.targetId,
-          'TikTok did not finish processing this post within 24 hours. Retry the post or reconnect the account.',
-        );
-        providerIdToTarget.delete(providerId);
-      }
+      const { outcome, videoId } = await this.publishing.applyTikTokPublishStatus(
+        accessToken,
+        providerId,
+        target.targetId,
+        target.createdAt,
+      );
+      if (outcome === 'processing') continue;
+      providerIdToTarget.delete(providerId);
+      // A resolved public video id joins this run's engagement lookup.
+      if (outcome === 'published' && videoId) providerIdToTarget.set(videoId, target);
     }
     const remainingIds = new Set(providerIdToTarget.keys());
     const statsByVideoId = new Map<string, { views: number; likes: number; comments: number; shares: number; raw: any }>();

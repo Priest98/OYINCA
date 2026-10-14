@@ -15,32 +15,38 @@ import {
   getTikTokPublishingMethod,
   isTikTokDirectPostEnabled,
 } from '../oauth/tiktok-production-status';
+import {
+  buildTikTokPostInfo,
+  composeTikTokCaption,
+  parseTikTokCreatorInfo,
+  readStoredTikTokSettings,
+  recheckStoredTikTokSettings,
+  StoredTikTokPostSettings,
+  TikTokCreatorInfo,
+} from '../oauth/tiktok-post-settings';
 
 const MAX_PUBLISH_ATTEMPTS = 3;
 
-/**
- * TikTok forces every unaudited app's Content Posting API output to
- * SELF_ONLY (private) server-side, confirmed directly against TikTok's own
- * docs -- this isn't something Oyinca's request can override until the app
- * passes TikTok's content-posting audit (a manual, TikTok-side approval
- * process, not a config flag Oyinca controls). TIKTOK_CONTENT_AUDITED exists
- * so flipping this after that approval lands is a one-line env change
- * instead of a code change and redeploy. Defaults to SELF_ONLY (unset/any
- * value other than the literal string 'true') because that's the app's
- * actual, real audit status today -- never assume approval.
- *
- * PUBLIC_TO_EVERYONE once audited is a placeholder default for "make it
- * actually public" -- TikTok's Query Creator Info endpoint
- * (https://developers.tiktok.com/doc/content-posting-api-get-started
- * #query_creator_info) returns each creator's real privacy_level_options
- * (some creators have some options disabled) and should be queried and
- * surfaced as a real choice in the composer once the audited flag is ever
- * turned on -- not built here since it depends on that audit actually
- * happening first, but flagged so it isn't forgotten.
- */
-function resolveTikTokPrivacyLevel(): 'SELF_ONLY' | 'PUBLIC_TO_EVERYONE' {
-  return process.env.TIKTOK_CONTENT_AUDITED === 'true' ? 'PUBLIC_TO_EVERYONE' : 'SELF_ONLY';
+/** Per-target TikTok inputs threaded into the platform call. */
+type TikTokPublishOptions = {
+  /** Creator-confirmed Direct Post choices; null routes to the inbox flow. */
+  settings: StoredTikTokPostSettings | null;
+  /** Called with the encoded provider id as soon as TikTok accepts init. */
+  onInitiated?: (providerPostId: string) => Promise<void>;
+};
+
+/** A TikTok publish failure that retrying cannot fix without the creator. */
+class TikTokTerminalPublishError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TikTokTerminalPublishError';
+  }
 }
+
+/** How many in-flight Direct Post jobs one publish pass checks. */
+const TIKTOK_STATUS_CHECKS_PER_PASS = 20;
+/** Direct Post jobs not finished after this are failed with a clear reason. */
+const TIKTOK_DIRECT_POST_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * How long one publishDuePosts() pass is allowed to keep starting new
@@ -219,15 +225,23 @@ export class PublishingService {
       Array.from({ length: Math.min(PUBLISH_CONCURRENCY, targetIds.length) }, () => worker()),
     );
 
-    if (due.length > 0) {
+    // Resolve Direct Post jobs TikTok is still processing, with whatever
+    // time this pass has left.
+    const tiktokStatus = await this.reconcileTikTokDirectPosts(passStart + PUBLISH_PASS_DEADLINE_MS).catch((error: any) => {
+      this.logger.warn(`TikTok status reconciliation skipped: ${error?.message || error}`);
+      return { checked: 0, resolved: 0 };
+    });
+
+    if (due.length > 0 || tiktokStatus.checked > 0) {
       const skipped = targetIds.length - published - failed;
       this.logger.log(
         `publishDuePosts${brandId ? ` (brand ${brandId})` : ''}: checked ${due.length} due post(s), ` +
         `${published} published, ${failed} failed, ${skipped} not yet attempted this pass` +
-        `${deadlineHit ? ' (pass deadline reached -- remaining targets will be picked up next pass)' : ''}.`,
+        `${deadlineHit ? ' (pass deadline reached -- remaining targets will be picked up next pass)' : ''}` +
+        `; TikTok status checks ${tiktokStatus.checked}, resolved ${tiktokStatus.resolved}.`,
       );
     }
-    return { checked: due.length, published, failed };
+    return { checked: due.length, published, failed, tiktokStatusChecked: tiktokStatus.checked };
   }
 
   /**
@@ -495,6 +509,33 @@ export class PublishingService {
       return;
     }
 
+    // A reclaimed TikTok target that already has a publish id was accepted
+    // by TikTok before the previous run died. Initiating again would create a
+    // duplicate post, so hand it to status reconciliation instead.
+    if (
+      target.platform === Platform.TIKTOK &&
+      target.status === TargetStatus.PUBLISHING &&
+      target.providerPostId &&
+      !/^\d+$/.test(target.providerPostId)
+    ) {
+      await this.prisma.postTarget.update({ where: { id: target.id }, data: { claimedAt: null } });
+      this.logger.warn(`PostTarget ${target.id} already has a TikTok publish id; reconciling status instead of publishing again.`);
+      return;
+    }
+
+    const tiktokSettings = target.platform === Platform.TIKTOK
+      ? readStoredTikTokSettings(target.platformSpecificMetadata)
+      : null;
+    const useTikTokDirectPost = target.platform === Platform.TIKTOK && isTikTokDirectPostEnabled() && !!tiktokSettings;
+    const tiktokOptions: TikTokPublishOptions | undefined = target.platform === Platform.TIKTOK
+      ? {
+          settings: useTikTokDirectPost ? tiktokSettings : null,
+          onInitiated: async (providerPostId: string) => {
+            await this.prisma.postTarget.update({ where: { id: target.id }, data: { providerPostId } });
+          },
+        }
+      : undefined;
+
     // Carousel-aware: target.post.media can hold 1 (SINGLE) or 2-5
     // (CAROUSEL) assets. Sort by the composer-assigned order so images
     // publish in the sequence the user arranged, not whatever order the
@@ -582,12 +623,12 @@ export class PublishingService {
 
       if (target.platform === Platform.TIKTOK) {
         const capabilities = deriveTikTokCapabilities(target.socialAccount.grantedScopes || []);
-        const requiredCapability = isTikTokDirectPostEnabled()
+        const requiredCapability = useTikTokDirectPost
           ? capabilities.canDirectPost
           : capabilities.canUploadDraft;
         if (!requiredCapability) {
           throw new Error(
-            isTikTokDirectPostEnabled()
+            useTikTokDirectPost
               ? 'TikTok direct publishing is not authorized for this account. Reconnect TikTok and approve publishing access.'
               : 'TikTok upload access is not authorized for this account. Reconnect TikTok and approve content upload access.',
           );
@@ -619,7 +660,7 @@ export class PublishingService {
       );
       const mediaUrls = resolvedMediaUrls.map((m) => m.url);
       const anyOptimized = resolvedMediaUrls.some((m) => m.wasOptimized);
-      const caption = target.post.caption + (target.post.hashtags?.length ? `\n\n${target.post.hashtags.join(' ')}` : '');
+      const caption = composeTikTokCaption(target.post.caption, target.post.hashtags);
 
       let providerPostId: string;
       try {
@@ -633,6 +674,7 @@ export class PublishingService {
           target.post.brandId,
           anyOptimized,
           orderedMediaAssets.map((a) => a.mimeType),
+          tiktokOptions,
         );
       } catch (publishError: any) {
         // Reactive fallback for the case a proactive refresh didn't catch:
@@ -655,6 +697,7 @@ export class PublishingService {
             target.post.brandId,
             anyOptimized,
             orderedMediaAssets.map((a) => a.mimeType),
+            tiktokOptions,
           );
         } else {
           throw publishError;
@@ -693,7 +736,7 @@ export class PublishingService {
               postId: target.postId,
               message: awaitingTikTokCompletion
                 ? 'Sent to TikTok. Open the TikTok inbox notification to review and finish publishing.'
-                : 'TikTok accepted the post and is processing it.',
+                : 'TikTok accepted the post. Processing can take a few minutes before it appears on your profile.',
             }
           : { brandId: target.post.brandId, type: EngineEventType.PUBLISH_SUCCEEDED, postId: target.postId, message: `Published to ${target.platform}.` },
       });
@@ -727,7 +770,10 @@ export class PublishingService {
           data: { status: ConnectionStatus.EXPIRED },
         }).catch(() => {});
       }
-      const isTerminal = credentialUnreadable || attemptsSoFar >= MAX_PUBLISH_ATTEMPTS;
+      const isTerminal =
+        credentialUnreadable ||
+        error instanceof TikTokTerminalPublishError ||
+        attemptsSoFar >= MAX_PUBLISH_ATTEMPTS;
 
       await this.prisma.$transaction([
         // Releasing the claim: PENDING makes it eligible for the next cron
@@ -738,6 +784,9 @@ export class PublishingService {
           data: {
             status: isTerminal ? TargetStatus.FAILED : TargetStatus.PENDING,
             claimedAt: null,
+            // A publish id from a failed attempt (e.g. init accepted, upload
+            // rejected) is dead; clearing it lets the retry initiate cleanly.
+            ...(target.platform === Platform.TIKTOK ? { providerPostId: null } : {}),
           },
         }),
         this.prisma.publishingLog.create({
@@ -784,6 +833,99 @@ export class PublishingService {
 
       throw error;
     }
+  }
+
+  /**
+   * Polls TikTok's publish status for one in-flight job and applies the
+   * outcome (confirm / fail). Shared by the frequent publish pass (Direct
+   * Post jobs) and the daily metrics sync (inbox jobs too), so both read
+   * the same status rules.
+   */
+  async applyTikTokPublishStatus(
+    accessToken: string,
+    providerId: string,
+    targetId: string,
+    startedAt: Date,
+  ): Promise<{ outcome: 'published' | 'failed' | 'inbox' | 'processing'; videoId?: string }> {
+    const { publishId, method } = decodeTikTokProviderId(providerId);
+    const response = await fetch('https://open.tiktokapis.com/v2/post/publish/status/fetch/', {
+      method: 'POST',
+      signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ publish_id: publishId }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.error?.code !== 'ok') throw new Error('TikTok publish status could not be checked.');
+    const status = result.data?.status;
+    if (status === 'FAILED') {
+      await this.failTikTokPublication(targetId, result.data?.fail_reason || 'TikTok rejected the post.');
+      return { outcome: 'failed' };
+    }
+    const videoIdValue = result.data?.publicaly_available_post_id?.[0];
+    const videoId = videoIdValue == null ? undefined : String(videoIdValue);
+    if (videoId && /^\d+$/.test(videoId)) {
+      await this.confirmTikTokPublication(targetId, videoId);
+      return { outcome: 'published', videoId };
+    }
+    if (status === 'PUBLISH_COMPLETE') {
+      // For MEDIA_UPLOAD this only becomes complete after the creator has
+      // finished the post in TikTok. A private (SELF_ONLY) Direct Post also
+      // completes without a public id.
+      await this.confirmTikTokPublication(targetId);
+      return { outcome: 'published' };
+    }
+    if (status === 'SEND_TO_USER_INBOX' && method === 'MEDIA_UPLOAD') return { outcome: 'inbox' };
+    if (method === 'DIRECT_POST' && Date.now() - startedAt.getTime() > TIKTOK_DIRECT_POST_TIMEOUT_MS) {
+      await this.failTikTokPublication(targetId, 'TikTok did not finish processing this post within 24 hours. Retry the post or reconnect the account.');
+      return { outcome: 'failed' };
+    }
+    return { outcome: 'processing' };
+  }
+
+  /**
+   * Resolves in-flight Direct Post jobs within minutes instead of waiting
+   * for the daily metrics sync, so the dashboard reflects TikTok's real
+   * outcome soon after posting. Inbox jobs depend on the creator finishing
+   * in TikTok and stay on the daily sync. Bounded per pass.
+   */
+  async reconcileTikTokDirectPosts(deadlineAt: number): Promise<{ checked: number; resolved: number }> {
+    const inFlight = await this.prisma.postTarget.findMany({
+      where: {
+        platform: Platform.TIKTOK,
+        status: TargetStatus.PUBLISHING,
+        claimedAt: null,
+        providerPostId: { not: null },
+        NOT: { providerPostId: { startsWith: 'inbox:' } },
+      },
+      include: { socialAccount: true },
+      orderBy: { lastAttemptAt: 'asc' },
+      take: TIKTOK_STATUS_CHECKS_PER_PASS,
+    });
+    let checked = 0;
+    let resolved = 0;
+    const tokens = new Map<string, string>();
+    for (const target of inFlight) {
+      if (Date.now() > deadlineAt) break;
+      if (!target.providerPostId || /^\d+$/.test(target.providerPostId)) continue;
+      try {
+        let token = tokens.get(target.socialAccountId);
+        if (!token) {
+          token = await this.ensureFreshAccessToken(target.socialAccount);
+          tokens.set(target.socialAccountId, token);
+        }
+        checked++;
+        const { outcome } = await this.applyTikTokPublishStatus(
+          token,
+          target.providerPostId,
+          target.id,
+          target.lastAttemptAt ?? new Date(),
+        );
+        if (outcome === 'published' || outcome === 'failed') resolved++;
+      } catch (error: any) {
+        this.logger.warn(`TikTok status check failed for target ${target.id}: ${error?.message || error}`);
+      }
+    }
+    return { checked, resolved };
   }
 
   /** Completes the second half of TikTok's asynchronous publishing flow once
@@ -947,6 +1089,7 @@ export class PublishingService {
     brandId: string,
     alreadyOptimized: boolean = false,
     mediaMimeTypes?: string[],
+    tiktok?: TikTokPublishOptions,
   ): Promise<string> {
     switch (platform) {
       case 'INSTAGRAM':
@@ -962,7 +1105,7 @@ export class PublishingService {
         // (any count, via photo_images) or a single video -- so the one
         // primary mimeType this call already receives is sufficient to
         // route correctly.
-        return this.publishToTikTok(accessToken, caption, mediaUrls, mimeType);
+        return this.publishToTikTok(accessToken, caption, mediaUrls, mimeType, tiktok);
       default:
         throw new Error(`Publishing to ${platform} isn't supported yet.`);
     }
@@ -1226,31 +1369,91 @@ export class PublishingService {
   /**
    * TikTok Content Posting API. Routes to the correct endpoint for the
    * media type — TikTok has entirely separate init endpoints for video vs.
-   * photo, so always hitting the video endpoint (the old behavior) would
-   * reject any image with a content-type mismatch even with a verified
-   * domain.
+   * photo.
+   *
+   * Direct Post is used only when BOTH the external approval gate
+   * (TIKTOK_DIRECT_POST_ENABLED) is open AND the creator confirmed per-post
+   * settings in the Approval Queue's TikTok panel. Anything else — including
+   * AutoPilot posts nobody reviewed — goes through the inbox (MEDIA_UPLOAD)
+   * flow, where the creator makes those choices inside TikTok itself. Oyinca
+   * never invents a privacy level, interaction setting, or disclosure.
    */
-  private async publishToTikTok(accessToken: string, caption: string, mediaUrls: string[], mimeType: string): Promise<string> {
+  private async publishToTikTok(
+    accessToken: string,
+    caption: string,
+    mediaUrls: string[],
+    mimeType: string,
+    options?: TikTokPublishOptions,
+  ): Promise<string> {
     const isVideo = mimeType?.startsWith('video/');
+    const settings = options?.settings ?? null;
+    const directPost = isTikTokDirectPostEnabled() && !!settings;
+    if (directPost && settings!.mediaKind !== (isVideo ? 'VIDEO' : 'PHOTO')) {
+      throw new TikTokTerminalPublishError('The TikTok settings on this post were confirmed for different media. Review the post and confirm TikTok settings again.');
+    }
+
+    let postInfo: Record<string, unknown> | undefined;
+    if (directPost) {
+      // Scheduled posts can go out hours after the creator confirmed, so
+      // the account's live state is re-checked immediately before posting.
+      const creator = await this.fetchTikTokCreatorInfo(accessToken);
+      const problem = recheckStoredTikTokSettings(settings!, creator);
+      if (problem) throw new TikTokTerminalPublishError(problem);
+      postInfo = buildTikTokPostInfo(settings!, caption, creator);
+    }
+
+    const method = directPost ? 'DIRECT_POST' : 'MEDIA_UPLOAD';
+    const onInitiated = async (publishId: string) => {
+      await options?.onInitiated?.(encodeTikTokProviderId(publishId, method)).catch(() => {});
+    };
     const publishId = await (isVideo
-      ? this.publishTikTokVideo(accessToken, caption, mediaUrls[0])
-      : this.publishTikTokPhoto(accessToken, caption, mediaUrls));
-    return encodeTikTokProviderId(publishId, getTikTokPublishingMethod());
+      ? this.publishTikTokVideo(accessToken, mediaUrls[0], postInfo, onInitiated)
+      : this.publishTikTokPhoto(accessToken, mediaUrls, postInfo, caption, onInitiated));
+    return encodeTikTokProviderId(publishId, method);
   }
 
   /**
-   * Video path: uses FILE_UPLOAD instead of PULL_FROM_URL. PULL_FROM_URL
-   * requires verifying ownership of the media URL's domain in the TikTok
-   * Developer Portal before TikTok's servers will fetch from it — a manual,
-   * external setup step. FILE_UPLOAD sidesteps that entirely: we fetch the
-   * video bytes ourselves (already public in Blob storage) and PUSH them
-   * straight to the upload_url TikTok hands back at init, so there's never
-   * a URL for TikTok to "trust" in the first place. Sent as a single chunk
-   * (TikTok's media transfer guide allows this for files that fit in one
-   * PUT); very large files would need real multi-chunk splitting, which
-   * isn't implemented here.
+   * Queries TikTok's creator_info endpoint with an already-fresh token.
+   * Bounded by a timeout; TikTok rate-limits this endpoint per user token.
    */
-  private async publishTikTokVideo(accessToken: string, caption: string, videoUrl: string): Promise<string> {
+  async fetchTikTokCreatorInfo(accessToken: string): Promise<TikTokCreatorInfo> {
+    const res = await fetch('https://open.tiktokapis.com/v2/post/publish/creator_info/query/', {
+      method: 'POST',
+      signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
+    });
+    const json = await res.json().catch(() => ({}));
+    return parseTikTokCreatorInfo(json);
+  }
+
+  /**
+   * Creator info for one of a brand's TikTok accounts. The caller must have
+   * already verified the user can access `brandId`; the account is
+   * re-checked against it here so an account id alone is never trusted.
+   */
+  async getTikTokCreatorInfoForAccount(accountId: string, brandId: string): Promise<TikTokCreatorInfo> {
+    const account = await this.prisma.socialAccount.findFirst({ where: { id: accountId, brandId, platform: Platform.TIKTOK } });
+    if (!account) throw new Error('TikTok account not found for this brand.');
+    const accessToken = await this.ensureFreshAccessToken(account);
+    return this.fetchTikTokCreatorInfo(accessToken);
+  }
+
+  /**
+   * Video path: uses FILE_UPLOAD instead of PULL_FROM_URL so no media domain
+   * needs verifying. The video bytes are fetched from Blob storage and PUT to
+   * the upload_url TikTok returns at init, as a single chunk (TikTok allows a
+   * single chunk for files that fit one PUT; very large files would need
+   * multi-chunk splitting, which isn't implemented).
+   *
+   * `postInfo` present → Direct Post with the creator's confirmed choices.
+   * Absent → inbox upload; the creator finishes the post inside TikTok.
+   */
+  private async publishTikTokVideo(
+    accessToken: string,
+    videoUrl: string,
+    postInfo: Record<string, unknown> | undefined,
+    onInitiated: (publishId: string) => Promise<void>,
+  ): Promise<string> {
     const videoRes = await fetch(videoUrl);
     if (!videoRes.ok) {
       throw new Error('Could not read the video file to send to TikTok.');
@@ -1258,43 +1461,15 @@ export class PublishingService {
     const videoBuffer = Buffer.from(await videoRes.arrayBuffer());
     const contentType = videoRes.headers.get('content-type') || 'video/mp4';
 
-    const directPost = isTikTokDirectPostEnabled();
     const initRes = await fetch(
-      directPost
+      postInfo
         ? 'https://open.tiktokapis.com/v2/post/publish/video/init/'
         : 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/',
       {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      headers: { 'Content-Type': 'application/json; charset=UTF-8', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({
-        ...(directPost ? { post_info: {
-          title: caption,
-          // Confirmed against TikTok's own Content Posting API docs (was an
-          // open question in the production-readiness audit -- flagged as
-          // "may be a deliberate placeholder... needs a product decision,"
-          // now resolved with the actual spec, not a guess):
-          // "All content posted by unaudited clients will be restricted to
-          // private viewing mode... your API client must undergo an audit
-          // to verify compliance" --
-          // https://developers.tiktok.com/doc/content-posting-api-get-started
-          // This is TikTok enforcing SELF_ONLY server-side regardless of what
-          // this app requests, for every app that hasn't passed their content
-          // posting audit -- hardcoding anything else here would not make
-          // posts public, it would just misrepresent what's actually
-          // happening. TIKTOK_CONTENT_AUDITED (unset/false today, matching
-          // the app's real current audit status) is the single flag to flip
-          // once that audit is approved -- see resolveTikTokPrivacyLevel().
-          privacy_level: resolveTikTokPrivacyLevel(),
-          disable_duet: false,
-          disable_comment: false,
-          disable_stitch: false,
-          // Required by TikTok's Direct Post API (undisclosed-ad compliance) —
-          // omitting these causes a generic "request post info is empty or
-          // incorrect" validation failure. Oyinca-generated posts are never
-          // paid/branded content, so both are always false.
-          brand_content_toggle: false,
-          brand_organic_toggle: false,
-        } } : {}),
+        ...(postInfo ? { post_info: postInfo } : {}),
         source_info: {
           source: 'FILE_UPLOAD',
           video_size: videoBuffer.byteLength,
@@ -1307,6 +1482,9 @@ export class PublishingService {
     if (!initRes.ok || initData.error?.code !== 'ok' || !initData.data?.publish_id || !initData.data?.upload_url) {
       throw new Error(this.formatTikTokError(initData, 'TikTok video publish initiation failed.'));
     }
+    // Persist the publish id before the upload so a function killed
+    // mid-upload is reconciled by status, never re-initiated as a duplicate.
+    await onInitiated(initData.data.publish_id);
 
     const uploadRes = await fetch(initData.data.upload_url, {
       method: 'PUT',
@@ -1351,11 +1529,16 @@ export class PublishingService {
    * is always 0 (the first image, matching PostMedia.order) so the cover
    * shown in TikTok's feed matches the first image the user arranged.
    */
-  private async publishTikTokPhoto(accessToken: string, caption: string, imageUrls: string[]): Promise<string> {
-    // TikTok caps photo-post titles at 90 UTF-16 runes (vs. 2200 for video
-    // captions) -- sending the full AI-generated caption as `title` was
-    // guaranteed to fail validation. The full caption goes in `description`
-    // instead, which has the same 4000-rune ceiling video captions get.
+  private async publishTikTokPhoto(
+    accessToken: string,
+    imageUrls: string[],
+    postInfo: Record<string, unknown> | undefined,
+    caption: string,
+    onInitiated: (publishId: string) => Promise<void>,
+  ): Promise<string> {
+    // TikTok caps photo titles at 90 runes; the full caption goes in
+    // `description` (4000-rune ceiling). Direct Post takes both from the
+    // creator-confirmed post_info; the inbox flow sends caption text only.
     const title = caption.length > 90 ? `${caption.slice(0, 87)}...` : caption;
 
     // Rewrite Blob storage URLs to route through the app's own domain's
@@ -1376,23 +1559,13 @@ export class PublishingService {
       return `${getAppUrl()}/api/media/proxy/${pathname}`;
     });
 
-    const directPost = isTikTokDirectPostEnabled();
     const res = await fetch('https://open.tiktokapis.com/v2/post/publish/content/init/', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+      headers: { 'Content-Type': 'application/json; charset=UTF-8', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({
         media_type: 'PHOTO',
-        post_mode: directPost ? 'DIRECT_POST' : 'MEDIA_UPLOAD',
-        post_info: {
-          title,
-          description: caption,
-          // See the video publish path above for the full explanation --
-          // same TikTok-enforced restriction, same flag.
-          privacy_level: resolveTikTokPrivacyLevel(),
-          disable_comment: false,
-          brand_content_toggle: false,
-          brand_organic_toggle: false,
-        },
+        post_mode: postInfo ? 'DIRECT_POST' : 'MEDIA_UPLOAD',
+        post_info: postInfo ?? { title, description: caption.slice(0, 4000) },
         source_info: { source: 'PULL_FROM_URL', photo_images: proxiedImageUrls, photo_cover_index: 0 },
       }),
     });
@@ -1416,6 +1589,7 @@ export class PublishingService {
       }
       throw new Error(this.formatTikTokError(data, 'TikTok photo publish initiation failed.'));
     }
+    await onInitiated(data.data.publish_id);
 
     return data.data.publish_id;
   }
