@@ -5,8 +5,8 @@
 Registration persists the asset before publishing a QStash message addressed to
 `POST /api/cron/process-media/:assetId`. The worker validates the cron secret,
 derives brand ownership from the asset, and uses the Engine's atomic claim.
-QStash flow control limits deliveries to one concurrent request and six starts
-per minute. The recovery endpoint dispatches up to twenty eligible records;
+QStash flow control limits generation to three concurrent deliveries and thirty
+starts per minute (optimization: two concurrent), keyed `oyinca-<kind>-v2`. The recovery endpoint dispatches up to twenty eligible records;
 it does not run twenty AI pipelines inside one function.
 
 `processingIntent` separates single uploads from staged carousel files.
@@ -54,3 +54,17 @@ clears the reservation marker and retains the consumed usage.
 
 No production migration, schedule change, or deployment was performed during
 this implementation.
+
+## Pipeline speed (October 2026)
+
+Measured on production uploads before the change, most of the 17–32 s from
+claim to Approval Queue was sequential database round trips across regions
+(functions in iad1, database in eu-west-1), not AI time (one Groq call, about
+4–5 s). Changes: functions moved to dub1; the slot search reads the calendar in
+three queries instead of up to hundreds and its diversity rule now skips at
+most one candidate (it previously rejected every slot when the newest post
+shared the category, scanning 120 days and falling back to now+1h); independent
+reads run in parallel; Brain tenant lookups are memoized; audit-only Brain
+events no longer block the pipeline; upload progress polls only tracked asset
+ids and re-requests a never-started job once after 30 s. Every run logs a
+`media_pipeline_timing` line with per-stage milliseconds.

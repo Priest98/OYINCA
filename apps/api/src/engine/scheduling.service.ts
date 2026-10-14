@@ -89,36 +89,75 @@ export class SchedulingService {
   async assignNextSlot(brandId: string, config: SchedulingConfig, content: ContentSignature): Promise<SlotAssignment> {
     const timeZone = this.safeTimeZone(config.timeZone);
     const postsPerDay = Math.min(Math.max(Math.round(config.postsPerDay || 1), 1), 5);
-    const tablePlatform = await this.pickTimeTablePlatform(brandId, config.schedulingPlatform);
-    const slotsByDay = await this.getSlotsByDayOfWeek(tablePlatform);
     const startCivil = await this.resolveStartCivilDate(config, timeZone);
+    const windowStart = this.zonedTimeToUtc(startCivil.year, startCivil.month, startCivil.day, 0, 0, timeZone);
+    const windowEndCivil = this.addCivilDays(startCivil, MAX_DAYS_TO_SEARCH);
+    const windowEnd = this.zonedTimeToUtc(windowEndCivil.year, windowEndCivil.month, windowEndCivil.day, 0, 0, timeZone);
+
+    // One read of the brand's calendar for the whole search window (plus the
+    // latest post before it, for the diversity check) replaces the previous
+    // per-day/per-candidate queries, which issued up to hundreds of sequential
+    // round trips and were the slowest stage of the upload pipeline.
+    const tablePlatformPromise = this.pickTimeTablePlatform(brandId, config.schedulingPlatform);
+    const [slotsByDay, calendar, beforeWindow] = await Promise.all([
+      tablePlatformPromise.then((platform) => this.getSlotsByDayOfWeek(platform)),
+      this.prisma.post.findMany({
+        where: { brandId, scheduledAt: { gte: windowStart, lt: windowEnd }, status: { not: PostStatus.REJECTED } },
+        select: { scheduledAt: true, contentCategory: true },
+        orderBy: { scheduledAt: 'asc' },
+      }),
+      this.prisma.post.findFirst({
+        where: { brandId, scheduledAt: { lt: windowStart, not: null }, status: { not: PostStatus.REJECTED } },
+        orderBy: { scheduledAt: 'desc' },
+        select: { scheduledAt: true, contentCategory: true },
+      }),
+    ]);
+    const scheduled = calendar
+      .filter((post): post is { scheduledAt: Date; contentCategory: string | null } => post.scheduledAt != null)
+      .map((post) => ({ at: post.scheduledAt.getTime(), contentCategory: post.contentCategory }));
+    const takenInstants = new Set(scheduled.map((post) => post.at));
+    const predecessorOf = (instant: number): { contentCategory: string | null } | null => {
+      let found: { contentCategory: string | null } | null = beforeWindow ?? null;
+      for (const post of scheduled) {
+        if (post.at >= instant) break;
+        found = post;
+      }
+      return found;
+    };
+
     const now = new Date();
     const searchStart = Date.now();
+    // The diversity preference may skip at most one candidate. Previously it
+    // rejected every candidate whenever the latest scheduled post shared the
+    // new post's category (that post is the predecessor of every later slot),
+    // so the search scanned all 120 days and fell back to "now + 1h".
+    let diversitySkipUsed = false;
 
     for (let dayOffset = 0; dayOffset < MAX_DAYS_TO_SEARCH; dayOffset++) {
       if (Date.now() - searchStart > SEARCH_DEADLINE_MS) break; // see SEARCH_DEADLINE_MS doc comment
       const civil = this.addCivilDays(startCivil, dayOffset);
       const dayOfWeek = this.civilDayOfWeek(civil);
 
-      const existingCountForDay = await this.countPostsOnCivilDay(brandId, civil, timeZone);
+      const dayStart = this.zonedTimeToUtc(civil.year, civil.month, civil.day, 0, 0, timeZone).getTime();
+      const nextDay = this.addCivilDays(civil, 1);
+      const dayEnd = this.zonedTimeToUtc(nextDay.year, nextDay.month, nextDay.day, 0, 0, timeZone).getTime();
+      const existingCountForDay = scheduled.filter((post) => post.at >= dayStart && post.at < dayEnd).length;
       if (existingCountForDay >= postsPerDay) continue; // day already full, try next day
 
       const candidates = this.buildCandidateTimesForDay(slotsByDay[dayOfWeek] || [], postsPerDay);
 
       for (const candidate of candidates) {
-        if (Date.now() - searchStart > SEARCH_DEADLINE_MS) break; // see SEARCH_DEADLINE_MS doc comment
         const candidateUtc = this.zonedTimeToUtc(civil.year, civil.month, civil.day, candidate.hour, candidate.minute, timeZone);
         if (candidateUtc.getTime() <= now.getTime()) continue; // already passed, skip
-        if (await this.isSlotTaken(brandId, candidateUtc)) continue; // exact-instant collision
+        if (takenInstants.has(candidateUtc.getTime())) continue; // exact-instant collision
 
         // Light content-diversity nudge: avoid placing this post directly
         // after another of the same category/media kind if we can help it.
-        // Bounded to a single skip so this never turns into an unbounded
-        // search — a slightly-less-ideal ordering beats an infinite loop.
-        const predecessor = await this.getPredecessor(brandId, candidateUtc);
+        const predecessor = predecessorOf(candidateUtc.getTime());
         const isBackToBackSameContent =
           predecessor?.contentCategory && predecessor.contentCategory === content.contentCategory;
-        if (isBackToBackSameContent) {
+        if (isBackToBackSameContent && !diversitySkipUsed) {
+          diversitySkipUsed = true;
           continue; // try the next candidate time/day for this asset instead
         }
 
@@ -212,34 +251,6 @@ export class SchedulingService {
       extras.push({ hour, minute, priority: 99 });
     }
     return [...ordered, ...extras];
-  }
-
-  // ─────────────────────────────────────────────────────────────
-  // Calendar queries
-  // ─────────────────────────────────────────────────────────────
-
-  private async countPostsOnCivilDay(brandId: string, civil: { year: number; month: number; day: number }, timeZone: string): Promise<number> {
-    const dayStart = this.zonedTimeToUtc(civil.year, civil.month, civil.day, 0, 0, timeZone);
-    const nextDay = this.addCivilDays(civil, 1);
-    const dayEnd = this.zonedTimeToUtc(nextDay.year, nextDay.month, nextDay.day, 0, 0, timeZone);
-    return this.prisma.post.count({
-      where: { brandId, scheduledAt: { gte: dayStart, lt: dayEnd }, status: { not: PostStatus.REJECTED } },
-    });
-  }
-
-  private async isSlotTaken(brandId: string, at: Date): Promise<boolean> {
-    const count = await this.prisma.post.count({
-      where: { brandId, scheduledAt: at, status: { not: PostStatus.REJECTED } },
-    });
-    return count > 0;
-  }
-
-  private async getPredecessor(brandId: string, before: Date): Promise<{ contentCategory: string | null } | null> {
-    return this.prisma.post.findFirst({
-      where: { brandId, scheduledAt: { lt: before, not: null }, status: { not: PostStatus.REJECTED } },
-      orderBy: { scheduledAt: 'desc' },
-      select: { contentCategory: true },
-    });
   }
 
   // ─────────────────────────────────────────────────────────────

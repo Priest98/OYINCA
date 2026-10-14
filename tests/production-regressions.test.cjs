@@ -220,7 +220,7 @@ test('caption retry queues the existing asset without rerunning optimization', a
     assert.equal(result.processingStage, 'QUEUED');
     assert.equal(deliveries.length, 1);
     assert.match(deliveries[0].url, /process-media\/asset$/);
-    assert.match(deliveries[0].options.headers['Upstash-Flow-Control-Value'], /parallelism=1/);
+    assert.match(deliveries[0].options.headers['Upstash-Flow-Control-Value'], /parallelism=3/);
   } finally {
     global.fetch = previous.fetch;
     for (const [key, value] of [['QSTASH_TOKEN', previous.token], ['CRON_SECRET', previous.secret], ['APP_URL', previous.url]]) {

@@ -99,9 +99,12 @@ export class MediaController {
   @Get('assets')
   async getAssets(
     @Param('brandId') brandId: string,
-    @Query('folderId') folderId?: string
+    @Query('folderId') folderId?: string,
+    // Comma-separated ids: lets upload progress poll only the items it is
+    // tracking (in any folder) instead of re-reading the whole library.
+    @Query('ids') ids?: string,
   ) {
-    return this.mediaService.getAssets(brandId, folderId);
+    return this.mediaService.getAssets(brandId, folderId, ids);
   }
 
   @Delete('assets/:assetId')

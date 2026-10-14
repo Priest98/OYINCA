@@ -17,6 +17,18 @@ export class MediaDispatchError extends Error {
   }
 }
 
+/**
+ * Per-kind delivery limits. Generation previously ran one upload at a time at
+ * most six starts a minute, so a ten-file batch queued for well over a minute
+ * before any AI work. Each delivery runs in its own function instance; three
+ * concurrent generations stay within the three configured Groq keys, and
+ * optimization (sharp/ffmpeg, memory-heavy) is held to two.
+ */
+const FLOW_CONTROL: Record<'process-media' | 'optimize-media', string> = {
+  'process-media': 'parallelism=3,rate=30,period=1m',
+  'optimize-media': 'parallelism=2,rate=30,period=1m',
+};
+
 /** Dispatch is awaited; the MediaAsset row is the durable recovery record. */
 export async function dispatchMediaProcessing(assetId: string, kind: 'process-media' | 'optimize-media' = 'process-media'): Promise<void> {
   const token = process.env.QSTASH_TOKEN;
@@ -30,8 +42,8 @@ export async function dispatchMediaProcessing(assetId: string, kind: 'process-me
       'Content-Type': 'application/json',
       'Upstash-Forward-Authorization': `Bearer ${secret}`,
       'Upstash-Retries': '3',
-      'Upstash-Flow-Control-Key': `oyinca-${kind}`,
-      'Upstash-Flow-Control-Value': 'parallelism=1,rate=6,period=1m',
+      'Upstash-Flow-Control-Key': `oyinca-${kind}-v2`, // new key so the new limits never conflict with the old key's
+      'Upstash-Flow-Control-Value': FLOW_CONTROL[kind],
     },
     body: '{}',
     signal: AbortSignal.timeout(8000),

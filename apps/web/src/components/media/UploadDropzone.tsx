@@ -22,6 +22,9 @@ interface UploadItem {
   controller?: AbortController;
 }
 
+/** A registered upload still untouched after this long is re-requested once. */
+const QUEUE_STALL_MS = 30_000;
+
 const ALLOWED_EXTENSIONS = [".mp4", ".mov", ".webm", ".mkv", ".jpg", ".jpeg", ".png", ".webp", ".gif"];
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg", "image/png", "image/gif", "image/webp",
@@ -251,6 +254,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
     }));
   });
 
+  const nudgedRef = useRef<Set<string>>(new Set());
   const pendingAssetIds = items.filter((item) => item.status === "processing" && item.assetId).map((item) => item.assetId).join(",");
   useEffect(() => {
     if (!pendingAssetIds) return;
@@ -258,9 +262,22 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       try {
-        const response = await fetch(`${API_BASE}/brands/${getBrandId()}/media/assets`, { credentials: "include", signal: controller.signal });
+        // Only the uploads being tracked, in any folder. The previous
+        // whole-library read missed uploads made inside a folder.
+        const response = await fetch(`${API_BASE}/brands/${getBrandId()}/media/assets?ids=${encodeURIComponent(pendingAssetIds)}`, { credentials: "include", signal: controller.signal });
         if (response.ok) {
           const assets = await response.json();
+          // Queue delivery never arrived (e.g. dispatch refused): ask the
+          // server once per upload to start it; it processes inline if the
+          // queue is unavailable.
+          const stalled = Array.isArray(assets) ? assets.filter((asset: any) => asset.status === "PENDING"
+            && !asset.processingAttempts
+            && !nudgedRef.current.has(asset.id)
+            && Date.now() - new Date(asset.createdAt).getTime() > QUEUE_STALL_MS).map((asset: any) => asset.id as string) : [];
+          for (const assetId of stalled) {
+            nudgedRef.current.add(assetId);
+            void triggerProcessing(getBrandId(), assetId).catch(() => { /* the poll reports the eventual state */ });
+          }
           if (Array.isArray(assets)) setItems((current) => current.map((item) => {
             if (item.status !== "processing") return item;
             const asset = assets.find((value: any) => value.id === item.assetId);
@@ -272,7 +289,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           }));
         }
       } catch { /* A temporary disconnect does not cancel the durable job. */ }
-      if (!controller.signal.aborted) timer = setTimeout(poll, 5000);
+      if (!controller.signal.aborted) timer = setTimeout(poll, 4000);
     };
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };

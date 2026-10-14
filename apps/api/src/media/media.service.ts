@@ -330,7 +330,18 @@ export class MediaService {
     return { success: true, id: assetId };
   }
 
-  async getAssets(brandId: string, folderId?: string) {
+  async getAssets(brandId: string, folderId?: string, ids?: string) {
+    const idList = (ids || '').split(',').map((id) => id.trim()).filter(Boolean).slice(0, 50);
+    if (idList.length) {
+      // Brand-scoped status lookup for specific uploads, regardless of folder.
+      return this.prisma.mediaAsset.findMany({
+        where: { brandId, id: { in: idList } },
+        select: {
+          id: true, filename: true, mimeType: true, blobUrl: true, status: true, lastErrorMessage: true,
+          createdAt: true, updatedAt: true, linkedPostId: true, visionTopic: true, processingStage: true, processingAttempts: true,
+        },
+      });
+    }
     // Reads only: QStash and the recovery schedule own background work.
 
     // Projected + capped: the Media Library grid only ever renders these

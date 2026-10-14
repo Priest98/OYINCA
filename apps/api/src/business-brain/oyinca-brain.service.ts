@@ -53,10 +53,12 @@ export class OyincaBrainService {
     if (cached) return { ...(cached.analysis as unknown as StructuredContentAnalysis), analysisId: cached.id, cached: true };
 
     const topic = (asset.visionTopic || this.topicFromFilename(asset.filename)).slice(0, 200);
-    const brain = await this.prisma.businessBrain.findUnique({ where: { brandId } });
+    const [brain, products] = await Promise.all([
+      this.prisma.businessBrain.findUnique({ where: { brandId } }),
+      this.prisma.product.findMany({ where: { brandId, active: true }, select: { name: true }, take: 30 }),
+    ]);
     const pillar = this.bestPillar(brain?.contentPillars ?? [], topic);
     const intent = this.classifyIntent(topic);
-    const products = await this.prisma.product.findMany({ where: { brandId, active: true }, select: { name: true }, take: 30 });
     const detectedProducts = products.filter((p) => topic.toLowerCase().includes(p.name.toLowerCase())).map((p) => p.name);
     const analysis: StructuredContentAnalysis = {
       mediaType: asset.mimeType.startsWith('image/') ? 'image' : asset.mimeType.startsWith('video/') ? 'video' : 'unknown',
@@ -77,7 +79,7 @@ export class OyincaBrainService {
     const row = await this.prisma.contentAnalysis.create({ data: {
       organizationId, brandId, mediaAssetId, fingerprint, analysis: analysis as any, confidence: analysis.confidence,
     } });
-    await this.recordEvent(brandId, {
+    this.recordEventInBackground(brandId, {
       type: 'CONTENT_ANALYZED', source: 'BRAIN', idempotencyKey: `content-analysis:${row.id}`,
       payload: { analysisId: row.id, mediaAssetId, confidence: analysis.confidence, intent, pillar },
     });
@@ -122,15 +124,17 @@ export class OyincaBrainService {
       outcome: parsed ? 'succeeded' : 'no_output', confidence: decision.confidence, evaluation: evaluation as any,
       evidence: decision.evidence as any, contentAnalysisId: input.contentAnalysisId, model: generated?.model, estimatedCostUsd: generated?.estimatedCostUsd,
     } });
-    await this.recordEvent(brandId, { type: 'DECISION_CREATED', source: 'BRAIN', idempotencyKey: `decision:${correlationId}`, decisionId: row.id, payload: { confidence: decision.confidence, action: evaluation.action, reasonCodes: evaluation.reasonCodes } });
+    this.recordEventInBackground(brandId, { type: 'DECISION_CREATED', source: 'BRAIN', idempotencyKey: `decision:${correlationId}`, decisionId: row.id, payload: { confidence: decision.confidence, action: evaluation.action, reasonCodes: evaluation.reasonCodes } });
     return { ...decision, provider: generated?.provider, tokensUsed: generated?.tokensUsed, latencyMs: Date.now() - started, decisionId: row.id, evaluation };
   }
 
   async evaluate(brandId: string, decision: Pick<BrainDecisionOutput, 'caption' | 'hashtags' | 'cta' | 'confidence'>, options: { semanticRequired?: boolean } = {}): Promise<BrainEvaluation> {
-    const brain = await this.prisma.businessBrain.findUnique({ where: { brandId } });
+    const [brain, duplicate] = await Promise.all([
+      this.prisma.businessBrain.findUnique({ where: { brandId } }),
+      this.prisma.post.findFirst({ where: { brandId, caption: decision.caption }, select: { id: true } }),
+    ]);
     if (!brain) await this.tenant(brandId);
     const banned = (brain?.bannedPhrases ?? []).filter((p) => decision.caption.toLowerCase().includes(p.toLowerCase()));
-    const duplicate = await this.prisma.post.findFirst({ where: { brandId, caption: decision.caption }, select: { id: true } });
     const hashtagFit = Math.max(0, 100 - Math.abs((brain?.hashtagCount ?? 5) - decision.hashtags.length) * 12);
     const brandFit = banned.length ? 0 : 88;
     const audienceFit = brain?.targetAudience ? 86 : 62;
@@ -230,10 +234,26 @@ export class OyincaBrainService {
     return this.prisma.brainEvent.upsert({ where: { brandId_idempotencyKey: { brandId, idempotencyKey: input.idempotencyKey } }, create: { organizationId, brandId, type: input.type, source: input.source, idempotencyKey: input.idempotencyKey, postId: input.postId, decisionId: input.decisionId, payload: input.payload as any }, update: {} });
   }
 
+  // A brand never moves between organizations, so its tenant lookup is
+  // memoized briefly per instance. One pipeline run previously repeated this
+  // query four or more times. Misses (unknown brands) are never cached.
+  private readonly tenantCache = new Map<string, { value: { id: string; organizationId: string }; expiresAt: number }>();
+
   private async tenant(brandId: string) {
+    const hit = this.tenantCache.get(brandId);
+    if (hit && hit.expiresAt > Date.now()) return hit.value;
     const brand = await this.prisma.brand.findUnique({ where: { id: brandId }, select: { id: true, organizationId: true } });
     if (!brand) throw new NotFoundException('Brand not found.');
+    if (this.tenantCache.size > 1000) this.tenantCache.clear();
+    this.tenantCache.set(brandId, { value: brand, expiresAt: Date.now() + 5 * 60_000 });
     return brand;
+  }
+
+  /** Audit events must not delay the user-visible pipeline; failures are logged, never thrown. */
+  private recordEventInBackground(brandId: string, input: Parameters<OyincaBrainService['recordEvent']>[1]) {
+    this.recordEvent(brandId, input).catch((error) => {
+      this.logger.warn(`Brain event ${input.type} not recorded for brand ${brandId}: ${error?.message || error}`);
+    });
   }
 
   private parseDecision(raw?: string): BrainDecisionOutput | null {

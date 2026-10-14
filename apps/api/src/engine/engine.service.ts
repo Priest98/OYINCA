@@ -434,6 +434,12 @@ export class EngineService {
       return;
     }
     run.attempt = asset.processingAttempts + 1;
+    // Per-stage wall-clock timings, emitted as one structured log line so a
+    // slow upload can be attributed to a stage without guessing.
+    const stageStartedAt = Date.now();
+    let stageCursor = stageStartedAt;
+    const timings: Record<string, number> = {};
+    const markStage = (name: string) => { const t = Date.now(); timings[name] = t - stageCursor; stageCursor = t; };
     try {
     run.signal?.throwIfAborted();
     assertSupportedVideoSize(asset.mimeType, asset.sizeBytes);
@@ -461,6 +467,9 @@ export class EngineService {
     // check and the increment into one atomic DB statement, so the credit
     // is genuinely spoken for the instant this line returns. If the AI
     // calls below then fail, the catch block releases it back.
+    // Config is independent of the usage reservation; fetch both together.
+    const configPromise = this.getOrCreateConfig(brandId);
+    configPromise.catch(() => {}); // surfaced by the await below
     let aiGenerationOrgId: string;
     try {
       aiGenerationOrgId = await this.entitlementsService.reserveMediaAiGeneration(brandId, asset.id, run.attempt);
@@ -470,7 +479,8 @@ export class EngineService {
     }
 
     this.logger.log(`[${asset.id}] Oyinca pipeline started (brand=${brandId}, file="${asset.filename}")`);
-    const config = await this.getOrCreateConfig(brandId);
+    const config = await configPromise;
+    markStage('reserveAndConfig');
     // Activity-feed log entries are informational, not load-bearing for the
     // pipeline's actual outcome -- awaiting each one serially added several
     // DB round trips to the critical path (a contributor to a live GET
@@ -533,14 +543,18 @@ export class EngineService {
         topic = this.deriveTopicFromFilename(asset.filename, asset.batchName);
       }
       this.logger.log(`[${asset.id}] Media analyzed: topic="${topic}"`);
-      contentAnalysisId = (await this.oyincaBrain.analyze(brandId, asset.id).catch((error) => {
-        this.logger.warn(`[${asset.id}] Structured analysis unavailable; continuing safely: ${error?.message || error}`);
-        return null;
-      }))?.analysisId;
-
-      const allConnectedAccounts = await this.prisma.socialAccount.findMany({
-        where: { brandId, status: ConnectionStatus.CONNECTED },
-      });
+      markStage('mediaAnalysis');
+      // Structured analysis, connected accounts and the stage marker are
+      // independent, so they run together instead of one after another.
+      const [structured, allConnectedAccounts] = await Promise.all([
+        this.oyincaBrain.analyze(brandId, asset.id).catch((error) => {
+          this.logger.warn(`[${asset.id}] Structured analysis unavailable; continuing safely: ${error?.message || error}`);
+          return null;
+        }),
+        this.prisma.socialAccount.findMany({ where: { brandId, status: ConnectionStatus.CONNECTED } }),
+        this.prisma.mediaAsset.updateMany({ where: { id: asset.id, status: MediaStatus.PROCESSING, processingAttempts: run.attempt }, data: { processingStage: 'GENERATING' } }),
+      ]);
+      contentAnalysisId = structured?.analysisId;
       // The Posting Schedule setting's "Platforms" choice restricts which
       // connected accounts this post targets (INSTAGRAM/TIKTOK only, or BOTH).
       // Falls back to every connected account if that filter would leave
@@ -561,13 +575,14 @@ export class EngineService {
       // Generate one complete content package. This removes the former
       // caption + hashtag fan-out while retaining bounded Brain context.
       run.signal?.throwIfAborted();
-      await this.prisma.mediaAsset.updateMany({ where: { id: asset.id, status: MediaStatus.PROCESSING, processingAttempts: run.attempt }, data: { processingStage: 'GENERATING' } });
+      markStage('contextPreparation');
       const decision = await this.oyincaBrain.decide(brandId, {
         objective: `Prepare one ${platformLabel} post about ${topic}. Use a ${config.defaultTone || 'friendly'} tone.`,
         contentAnalysisId,
         platform: platformLabel,
         signal: run.signal,
       });
+      markStage('captionAndHashtags');
       if (!decision.caption) throw new Error('The Oyinca Brain could not produce a valid content package.');
       caption = decision.caption;
       hashtags = Array.from(new Set(decision.hashtags)).slice(0, 8);
@@ -634,7 +649,17 @@ export class EngineService {
     // while on Pro and then lapsed/downgraded to Free must not keep silently
     // auto-publishing off a stale config row -- Free is capped at Manual
     // Approval (autopilotLevel: 'basic') no matter what's stored.
-    const engineEntitlements = await this.entitlementsService.getEntitlementsForBrand(brandId);
+    // Entitlements, brand memory, the stage marker and the first slot search
+    // are independent, so they run together. The slot is recomputed only on
+    // a collision retry below.
+    run.signal?.throwIfAborted();
+    const [engineEntitlements, brain, firstSlot] = await Promise.all([
+      this.entitlementsService.getEntitlementsForBrand(brandId),
+      this.businessBrainService.getOrCreate(brandId),
+      this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind, contentCategory }),
+      this.prisma.mediaAsset.updateMany({ where: { id: asset.id, status: MediaStatus.PROCESSING, processingAttempts: run.attempt }, data: { processingStage: 'PREPARING_POST' } }),
+    ]);
+    markStage('schedulingAndEntitlements');
     let willAutoPublish =
       config.state === EngineState.ACTIVE &&
       config.approvalMode === ApprovalMode.AUTO &&
@@ -647,7 +672,6 @@ export class EngineService {
     // AI Content Intelligence (foundation): tag this post with whichever
     // Business Brain content pillar it best matches, if any are configured.
     // Purely additive -- null when no pillars exist yet or none match.
-    const brain = await this.businessBrainService.getOrCreate(brandId);
     const contentPillar = this.businessBrainService.pickBestPillar(brain.contentPillars, topic, caption);
 
     // assignNextSlot() checks for a free slot and this create() books it in
@@ -664,13 +688,14 @@ export class EngineService {
     // expensive work above.
     const MAX_SLOT_RETRIES = 3;
     run.signal?.throwIfAborted();
-    await this.prisma.mediaAsset.updateMany({ where: { id: asset.id, status: MediaStatus.PROCESSING, processingAttempts: run.attempt }, data: { processingStage: 'PREPARING_POST' } });
     let post: Awaited<ReturnType<typeof this.prisma.post.create>> | undefined;
     let scheduledAt!: Date;
     let priorityUsed!: number;
     let optimalScore!: number;
     for (let attempt = 1; attempt <= MAX_SLOT_RETRIES; attempt++) {
-      ({ scheduledAt, priorityUsed } = await this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind, contentCategory }));
+      ({ scheduledAt, priorityUsed } = attempt === 1
+        ? firstSlot
+        : await this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind, contentCategory }));
       // 1=primary table slot -> 95, 2/3=secondary/tertiary -> a bit lower,
       // 99=generated fallback time (table exhausted for the day) -> lower still.
       optimalScore = priorityUsed === 1 ? 95 : priorityUsed === 99 ? 70 : Math.max(80, 95 - priorityUsed * 5);
@@ -730,7 +755,13 @@ export class EngineService {
       // instead of asserting it -- a genuine safety net costs nothing here.
       throw new Error(`[${asset.id}] Failed to create post: exhausted ${MAX_SLOT_RETRIES} slot retries without a definitive success or failure.`);
     }
-    await this.prisma.brainDecision.updateMany({ where: { correlationId: decisionCorrelationId, brandId }, data: { postId: post.id } }).catch(() => {});
+    markStage('postPersisted');
+    this.logger.log(JSON.stringify({
+      event: 'media_pipeline_timing', mediaAssetId: asset.id, brandId, attempt: run.attempt,
+      mediaKind, outcome: 'queued', totalMs: Date.now() - stageStartedAt, stagesMs: timings,
+    }));
+    // Trace linkage only; never delays the Approval Queue event below.
+    void this.prisma.brainDecision.updateMany({ where: { correlationId: decisionCorrelationId, brandId }, data: { postId: post.id } }).catch(() => {});
 
     this.logger.log(`[${asset.id}] Content scheduled: scheduledAt=${scheduledAt.toISOString()} priority=${priorityUsed} score=${optimalScore}`);
     this.logEvent(brandId, EngineEventType.BEST_TIME_DETERMINED, {
@@ -779,6 +810,11 @@ export class EngineService {
     this.logger.log(`[${asset.id}] Workflow complete: post=${post.id} status=${post.status}`);
     return post;
     } catch (error) {
+      this.logger.warn(JSON.stringify({
+        event: 'media_pipeline_timing', mediaAssetId: asset.id, brandId, attempt: run.attempt,
+        outcome: 'failed', totalMs: Date.now() - stageStartedAt, stagesMs: timings,
+        failedAfterStage: Object.keys(timings).pop() ?? 'start',
+      }));
       if (!run.signal?.aborted) await this.failMediaAttempt(asset.id, run.attempt!, error);
       throw error;
     }
