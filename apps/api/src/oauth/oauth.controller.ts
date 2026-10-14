@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Delete, Patch, Query, Body, Param, Req, Res, HttpStatus, UseGuards, ForbiddenException, NotFoundException, Logger } from '@nestjs/common';
-import { OAuthService } from './oauth.service';
+import { OAuthService, UserFacingOAuthError } from './oauth.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { getAppUrl } from '../common/app-url.util';
@@ -313,10 +313,12 @@ export class OAuthController {
       );
     } catch (err: any) {
       this.logger.error(`TikTok callback failed: ${err?.message || err}`);
-      this.logger.warn(JSON.stringify({ event: 'tiktok_auth_failed', provider: 'TIKTOK', errorCode: err?.status || 'callback_failed' }));
-      return res.redirect(
-        `${this.appUrl}/dashboard/integrations?error=${encodeURIComponent('We could not connect your TikTok account. Please try again.')}`,
-      );
+      const userFacing = err instanceof UserFacingOAuthError;
+      this.logger.warn(JSON.stringify({ event: 'tiktok_auth_failed', provider: 'TIKTOK', errorCode: err?.status || 'callback_failed', reason: userFacing ? err.reason : 'internal' }));
+      // Only messages written for the person are shown; provider or token
+      // errors stay in the logs behind the generic message.
+      const message = userFacing ? err.message : 'We could not connect your TikTok account. Please try again.';
+      return res.redirect(`${this.appUrl}/dashboard/integrations?error=${encodeURIComponent(message)}`);
     }
   }
 

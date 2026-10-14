@@ -15,6 +15,18 @@ import { isTikTokContentAudited } from './tiktok-post-settings';
 
 const OAUTH_STATE_TTL_MS = 15 * 60 * 1000;
 
+/**
+ * A connection failure whose message was written for the person connecting
+ * and is safe to show in the browser. Every other callback error (provider
+ * responses, token-exchange text) stays server-side behind a generic message.
+ */
+export class UserFacingOAuthError extends BadRequestException {
+  constructor(message: string, readonly reason: 'account_owned_elsewhere' | 'plan_limit' | 'workspace_unresolved' | 'invalid_request') {
+    super(message);
+    this.name = 'UserFacingOAuthError';
+  }
+}
+
 @Injectable()
 export class OAuthService {
   private readonly logger = new Logger(OAuthService.name);
@@ -43,7 +55,7 @@ export class OAuthService {
 
     const result = await this.entitlementsService.canPerformAction(brandId, 'connect_social_account');
     if (!result.allowed) {
-      throw new BadRequestException(result.reason || 'Your plan does not allow connecting another account.');
+      throw new UserFacingOAuthError(result.reason || 'Your plan does not allow connecting another account.', 'plan_limit');
     }
   }
 
@@ -756,18 +768,26 @@ export class OAuthService {
       });
       brandId = membership?.organization.brands[0]?.id || '';
     } else {
-      if (!transaction.userId || !brandId) throw new BadRequestException('Invalid TikTok account-link request.');
+      if (!transaction.userId || !brandId) throw new UserFacingOAuthError('This TikTok connection request is invalid or expired. Start again from Accounts.', 'invalid_request');
       const identity = await this.prisma.authIdentity.findUnique({
         where: { provider_providerAccountId: { provider: 'TIKTOK', providerAccountId: platformAccountId } },
       });
-      if (identity && identity.userId !== transaction.userId) throw new BadRequestException('This TikTok account belongs to another Oyinca user.');
+      // A TikTok account has exactly one Oyinca owner. Moving it here would
+      // silently disconnect another workspace, so the person must resolve it
+      // from the owning account.
+      if (identity && identity.userId !== transaction.userId) {
+        throw new UserFacingOAuthError(
+          `TikTok ${handle} is already linked to a different Oyinca account. Sign in to that account to use it, or disconnect it there first, then connect it here.`,
+          'account_owned_elsewhere',
+        );
+      }
       await this.prisma.authIdentity.upsert({
         where: { provider_providerAccountId: { provider: 'TIKTOK', providerAccountId: platformAccountId } },
         update: { providerUnionId: unionId, profile: { openId: platformAccountId, unionId, displayName, avatarUrl } },
         create: { userId: transaction.userId, provider: 'TIKTOK', providerAccountId: platformAccountId, providerUnionId: unionId, profile: { openId: platformAccountId, unionId, displayName, avatarUrl } },
       });
     }
-    if (!brandId) throw new BadRequestException('Your Oyinca workspace could not be resolved.');
+    if (!brandId) throw new UserFacingOAuthError('Your Oyinca workspace could not be found. Sign in again and retry.', 'workspace_unresolved');
 
     const encryptedAccess = this.encryption.encrypt(accessToken);
     const encryptedRefresh = refreshToken ? this.encryption.encrypt(refreshToken) : null;

@@ -265,3 +265,22 @@ test('the TikTok panel follows the Direct Post UX requirements', () => {
   assert.match(page, /tiktokSettings: state\.settings/);
   assert.match(page, /disabled=\{isBusy \|\| !!blockedReason\}/);
 });
+
+test('TikTok connect failures show actionable reasons but never provider internals', async () => {
+  const { OAuthController } = require('../apps/api/src/oauth/oauth.controller');
+  const { UserFacingOAuthError } = require('../apps/api/src/oauth/oauth.service');
+  const redirects = [];
+  const res = { redirect: (url) => redirects.push(url), cookie() {} };
+  const controller = Object.create(OAuthController.prototype);
+  controller.appUrl = 'https://app.example';
+  controller.logger = { error() {}, warn() {}, log() {} };
+  controller.oauthService = { handleTikTokCallback: async () => { throw new UserFacingOAuthError('TikTok @creator is already linked to a different Oyinca account. Sign in to that account to use it, or disconnect it there first, then connect it here.', 'account_owned_elsewhere'); } };
+  await controller.handleTikTokCallback('code', 'state', undefined, undefined, res);
+  assert.match(decodeURIComponent(redirects[0]), /already linked to a different Oyinca account/);
+
+  controller.oauthService = { handleTikTokCallback: async () => { throw new Error('TikTok token exchange failed: {"error":"invalid_client","log_id":"secret-ish"}'); } };
+  await controller.handleTikTokCallback('code', 'state', undefined, undefined, res);
+  const shown = decodeURIComponent(redirects[1]);
+  assert.match(shown, /We could not connect your TikTok account/);
+  assert.doesNotMatch(shown, /invalid_client|log_id|token exchange/);
+});
