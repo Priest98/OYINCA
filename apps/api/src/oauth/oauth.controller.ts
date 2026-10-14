@@ -356,7 +356,7 @@ export class OAuthController {
   @Get('accounts')
   async getConnectedAccounts(@Req() req: any, @Query('brandId') brandId?: string) {
     const targetBrand = brandId || req.user.brandId;
-    if (brandId) await this.assertBrandAccess(req.user.id, targetBrand);
+    await this.assertBrandAccess(req.user.id, targetBrand);
     return this.oauthService.getConnectedAccounts(targetBrand);
   }
 
@@ -364,7 +364,7 @@ export class OAuthController {
   @Delete('accounts/:accountId')
   async disconnectAccount(@Req() req: any, @Param('accountId') accountId: string, @Query('brandId') brandId?: string) {
     const targetBrand = brandId || req.user.brandId;
-    if (brandId) await this.assertBrandAccess(req.user.id, targetBrand);
+    await this.assertBrandAccess(req.user.id, targetBrand);
     return this.oauthService.disconnectAccount(targetBrand, accountId);
   }
 
@@ -376,7 +376,7 @@ export class OAuthController {
     @Body() body: RenameAccountDto,
   ) {
     const targetBrand = body.brandId || req.user.brandId;
-    if (body.brandId) await this.assertBrandAccess(req.user.id, targetBrand);
+    await this.assertBrandAccess(req.user.id, targetBrand);
     return this.oauthService.renameAccount(targetBrand, accountId, body.handle);
   }
 }

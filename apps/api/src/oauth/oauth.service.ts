@@ -11,6 +11,8 @@ import { AuthService } from '../auth/auth.service';
 import { deriveTikTokCapabilities } from './tiktok-capabilities';
 import { getTikTokProductionStatus } from './tiktok-production-status';
 
+const OAUTH_STATE_TTL_MS = 15 * 60 * 1000;
+
 @Injectable()
 export class OAuthService {
   private readonly logger = new Logger(OAuthService.name);
@@ -117,18 +119,23 @@ export class OAuthService {
     if (!parsedPayload.brandId || typeof parsedPayload.brandId !== 'string') {
       throw new BadRequestException('Invalid OAuth state. CSRF verification failed.');
     }
+    // A signed state is only meant to survive one consent round trip.
+    const issuedAt = Number(parsedPayload.ts);
+    if (!Number.isFinite(issuedAt) || Date.now() - issuedAt > OAUTH_STATE_TTL_MS || issuedAt - Date.now() > 60_000) {
+      throw new BadRequestException('This connection link has expired. Please start the connection again.');
+    }
     return { brandId: parsedPayload.brandId };
   }
 
   /** Ensure a brand exists; create one if not */
   private async ensureBrand(brandId: string): Promise<string> {
-    let brand = await this.prisma.brand.findUnique({ where: { id: brandId } });
+    // The brand id comes from a signed state issued after a membership check.
+    // If the brand has since been deleted, refuse: the previous fallback
+    // created a "Default Brand" in whichever organization happened to be
+    // first in the table, attaching this user's credentials to another tenant.
+    const brand = await this.prisma.brand.findUnique({ where: { id: brandId }, select: { id: true } });
     if (!brand) {
-      const firstOrg = await this.prisma.organization.findFirst();
-      if (!firstOrg) throw new BadRequestException('No organization found. Please complete setup.');
-      brand = await this.prisma.brand.create({
-        data: { name: 'Default Brand', organizationId: firstOrg.id },
-      });
+      throw new BadRequestException('This workspace no longer exists. Open Oyinca and start the connection again.');
     }
     return brand.id;
   }

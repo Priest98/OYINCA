@@ -228,3 +228,27 @@ test('session tokens are not accepted from the query string', () => {
   const source = fs.readFileSync(path.join(root, 'apps/api/src/auth/jwt.strategy.ts'), 'utf8');
   assert.doesNotMatch(source, /query\?\.token/);
 });
+
+test('OAuth callbacks never attach credentials to another tenant or accept stale state', async () => {
+  await withEnv({ JWT_SECRET: 'state-secret' }, async () => {
+    const { OAuthService } = require('../apps/api/src/oauth/oauth.service');
+    let created = false;
+    const prisma = {
+      brand: { findUnique: async () => null, create: async () => { created = true; return { id: 'other' }; } },
+      organization: { findFirst: async () => ({ id: 'someone-elses-org' }) },
+    };
+    const service = new OAuthService(prisma, {}, {}, {}, {});
+    await assert.rejects(service.ensureBrand('deleted-brand'), /no longer exists/);
+    assert.equal(created, false);
+
+    const fresh = service.buildState('b1');
+    assert.equal(service.parseState(fresh).brandId, 'b1');
+    const realNow = Date.now;
+    Date.now = () => realNow() + 16 * 60 * 1000;
+    try {
+      assert.throws(() => service.parseState(fresh), /expired/);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+});
