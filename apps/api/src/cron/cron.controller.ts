@@ -1,4 +1,6 @@
 import { Controller, Get, Post, Param, Headers, UnauthorizedException, Logger } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
+import { timingSafeEqual } from 'crypto';
 import { PublishingService } from '../queue/publishing.service';
 import { EngineJobsService } from '../engine/engine-jobs.service';
 import { HealthEngineService } from '../health/health-engine.service';
@@ -37,6 +39,9 @@ import { OyincaBrainService } from '../business-brain/oyinca-brain.service';
  * genuine 404, silently, with no error at boot. Had nothing to do with
  * deployment or build caching, despite that being chased first.
  */
+// Authenticated by CRON_SECRET; QStash delivers from shared IPs, so the
+// per-IP limiter would only drop legitimate scheduled deliveries.
+@SkipThrottle()
 @Controller('cron')
 export class CronController {
   private readonly logger = new Logger(CronController.name);
@@ -52,7 +57,9 @@ export class CronController {
 
   private assertAuthorized(authHeader?: string) {
     const secret = process.env.CRON_SECRET;
-    if (!secret || authHeader !== `Bearer ${secret}`) {
+    const expected = Buffer.from(`Bearer ${secret || ''}`);
+    const provided = Buffer.from(authHeader || '');
+    if (!secret || provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
       throw new UnauthorizedException('Invalid or missing cron secret.');
     }
   }

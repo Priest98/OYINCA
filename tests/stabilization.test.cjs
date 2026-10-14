@@ -191,3 +191,40 @@ test('no Supabase key is committed and the Data API lockdown migration covers ev
   const statements = migration.split('\n').filter((line) => !line.trim().startsWith('--')).join('\n');
   assert.doesNotMatch(statements, /\b(DROP|TRUNCATE|DELETE)\b/i);
 });
+
+test('sessions issued before a password reset are rejected and req.user carries no credentials', async () => {
+  await withEnv({ JWT_SECRET: 'test-secret' }, async () => {
+    const { JwtStrategy } = require('../apps/api/src/auth/jwt.strategy');
+    const user = { id: 'u1', email: 'a@b.c', passwordHash: 'hash', verificationToken: 'v', passwordResetToken: 'r', sessionVersion: 1 };
+    const strategy = new JwtStrategy({ user: { findUnique: async () => user } });
+    await assert.rejects(strategy.validate({ sub: 'u1', brandId: 'b1' }));
+    await assert.rejects(strategy.validate({ sub: 'u1', brandId: 'b1', sv: 0 }));
+    const current = await strategy.validate({ sub: 'u1', brandId: 'b1', sv: 1 });
+    assert.equal(current.id, 'u1');
+    assert.equal(current.brandId, 'b1');
+    for (const field of ['passwordHash', 'verificationToken', 'passwordResetToken']) assert.equal(field in current, false);
+  });
+});
+
+test('password reset bumps the session version and new sessions carry it', async () => {
+  const { AuthService } = require('../apps/api/src/auth/auth.service');
+  let update;
+  const prisma = {
+    user: {
+      findUnique: async () => ({ id: 'u1', email: 'a@b.c', passwordResetExpiresAt: new Date(Date.now() + 60_000) }),
+      update: async (args) => { update = args.data; },
+    },
+    organizationMember: { findFirst: async () => null },
+  };
+  let signed;
+  const service = new AuthService(prisma, { sign: (payload) => { signed = payload; return 'jwt'; } }, {}, {});
+  await service.resetPassword({ token: 't', newPassword: 'NewPassword1!' });
+  assert.deepEqual(update.sessionVersion, { increment: 1 });
+  await service.generateAuthResponse({ id: 'u1', email: 'a@b.c', sessionVersion: 3 });
+  assert.equal(signed.sv, 3);
+});
+
+test('session tokens are not accepted from the query string', () => {
+  const source = fs.readFileSync(path.join(root, 'apps/api/src/auth/jwt.strategy.ts'), 'utf8');
+  assert.doesNotMatch(source, /query\?\.token/);
+});

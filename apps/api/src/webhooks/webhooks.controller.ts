@@ -1,9 +1,12 @@
+import { SkipThrottle } from '@nestjs/throttler';
 import { Controller, Post, Body, Logger, Get, Query, Req, Headers, HttpCode, HttpStatus, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 import { WebhooksService } from './webhooks.service';
 import { Platform } from '@prisma/client';
 import * as crypto from 'crypto';
 
+// Signature-verified provider callbacks arrive from shared provider IPs.
+@SkipThrottle()
 @Controller('webhooks')
 export class WebhooksController {
   private readonly logger = new Logger(WebhooksController.name);

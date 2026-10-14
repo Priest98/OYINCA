@@ -440,6 +440,8 @@ export class AuthService {
         passwordHash,
         passwordResetToken: null,
         passwordResetExpiresAt: null,
+        // Revoke every session issued with the old password.
+        sessionVersion: { increment: 1 },
       },
     });
 
@@ -499,7 +501,7 @@ export class AuthService {
       }
     } catch (e) {}
 
-    const payload = { sub: user.id, email: user.email, brandId };
+    const payload = { sub: user.id, email: user.email, brandId, sv: user.sessionVersion ?? 0 };
     const expiresInDays = rememberMe ? 30 : 1;
     const expiresIn = `${expiresInDays}d`;
     const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);

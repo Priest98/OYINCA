@@ -27,7 +27,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       jwtFromRequest: ExtractJwt.fromExtractors([
         (req: any) => parseCookieHeader(req?.headers?.cookie)[AUTH_COOKIE_NAME] || null,
         ExtractJwt.fromAuthHeaderAsBearerToken(),
-        (req: any) => req?.query?.token || null,
+        // No query-string extractor: tokens in URLs leak into access logs,
+        // browser history and Referer headers. Every client now uses the
+        // httpOnly cookie (including EventSource and OAuth navigations).
       ]),
       ignoreExpiration: false,
       secretOrKey: secret,
@@ -44,11 +46,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       if (!user) {
         throw new UnauthorizedException();
       }
+      // Sessions issued before the latest password reset are revoked.
+      if ((payload.sv ?? 0) !== (user.sessionVersion ?? 0)) {
+        throw new UnauthorizedException();
+      }
 
       // Merge the brandId claim (resolved from real org/brand membership at
       // login time — see AuthService.generateAuthResponse) onto the request
       // user so downstream guards can verify brand-scoped access.
-      return { ...user, brandId: payload.brandId };
+      // Never carry credential material on req.user.
+      const { passwordHash: _passwordHash, verificationToken: _verificationToken, passwordResetToken: _passwordResetToken, ...safeUser } = user;
+      return { ...safeUser, brandId: payload.brandId };
     } finally {
       this.logger.log(`[PERF] ${JSON.stringify({ label: 'authentication', duration: Math.round(performance.now() - startedAt) })}`);
     }

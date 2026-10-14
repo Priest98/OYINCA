@@ -32,11 +32,16 @@ model User {
   platformRole               PlatformRole         @default(NONE)
   emailVerified              Boolean              @default(false)
   emailVerifiedAt            DateTime?            @db.Timestamptz(6)
+  /// Applied in production by 20260921153000_add_welcome_email_sent_at; kept
+  /// in the model so schema and database do not drift. Not read by code.
+  welcomeEmailSentAt         DateTime?            @db.Timestamptz(6)
   verificationToken          String?              @unique
   verificationTokenExpiresAt DateTime?            @db.Timestamptz(6)
   passwordResetToken         String?              @unique
   passwordResetExpiresAt     DateTime?            @db.Timestamptz(6)
   lastLogin                  DateTime?            @db.Timestamptz(6)
+  /// Incremented to revoke every outstanding session (password reset).
+  sessionVersion             Int                  @default(0)
   onboardingCompleted        Boolean              @default(false)
   onboardingSkipped          Boolean              @default(false)
   onboardingCompletedAt      DateTime?            @db.Timestamptz(6)

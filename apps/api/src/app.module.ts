@@ -27,9 +27,14 @@ import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
+    // Baseline per-IP ceiling for ordinary authenticated reads/writes. A
+    // single dashboard view issues several requests and the activity stream
+    // reconnects every ~50s, so the previous 10/min default produced 429s in
+    // normal use. Sensitive routes (auth, AI generation) keep their stricter
+    // per-route @Throttle limits.
     ThrottlerModule.forRoot([{
       ttl: 60000,
-      limit: 10,
+      limit: 120,
     }]),
     EventEmitterModule.forRoot(),
     PrismaModule, AuthModule, EncryptionModule, StorageModule, MediaModule, PostsModule, QueueModule, AiModule, EngineModule, GrowthModule, WebhooksModule, OAuthModule, BusinessBrainModule, BillingModule, BrandsModule, AdminModule, ProductsModule, MarketingModule, CapabilitiesModule, DashboardModule
