@@ -38,7 +38,6 @@ const ALLOWED_CONTENT_TYPES = [
   'video/mp4',
   'video/quicktime',
   'video/webm',
-  'video/x-matroska',
 ];
 
 export async function POST(request: NextRequest): Promise<NextResponse> {

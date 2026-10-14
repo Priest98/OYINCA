@@ -166,14 +166,17 @@ test('malformed Groq and Gemini content packages fail closed', async () => {
   assert.equal(result, null);
 });
 
-test('Gemini propagates maxTokens to the SDK request', async () => {
+test('Gemini propagates maxTokens to the SDK request, with a floor for thinking models', async () => {
   const provider = new GeminiProvider();
   let request;
   provider.client = { models: { generateContent: async (value) => { request = value; return { text: 'bounded' }; } } };
-  await provider.complete([{ role: 'user', content: 'Answer briefly.' }], { maxTokens: 137, timeoutMs: 1_000 });
-  assert.equal(request.config.maxOutputTokens, 137);
-  assert.equal(request.config.httpOptions.timeout, 1_000);
+  await provider.complete([{ role: 'user', content: 'Answer briefly.' }], { maxTokens: 4000, timeoutMs: 1_000 });
+  assert.equal(request.config.maxOutputTokens, 4000);
+  assert.ok(request.config.httpOptions.timeout <= 1_000);
   assert.ok(request.config.abortSignal instanceof AbortSignal);
+  // Thinking tokens count against the cap; a tiny cap would leave no answer.
+  await provider.complete([{ role: 'user', content: 'Answer briefly.' }], { maxTokens: 137, timeoutMs: 1_000 });
+  assert.equal(request.config.maxOutputTokens, 2048);
 });
 
 test('Gemini deadline aborts the underlying SDK operation', async () => {

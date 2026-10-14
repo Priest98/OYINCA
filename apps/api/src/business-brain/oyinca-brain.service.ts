@@ -6,6 +6,8 @@ import { ContextPackService } from './context/context-pack.service';
 import type { BrainDecisionOutput, BrainEvaluation, StructuredContentAnalysis } from './oyinca-brain.types';
 import { autonomyAction, clampConfidence, decayConfidence, describeContentDifferences, evidenceConfidence } from './brain-policy';
 import { assertSupportedVideoSize } from '../media/analysis-limits';
+import { MediaAnalysisError, primaryCategory } from '../media/media-failure';
+import type { AiFailure } from '../ai-layer/util/classify-ai-error';
 
 const MIN_EVIDENCE = 3;
 const INSIGHT_TTL_DAYS = 120;
@@ -25,7 +27,9 @@ export class OyincaBrainService {
     if (!asset?.blobUrl || !asset.mimeType.startsWith('video/')) throw new BadRequestException('Video asset not found.');
     if (asset.visionTopic) return asset.visionTopic;
     assertSupportedVideoSize(asset.mimeType, asset.sizeBytes);
+    const failures: AiFailure[] = [];
     const result = await this.gateway.generate({
+      failures,
       // Gemini fetches and watches the clip before answering; 15s timed out in
       // production on a 0.8 MB video. 28s still leaves ~20s of the 50s pipeline
       // for analysis, caption generation and persistence.
@@ -35,7 +39,9 @@ export class OyincaBrainService {
         { type: 'video_url', video_url: { url: asset.blobUrl, mimeType: asset.mimeType } },
       ] }],
     });
-    if (!result?.text) throw new BadRequestException('Video understanding is temporarily unavailable. Retry when the video provider is available.');
+    // The upload itself is intact; record why analysis failed so the asset
+    // stays retryable (transient) or tells an admin what to fix (permanent).
+    if (!result?.text) throw new MediaAnalysisError(primaryCategory(failures), failures);
     const topic = result.text.slice(0, 2400);
     await this.prisma.mediaAsset.update({ where: { id: asset.id }, data: { visionTopic: topic, visionAnalyzedAt: new Date() } });
     return topic;

@@ -14,6 +14,7 @@ import { OyincaBrainService } from '../business-brain/oyinca-brain.service';
 import type { BrainEvaluation } from '../business-brain/oyinca-brain.types';
 import { assertSupportedVideoSize } from '../media/analysis-limits';
 import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
+import { nextAutomaticAttempt, storedFailureMessage } from '../media/media-failure';
 import {
   composeTikTokCaption,
   isTikTokContentAudited,
@@ -335,8 +336,21 @@ export class EngineService {
     try {
       await this.prisma.mediaAsset.updateMany({
         where: { id, linkedPostId: null, status: MediaStatus.PROCESSING, processingAttempts: attempt },
-        data: { status: MediaStatus.FAILED, processingStage: 'FAILED', processingNextAttemptAt: attempt < 3 ? new Date(Date.now() + 5 * 60_000) : null, lastErrorMessage: error?.message || 'Media processing failed.' },
+        data: {
+          status: MediaStatus.FAILED,
+          processingStage: 'FAILED',
+          // Transient causes back off and retry; causes only a person can
+          // fix (credentials, quota, model, unsupported media) do not spend
+          // further AI attempts automatically. Manual retry stays available.
+          processingNextAttemptAt: nextAutomaticAttempt(error, attempt),
+          lastErrorMessage: storedFailureMessage(error),
+        },
       });
+      this.logger.warn(JSON.stringify({
+        event: 'media_pipeline_failure', mediaAssetId: id, attempt,
+        category: (error as any)?.category ?? 'pipeline', reference: (error as any)?.reference ?? null,
+        autoRetry: nextAutomaticAttempt(error, attempt) !== null,
+      }));
     } finally {
       // Reservation cleanup is independent of the status write. A transient
       // database error here must not turn a failed attempt into leaked quota;

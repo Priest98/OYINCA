@@ -18,6 +18,8 @@ Media upload/Drive sync → persisted `MediaAsset` → Brain analysis and bounde
 - Direct Post remains `SELF_ONLY` until the external content-posting audit flag is explicitly enabled.
 - Cron routes require `CRON_SECRET`; both GET and POST handlers are intentional for Vercel Cron and QStash.
 - Preserve originals while any sibling target is pending/failed or TikTok processing is asynchronous.
+- Media failures are classified (`media/media-failure.ts`, `ai-layer/util/classify-ai-error.ts`). Transient causes (provider overload, rate limit, timeout, unusable output) back off 2 then 10 minutes, up to three attempts; credential, quota, model, unsupported-media and configuration causes do not retry automatically. `MediaAsset.lastErrorMessage` stores the user message plus a credential-free provider reference, so failures stay diagnosable beyond the one-hour log retention.
+- Automatic retries also resume from the browser (`POST …/process?mode=auto`, from the upload list and Media Library) so recovery does not depend on the queue or schedules being available. The server checks due time, attempt limit, tenant and link state and never resets attempts; an explicit person's retry (no mode) does reset them.
 
 ## Dangerous changes and tests
 

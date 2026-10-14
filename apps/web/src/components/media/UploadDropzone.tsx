@@ -20,20 +20,29 @@ interface UploadItem {
   stage: StageKey;
   terminal?: "approval" | "scheduled";
   controller?: AbortController;
+  /** When the server has scheduled an automatic retry (epoch ms). */
+  autoRetryAt?: number;
+  /** A person's retry request is in flight; guards duplicate clicks. */
+  retrying?: boolean;
 }
+
+/** Status fields the upload poll reads for one asset. */
+type PolledAsset = { id: string; status: string; processingNextAttemptAt?: string | null };
 
 /** A registered upload still untouched after this long is re-requested once. */
 const QUEUE_STALL_MS = 30_000;
 
-const ALLOWED_EXTENSIONS = [".mp4", ".mov", ".webm", ".mkv", ".jpg", ".jpeg", ".png", ".webp", ".gif"];
+const ALLOWED_EXTENSIONS = [".mp4", ".mov", ".webm", ".jpg", ".jpeg", ".png", ".webp", ".gif"];
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg", "image/png", "image/gif", "image/webp",
-  "video/mp4", "video/quicktime", "video/webm", "video/x-matroska",
+  "video/mp4", "video/quicktime", "video/webm",
 ]);
 // Vercel Blob client-direct-upload bypasses the ~4.5MB serverless body-size
 // ceiling entirely, so this is now a generous sanity limit rather than a
 // platform constraint.
 const MAX_SIZE_BYTES = 500 * 1024 * 1024;
+/** Matches the server's video-analysis limit (MAX_VIDEO_ANALYSIS_BYTES). */
+const MAX_VIDEO_SIZE_BYTES = 14 * 1024 * 1024;
 // How many files upload+register+trigger concurrently. Registration is now
 // fast (it no longer waits on the AI pipeline — see MediaService.createAssetRecord)
 // and Oyinca processing runs as its own decoupled request, so there's no
@@ -60,7 +69,7 @@ function isValidMediaFile(file: File): { ok: boolean; reason?: string } {
     : ALLOWED_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext));
 
   if (!typeOk) {
-    return { ok: false, reason: "Unsupported file type. Allowed: JPG, PNG, GIF, WEBP images and MP4, MOV, WebM, MKV videos." };
+    return { ok: false, reason: "Unsupported file type. Allowed: JPG, PNG, GIF, WEBP images and MP4, MOV, WebM videos." };
   }
   // Carousel/Single composer mode accepts both images and videos, in any
   // mix -- a Carousel is generic ordered media items (see PostMedia in the
@@ -69,6 +78,10 @@ function isValidMediaFile(file: File): { ok: boolean; reason?: string } {
   // multi-video; Instagram can mix freely) is enforced server-side at
   // publish time, not here at upload time, since it depends on which
   // platforms are connected -- see assertCarouselPlatformSupport.
+  const isVideo = file.type ? file.type.toLowerCase().startsWith("video/") : /\.(mp4|mov|webm)$/i.test(file.name);
+  if (isVideo && file.size > MAX_VIDEO_SIZE_BYTES) {
+    return { ok: false, reason: "Videos can be up to 14 MB for automatic captions. Export a shorter or compressed MP4 and try again." };
+  }
   if (file.size > MAX_SIZE_BYTES) {
     return { ok: false, reason: `File is too large (max ${MAX_SIZE_BYTES / (1024 * 1024)}MB).` };
   }
@@ -157,8 +170,10 @@ async function uploadAndRegister(
  * queue loop (so the next file can start immediately); its own resolution
  * is used purely to catch the case where the request itself never made it
  * (network drop) since the live stage checklist otherwise comes from SSE. */
-async function triggerProcessing(brandId: string, assetId: string): Promise<any> {
-  const res = await fetch(`${API_BASE}/brands/${brandId}/media/assets/${assetId}/process`, {
+async function triggerProcessing(brandId: string, assetId: string, automatic = false): Promise<any> {
+  // automatic: only starts a retry the server already scheduled and that is
+  // now due (the server checks); it never resets the attempt limit.
+  const res = await fetch(`${API_BASE}/brands/${brandId}/media/assets/${assetId}/process${automatic ? "?mode=auto" : ""}`, {
     method: "POST",
     credentials: "include",
   });
@@ -255,7 +270,12 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
   });
 
   const nudgedRef = useRef<Set<string>>(new Set());
-  const pendingAssetIds = items.filter((item) => item.status === "processing" && item.assetId).map((item) => item.assetId).join(",");
+  // Watch uploads that are processing, plus failed ones the server will
+  // retry automatically, so the row converges to the server's real state.
+  const pendingAssetIds = items
+    .filter((item) => item.assetId && (item.status === "processing" || (item.status === "error" && item.autoRetryAt)))
+    .map((item) => item.assetId)
+    .join(",");
   useEffect(() => {
     if (!pendingAssetIds) return;
     const controller = new AbortController();
@@ -276,13 +296,30 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
             && Date.now() - new Date(asset.createdAt).getTime() > QUEUE_STALL_MS).map((asset: any) => asset.id as string) : [];
           for (const assetId of stalled) {
             nudgedRef.current.add(assetId);
-            void triggerProcessing(getBrandId(), assetId).catch(() => { /* the poll reports the eventual state */ });
+            void triggerProcessing(getBrandId(), assetId, true).catch(() => { /* the poll reports the eventual state */ });
+          }
+          // A scheduled automatic retry is due: ask the server to start it
+          // (once per scheduled time). The server re-checks due time and the
+          // attempt limit, so this cannot loop AI calls.
+          const dueRetries = Array.isArray(assets) ? (assets as PolledAsset[]).filter((asset) => asset.status === "FAILED"
+            && asset.processingNextAttemptAt
+            && new Date(asset.processingNextAttemptAt).getTime() <= Date.now()
+            && !nudgedRef.current.has(`${asset.id}@${asset.processingNextAttemptAt}`)) : [];
+          for (const asset of dueRetries) {
+            nudgedRef.current.add(`${asset.id}@${asset.processingNextAttemptAt}`);
+            void triggerProcessing(getBrandId(), asset.id, true).catch(() => { /* the poll reports the eventual state */ });
           }
           if (Array.isArray(assets)) setItems((current) => current.map((item) => {
-            if (item.status !== "processing") return item;
+            if (item.status !== "processing" && !(item.status === "error" && item.autoRetryAt)) return item;
             const asset = assets.find((value: any) => value.id === item.assetId);
             if (!asset) return item;
-            if (asset.status === "FAILED") return { ...item, status: "error", error: asset.lastErrorMessage || "Processing failed. Please retry." };
+            if (asset.status === "FAILED") {
+              const autoRetryAt = asset.processingNextAttemptAt ? new Date(asset.processingNextAttemptAt).getTime() : undefined;
+              return { ...item, status: "error", error: asset.lastErrorMessage || "Processing failed. Please retry.", autoRetryAt };
+            }
+            if (asset.status === "PENDING" || asset.status === "PROCESSING") {
+              if (item.status === "error") return { ...item, status: "processing", error: undefined, autoRetryAt: undefined, stage: "uploaded" };
+            }
             if (["READY", "SCHEDULED", "PUBLISHED"].includes(asset.status)) return { ...item, status: "done", stage: "done", terminal: asset.status === "READY" ? "approval" : "scheduled" };
             const stage: StageKey = asset.processingStage === "GENERATING" ? "caption" : asset.processingStage === "PREPARING_POST" ? "scheduling" : asset.processingStage === "ANALYZING" ? "analyzing" : "uploaded";
             return { ...item, stage };
@@ -371,12 +408,14 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
 
   const retryProcessing = async (item: UploadItem) => {
     if (!item.assetId) return processSingleUpload(item); // never even registered — redo the whole upload
-    if (!isAuthenticated()) return;
-    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "processing", error: undefined, stage: "uploaded" } : i)));
+    if (!isAuthenticated() || item.retrying) return;
+    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "processing", error: undefined, autoRetryAt: undefined, retrying: true, stage: "uploaded" } : i)));
     try {
       await triggerProcessing(getBrandId(), item.assetId);
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, retrying: false } : i)));
     } catch (err: any) {
-      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "error", error: err?.message || "Oyinca failed to start." } : i)));
+      // The upload itself is safe; only this processing attempt failed.
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "error", retrying: false, error: err?.message || "Oyinca failed to start." } : i)));
     }
   };
 
@@ -416,7 +455,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           Drag and drop videos or photos here
         </p>
         <p className="text-[11px] sm:text-xs text-slate-400 dark:text-zinc-500 mb-4">
-          Supports MP4, MOV, WebM, MKV, JPEG, PNG, WebP, GIF (up to 500MB per file)
+          Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 14 MB.
         </p>
 
         <div className="flex flex-wrap justify-center items-center gap-3">
@@ -443,7 +482,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           ref={fileInputRef}
           type="file"
           multiple
-          accept="video/*,image/*,.mp4,.mov,.webm,.mkv,.jpg,.jpeg,.png,.webp,.gif"
+          accept="video/mp4,video/quicktime,video/webm,image/*,.mp4,.mov,.webm,.jpg,.jpeg,.png,.webp,.gif"
           className="hidden"
           onChange={(e) => { handleFileInput(e.target.files); e.target.value = ''; }}
         />
@@ -510,12 +549,18 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
                     <span className="text-red-500 font-semibold flex items-start gap-1 min-w-0" title={item.error}>
                       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                       <span className="whitespace-normal leading-relaxed">
-                        {item.assetId ? "Media uploaded. Caption generation failed." : item.error}
+                        {item.assetId ? `Uploaded safely. ${item.error || "Caption generation failed."}` : item.error}
+                        {item.assetId && item.autoRetryAt && item.autoRetryAt > Date.now() && (
+                          <span className="block font-normal text-[11px]" style={{ color: "var(--text-muted)" }}>
+                            Next automatic try at {new Date(item.autoRetryAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
+                          </span>
+                        )}
                       </span>
                     </span>
                     <button
                       onClick={() => retryProcessing(item)}
-                      className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-[10px] flex items-center space-x-1 shrink-0"
+                      disabled={item.retrying}
+                      className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-[10px] flex items-center space-x-1 shrink-0 disabled:opacity-50"
                       title={item.assetId ? "Retry caption generation" : "Retry upload"}
                     >
                       <RotateCcw className="h-3 w-3" />

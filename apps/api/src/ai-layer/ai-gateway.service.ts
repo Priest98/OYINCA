@@ -1,3 +1,4 @@
+import { AiFailure, classifyAiError } from './util/classify-ai-error';
 import { Injectable, Logger } from '@nestjs/common';
 import { AiChatMessage, AiProviderAdapter, AiProviderRequestError } from './interfaces/ai-provider.interface';
 import { ApiKeyManagerService } from './key-manager/api-key-manager.service';
@@ -13,6 +14,12 @@ export interface AiGatewayRequest {
   signal?: AbortSignal;
   /** Semantic validation belongs to the caller; rejection advances providers. */
   validate?: (text: string) => boolean;
+  /**
+   * Optional sink for classified, sanitized provider failures. generate()
+   * still returns null when every provider fails; callers that must record
+   * why (e.g. the media pipeline) pass an array and read it afterwards.
+   */
+  failures?: AiFailure[];
 }
 
 export interface AiGatewayResult {
@@ -83,7 +90,10 @@ export class AiGatewayService {
     error: unknown,
     durationMs: number,
     keyLabel?: string,
+    failures?: AiFailure[],
   ): void {
+    const classified = classifyAiError(error);
+    failures?.push({ provider: provider.name, model: provider.model, category: classified.category, httpStatus: classified.httpStatus, code: classified.code, message: classified.message });
     const typed = error instanceof AiProviderRequestError ? error : null;
     const rawMessage = error instanceof Error ? error.message : 'Unknown provider failure';
     const message = rawMessage
@@ -99,6 +109,7 @@ export class AiGatewayService {
       httpStatus: typed?.details.httpStatus,
       errorCode: typed?.details.code,
       errorType: typed?.details.type || (error instanceof Error ? error.name : 'unknown'),
+      category: classified.category,
       message,
       requestId: typed?.details.requestId,
       retryAfter: typed?.details.retryAfter,
@@ -125,7 +136,10 @@ export class AiGatewayService {
       const needsVideo = req.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'video_url'));
       if (needsVideo && providerName !== 'gemini') continue;
       const provider = this.providers[providerName];
-      if (!provider.isConfigured()) continue;
+      if (!provider.isConfigured()) {
+        req.failures?.push({ provider: providerName, model: provider.model, category: 'not_configured', message: `${providerName} is not configured.` });
+        continue;
+      }
 
       this.logger.log(`[${req.label}] provider selected: ${providerName}`);
 
@@ -133,7 +147,7 @@ export class AiGatewayService {
         const result = await this.tryMultiKeyProvider(provider, providerName, req, timeoutMs);
         if (result) {
           if (req.validate && !req.validate(result.text)) {
-            this.logProviderFailure(req.label, provider, new Error('Provider returned an invalid structured response.'), Date.now() - start, result.keyLabel);
+            this.logProviderFailure(req.label, provider, new Error('Provider returned an invalid structured response.'), Date.now() - start, result.keyLabel, req.failures);
             continue;
           }
           this.logger.log(JSON.stringify({
@@ -152,17 +166,21 @@ export class AiGatewayService {
         if (req.validate && !req.validate(result.text)) throw new Error('Provider returned an invalid structured response.');
         this.logger.log(JSON.stringify({
           event: 'ai_provider_request', operation: req.label, provider: providerName,
-          model: provider.model, status: 'success', durationMs: Date.now() - attemptStart,
+          model: result.model ?? provider.model, status: 'success', durationMs: Date.now() - attemptStart,
         }));
-        return { text: result.text, provider: providerName, model: provider.model, estimatedCostUsd: this.estimateCost(providerName, result.tokensUsed), elapsedMs: Date.now() - start, tokensUsed: result.tokensUsed };
+        return { text: result.text, provider: providerName, model: result.model ?? provider.model, estimatedCostUsd: this.estimateCost(providerName, result.tokensUsed), elapsedMs: Date.now() - start, tokensUsed: result.tokensUsed };
       } catch (error: any) {
-        this.logProviderFailure(req.label, provider, error, Date.now() - attemptStart);
+        this.logProviderFailure(req.label, provider, error, Date.now() - attemptStart, undefined, req.failures);
       }
     }
 
+    if (req.failures && req.failures.length === 0) {
+      req.failures.push({ provider: 'none', category: 'not_configured', message: 'No configured provider supports this request.' });
+    }
     this.logger.warn(JSON.stringify({
       event: 'ai_gateway_request', operation: req.label,
       status: 'all_providers_failed', durationMs: Date.now() - start,
+      categories: req.failures?.map((f) => `${f.provider}:${f.category}`),
     }));
     return null;
   }
@@ -195,7 +213,7 @@ export class AiGatewayService {
       } catch (error: any) {
         const message = error?.message || `Unknown ${providerName} error`;
         this.keyManager.reportFailure(providerName, key.label, message);
-        this.logProviderFailure(req.label, provider, error, Date.now() - attemptStart, key.label);
+        this.logProviderFailure(req.label, provider, error, Date.now() - attemptStart, key.label, req.failures);
         // A missing model is provider-wide, so rotating credentials only
         // repeats the same request and delays the configured fallback.
         if (error instanceof AiProviderRequestError && error.details.code === 'model_not_found') {

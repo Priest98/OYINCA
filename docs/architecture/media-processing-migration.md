@@ -68,3 +68,17 @@ reads run in parallel; Brain tenant lookups are memoized; audit-only Brain
 events no longer block the pipeline; upload progress polls only tracked asset
 ids and re-requests a never-started job once after 30 s. Every run logs a
 `media_pipeline_timing` line with per-stage milliseconds.
+
+## Reliability fixes (14 October 2026)
+
+Production evidence: every video upload failed with "Video understanding is temporarily unavailable" while images succeeded. The provider log for a live retry showed `gemini-flash-latest` returning **503 UNAVAILABLE ("This model is currently experiencing high demand")**. Images are analyzed by Groq vision, so only videos, which go to Gemini alone, were affected. The same request showed QStash returning **429 "daily ratelimit 1000 exceeded"**, so queue dispatch and every QStash schedule were down for the rest of the UTC day. Two uploads from 12:38 UTC never started and were re-uploaded by the user.
+
+Changes:
+
+- Gemini adapter: up to three calls per request within the caller's deadline, exponential backoff with jitter, alternating to `GEMINI_FALLBACK_MODEL` (default `gemini-flash-lite-latest`, skipped automatically if the key gets 404) on 5xx/429-rate/404. Quota, credential and invalid-input errors are not retried. Errors keep HTTP status and API status code; empty output reports `finishReason`. `GEMINI_MODEL` overrides the primary model. Output cap floor of 2048 tokens (`GEMINI_MIN_OUTPUT_TOKENS`) because thinking tokens count against it.
+- Gateway: optional `failures` sink with classified, sanitized provider failures; logs include the category.
+- Media pipeline: classified failure policy and stored reference (see `apps/api/src/engine/CONTEXT.md`).
+- Browser-driven resume of due automatic retries and never-started uploads (`?mode=auto`), bounded by server checks.
+- Upload validation now matches the pipeline: videos MP4/MOV/WebM up to 14 MB (the server already enforced 14 MB); MKV is no longer accepted because neither the video AI nor TikTok can use it.
+
+Not changed: plan limits, AI reservation accounting (one reservation per attempt, released on failure), approval policy, schema.

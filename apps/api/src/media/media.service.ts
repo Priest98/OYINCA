@@ -23,7 +23,7 @@ const ALLOWED_MIME_TYPES = new Set([
   'video/mp4',
   'video/quicktime', // .mov
   'video/webm',
-  'video/x-matroska', // .mkv
+  // MKV is not accepted: the video AI provider and TikTok cannot use it.
 ]);
 
 function assertAllowedMimeType(mimeType: string | undefined | null): void {
@@ -253,9 +253,10 @@ export class MediaService {
    * resolves (not awaited by the upload call itself) — see createAssetRecord
    * above for why that split exists.
    */
-  async triggerProcessing(brandId: string, assetId: string) {
+  async triggerProcessing(brandId: string, assetId: string, opts: { automatic?: boolean } = {}) {
     const asset = await this.prisma.mediaAsset.findFirst({ where: { id: assetId, brandId } });
     if (!asset) throw new NotFoundException('Media asset not found.');
+    if (opts.automatic) return this.resumeScheduledAttempt(brandId, asset);
 
     if (asset.linkedPostId || asset.status === MediaStatus.PROCESSING) return asset;
     assertSupportedVideoSize(asset.mimeType, asset.sizeBytes);
@@ -279,6 +280,34 @@ export class MediaService {
     }
     const queued = await this.prisma.mediaAsset.findFirst({ where: { id: assetId, brandId } });
     return queued;
+  }
+
+  /**
+   * Starts an automatic retry that is already due, without resetting the
+   * attempt counter (unlike a person's explicit retry above). This is what
+   * keeps recovery working when the queue and its schedules are down: the
+   * page that is watching the upload asks, and the server decides. Bounded
+   * by the asset's own attempt count and backoff, so a page left open can
+   * never loop AI calls.
+   */
+  private async resumeScheduledAttempt(brandId: string, asset: { id: string; status: MediaStatus; linkedPostId: string | null; processingIntent: string; processingAttempts: number; processingNextAttemptAt: Date | null; createdAt: Date }) {
+    const now = Date.now();
+    const dueFailure = asset.status === MediaStatus.FAILED
+      && asset.processingNextAttemptAt !== null
+      && asset.processingNextAttemptAt.getTime() <= now;
+    const neverStarted = asset.status === MediaStatus.PENDING
+      && asset.processingAttempts === 0
+      && now - asset.createdAt.getTime() > 30_000;
+    if (asset.linkedPostId || asset.processingIntent !== 'SINGLE' || asset.processingAttempts >= 3 || !(dueFailure || neverStarted)) {
+      return this.prisma.mediaAsset.findFirst({ where: { id: asset.id, brandId } });
+    }
+    try {
+      await dispatchMediaProcessing(asset.id);
+    } catch (error) {
+      this.logger.warn(`QStash dispatch failed for automatic retry of ${asset.id}; processing inline: ${error instanceof Error ? error.message : error}`);
+      if (this.engineService) await this.engineService.handleMediaUploaded({ mediaAssetId: asset.id });
+    }
+    return this.prisma.mediaAsset.findFirst({ where: { id: asset.id, brandId } });
   }
 
   /**
@@ -339,6 +368,7 @@ export class MediaService {
         select: {
           id: true, filename: true, mimeType: true, blobUrl: true, status: true, lastErrorMessage: true,
           createdAt: true, updatedAt: true, linkedPostId: true, visionTopic: true, processingStage: true, processingAttempts: true,
+          processingNextAttemptAt: true,
         },
       });
     }
@@ -361,13 +391,15 @@ export class MediaService {
         filename: true,
         mimeType: true,
         blobUrl: true,
+        processingIntent: true,
+        processingAttempts: true,
+        processingNextAttemptAt: true,
         status: true,
         lastErrorMessage: true,
         createdAt: true,
         linkedPostId: true,
         visionTopic: true,
         processingStage: true,
-        processingAttempts: true,
       },
       orderBy: { createdAt: 'desc' },
       take: 300,

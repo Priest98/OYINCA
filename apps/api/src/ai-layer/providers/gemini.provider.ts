@@ -5,11 +5,41 @@ import {
   AiCompletionOptions,
   AiCompletionResult,
   AiProviderAdapter,
+  AiProviderRequestError,
 } from '../interfaces/ai-provider.interface';
 import { withRequestDeadline } from '../util/request-deadline';
 import { MAX_VIDEO_ANALYSIS_BYTES } from '../../media/analysis-limits';
 
-const MODEL = 'gemini-flash-latest';
+// Overridable without a code change (e.g. GEMINI_MODEL=gemini-flash-lite-latest
+// for lower cost) once the chosen model is verified against this API key.
+const MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-flash-latest';
+
+// Current Flash models "think" before answering, and thinking tokens count
+// against maxOutputTokens. A small cap (e.g. 450 for a video description)
+// can be consumed entirely by thinking, leaving an empty answer with
+// finishReason MAX_TOKENS. The floor only removes that failure mode: output
+// is still trimmed by callers, and billing follows tokens actually used.
+// Alternate model tried only when the primary is overloaded (503), rate
+// limited, or unavailable to this key (404). Production on 2026-10-14 saw
+// gemini-flash-latest return 503 "high demand" for every video. Set
+// GEMINI_FALLBACK_MODEL to an empty string to disable the alternate.
+const FALLBACK_MODEL = (process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-flash-lite-latest').trim();
+/** Total generateContent calls per request across models (bounded spend). */
+const MAX_CALLS = 3;
+/** Retries only for these; quota, auth and invalid input fail immediately. */
+function isRetryableGeminiError(error: AiProviderRequestError): boolean {
+  const status = error.details.httpStatus;
+  const code = error.details.code || '';
+  if (/quota|billing/i.test(error.message) && !/per.?minute/i.test(error.message)) return false;
+  return status === 503 || status === 500 || status === 502 || status === 504 || status === 429
+    || code === 'UNAVAILABLE' || code === 'INTERNAL' || /empty_max_tokens/.test(code);
+}
+function backoffMs(callIndex: number): number {
+  return Math.round(600 * 2 ** callIndex + Math.random() * 400);
+}
+
+const configuredFloor = Number(process.env.GEMINI_MIN_OUTPUT_TOKENS || 2048);
+const MIN_OUTPUT_TOKENS = Number.isFinite(configuredFloor) ? Math.max(256, Math.min(8192, Math.floor(configuredFloor))) : 2048;
 
 /**
  * Gemini adapter. Single-key today (the @google/genai client is
@@ -43,21 +73,78 @@ export class GeminiProvider implements AiProviderAdapter {
 
   async complete(messages: AiChatMessage[], options: AiCompletionOptions): Promise<AiCompletionResult> {
     return withRequestDeadline(options.timeoutMs, options.signal, async (signal) => {
-    const contents = await this.toGeminiContents(messages, signal);
-    signal.throwIfAborted();
-    const response = await this.client.models.generateContent({ model: MODEL, contents, config: {
-      maxOutputTokens: options.maxTokens,
-      abortSignal: signal,
-      httpOptions: { timeout: options.timeoutMs, retryOptions: { attempts: 1 } },
-    } });
+      // Media is downloaded and encoded once, then reused across attempts.
+      const contents = await this.toGeminiContents(messages, signal);
+      const deadline = Date.now() + options.timeoutMs;
+      const models = FALLBACK_MODEL && FALLBACK_MODEL !== MODEL ? [MODEL, FALLBACK_MODEL] : [MODEL];
+      const unavailableModels = new Set<string>();
+      let lastError: AiProviderRequestError | undefined;
+      for (let call = 0; call < MAX_CALLS; call++) {
+        signal.throwIfAborted();
+        // Primary first; after a retryable failure alternate between models.
+        const candidates = models.filter((m) => !unavailableModels.has(m));
+        if (!candidates.length) break;
+        const model = candidates[call % candidates.length];
+        const remaining = deadline - Date.now();
+        if (call > 0 && remaining < 4_000) break;
+        try {
+          return await this.generateOnce(model, contents, options.maxTokens, Math.max(1_000, remaining), signal);
+        } catch (error: any) {
+          if (!(error instanceof AiProviderRequestError)) throw error;
+          lastError = error;
+          if (error.details.httpStatus === 404) {
+            unavailableModels.add(model);
+            this.logger.warn(`Gemini model ${model} is not available to this key; ${model === MODEL ? 'trying the alternate model' : 'skipping the alternate model'}.`);
+            continue;
+          }
+          if (!isRetryableGeminiError(error) || call === MAX_CALLS - 1) throw error;
+          this.logger.warn(`Gemini ${model} failed (${error.details.httpStatus ?? error.details.code ?? 'error'}); retrying with backoff.`);
+          await new Promise<void>((resolve, reject) => {
+            const t = setTimeout(resolve, backoffMs(call));
+            signal.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true });
+          });
+        }
+      }
+      throw lastError ?? new AiProviderRequestError('Gemini request failed.', {});
+    });
+  }
+
+  private async generateOnce(model: string, contents: any, maxTokens: number, timeoutMs: number, signal: AbortSignal): Promise<AiCompletionResult> {
+    let response;
+    try {
+      response = await this.client.models.generateContent({ model, contents, config: {
+        maxOutputTokens: Math.max(maxTokens, MIN_OUTPUT_TOKENS),
+        abortSignal: signal,
+        httpOptions: { timeout: timeoutMs, retryOptions: { attempts: 1 } },
+      } });
+    } catch (error: any) {
+      // Preserve the HTTP status and API status code so the gateway can
+      // tell an invalid key from quota, rate limiting, or an unknown model.
+      const status = typeof error?.status === 'number' ? error.status : undefined;
+      let code: string | undefined;
+      try { code = JSON.parse(String(error?.message ?? '').replace(/^[^{]*/, ''))?.error?.status; } catch { /* not JSON */ }
+      throw new AiProviderRequestError(String(error?.message || 'Gemini request failed.').slice(0, 500), {
+        httpStatus: status,
+        code,
+        type: error?.name,
+        timeout: error?.name === 'AbortError' || /timed? ?out|aborted/i.test(String(error?.message)),
+      });
+    }
 
     const text = response.text?.trim();
-    if (!text) throw new Error('Gemini returned an empty response.');
+    if (!text) {
+      const candidate = response.candidates?.[0];
+      const finishReason = candidate?.finishReason ?? 'unknown';
+      const blockReason = response.promptFeedback?.blockReason;
+      throw new AiProviderRequestError(
+        `Gemini returned an empty response (finishReason: ${finishReason}${blockReason ? `, blockReason: ${blockReason}` : ''}).`,
+        { code: `empty_${String(blockReason || finishReason).toLowerCase()}` },
+      );
+    }
     const tokensUsed = typeof response.usageMetadata?.totalTokenCount === 'number'
       ? response.usageMetadata.totalTokenCount
       : undefined;
-    return { text, raw: response, tokensUsed };
-    });
+    return { text, raw: response, tokensUsed, model };
   }
 
   /**

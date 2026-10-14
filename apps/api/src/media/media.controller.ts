@@ -33,7 +33,7 @@ export class MediaController {
     },
     fileFilter: (req, file, cb) => {
       // Basic MIME type validation
-      if (!file.mimetype.match(/image\/(jpeg|png|gif|webp)|video\/(mp4|quicktime|webm|x-matroska)/)) {
+      if (!file.mimetype.match(/image\/(jpeg|png|gif|webp)|video\/(mp4|quicktime|webm)/)) {
         return cb(new BadRequestException('Only images and specific video formats are allowed'), false);
       }
       cb(null, true);
@@ -92,8 +92,11 @@ export class MediaController {
   async processAsset(
     @Param('brandId') brandId: string,
     @Param('assetId') assetId: string,
+    @Query('mode') mode?: string,
   ) {
-    return this.mediaService.triggerProcessing(brandId, assetId);
+    // mode=auto only starts an already-due automatic retry (server-checked);
+    // without it this is a person's explicit retry.
+    return this.mediaService.triggerProcessing(brandId, assetId, { automatic: mode === 'auto' });
   }
 
   @Get('assets')

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -24,6 +24,9 @@ interface MediaAsset {
   status: 'PENDING' | 'PROCESSING' | 'READY' | 'SCHEDULED' | 'PUBLISHED' | 'FAILED';
   lastErrorMessage?: string | null;
   createdAt: string;
+  processingIntent?: string;
+  processingAttempts?: number;
+  processingNextAttemptAt?: string | null;
   // P1 media intelligence: the AI-derived category/pillar, once the Oyinca
   // Engine pipeline has run on this asset (null until then -- never guessed).
   contentCategory?: string | null;
@@ -76,6 +79,19 @@ const STATUS_LABEL: Record<string, { label: string; className: string }> = {
   PUBLISHED: { label: 'Published', className: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' },
   FAILED: { label: 'Failed', className: 'bg-red-500/20 text-red-400 border-red-500/30' },
 };
+
+/** An upload whose processing never started (e.g. the queue was down). */
+const STALLED_AFTER_MS = 2 * 60_000;
+function isStalledUpload(asset: MediaAsset, now: number): boolean {
+  return asset.status === 'PENDING'
+    && (asset.processingIntent ?? 'SINGLE') === 'SINGLE'
+    && !asset.processingAttempts
+    && !asset.linkedPostId
+    && now - new Date(asset.createdAt).getTime() > STALLED_AFTER_MS;
+}
+function retryScheduledAt(asset: MediaAsset): number | null {
+  return asset.status === 'FAILED' && asset.processingNextAttemptAt ? new Date(asset.processingNextAttemptAt).getTime() : null;
+}
 
 function MediaSourceSection() {
   const searchParams = useSearchParams();
@@ -361,17 +377,37 @@ export default function MediaLibraryPage() {
   const [composeMessage, setComposeMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [retryingAssetIds, setRetryingAssetIds] = useState<Set<string>>(() => new Set());
 
+  // Automatic retries already scheduled by the server (or uploads whose
+  // processing never started) are resumed when the library is open, so
+  // recovery does not depend on the background queue being available.
+  // The server re-checks due time and attempt limits; at most two per load.
+  const resumedRef = useRef<Set<string>>(new Set());
+  const resumeDueWork = useCallback((list: MediaAsset[]) => {
+    const now = Date.now();
+    const due = list.filter((asset) => {
+      const key = `${asset.id}@${asset.processingNextAttemptAt ?? 'start'}`;
+      if (resumedRef.current.has(key)) return false;
+      const retryAt = retryScheduledAt(asset);
+      return isStalledUpload(asset, now) || (retryAt !== null && retryAt <= now && (asset.processingAttempts ?? 0) < 3);
+    }).slice(0, 2);
+    for (const asset of due) {
+      resumedRef.current.add(`${asset.id}@${asset.processingNextAttemptAt ?? 'start'}`);
+      void brandFetch(`/media/assets/${asset.id}/process?mode=auto`, { method: 'POST' }).catch(() => { /* the next refresh shows the state */ });
+    }
+  }, []);
+
   const fetchMediaAssets = useCallback(async () => {
     try {
       const data = await brandFetch<MediaAsset[]>('/media/assets');
       setAssets(Array.isArray(data) ? data : []);
+      if (Array.isArray(data)) resumeDueWork(data);
       setError('');
     } catch (e: any) {
       setError(e.message || 'Could not load your media library.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [resumeDueWork]);
 
   useEffect(() => { fetchMediaAssets(); }, [fetchMediaAssets]);
 
@@ -727,7 +763,13 @@ export default function MediaLibraryPage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
             {filteredAssets.map((asset) => {
-              const statusInfo = STATUS_LABEL[asset.status] || STATUS_LABEL.PENDING;
+              const stalled = isStalledUpload(asset, Date.now());
+              const retryAt = retryScheduledAt(asset);
+              const statusInfo = stalled
+                ? { label: 'Waiting to start', className: STATUS_LABEL.PENDING.className }
+                : retryAt && retryAt > Date.now()
+                  ? { label: 'Retrying soon', className: STATUS_LABEL.PROCESSING.className }
+                  : STATUS_LABEL[asset.status] || STATUS_LABEL.PENDING;
               // Carousel-mode selection: any photo or video not already
               // linked to another post can be picked into the batch above,
               // in any order/mix -- an asset that's already
@@ -824,7 +866,7 @@ export default function MediaLibraryPage() {
                   )}
 
                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition duration-200 flex items-center justify-center gap-2">
-                    {asset.status === 'FAILED' && !asset.linkedPostId && (
+                    {(asset.status === 'FAILED' || stalled) && !asset.linkedPostId && (
                       <button
                         onClick={(e) => { e.stopPropagation(); void handleRetryGeneration(asset); }}
                         disabled={retryingAssetIds.has(asset.id)}

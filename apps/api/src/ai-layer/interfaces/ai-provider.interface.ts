@@ -45,6 +45,8 @@ export interface AiCompletionResult {
    * null) rather than substituting a made-up number.
    */
   tokensUsed?: number;
+  /** Model that actually answered, when an adapter can fall back between models. */
+  model?: string;
 }
 
 /** Sanitized provider failure metadata used by the gateway for diagnostics. */
