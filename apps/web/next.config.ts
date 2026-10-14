@@ -75,7 +75,22 @@ const nestAndPrismaPackages = [
   "sharp",
 ];
 
+// Baseline browser protections for every route. A full Content-Security-
+// Policy is deliberately not set here: the Google Picker, Sentry, PostHog and
+// landing media need an allow-list that should be rolled out in report-only
+// mode first.
+const securityHeaders = [
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },

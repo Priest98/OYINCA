@@ -18,18 +18,18 @@ const fs = require('fs');
      await page.getByRole('button',{name:'Open navigation'}).click();await expect(page.locator('#mobile-navigation')).toBeVisible();
      await page.keyboard.press('Escape');await expect(page.locator('#mobile-navigation')).toBeHidden();
     }
-    const faq=page.locator('#faq summary').first();await faq.click();await expect(faq.locator('..')).toHaveAttribute('open','');
+    const faq=page.locator('#faq button[aria-expanded]').first();await expect(faq).toHaveAttribute('aria-expanded','false');await faq.click();await expect(faq).toHaveAttribute('aria-expanded','true');
    } else {
     await page.getByLabel('Email address',{exact:true}).fill('qa@example.com');
     await page.getByLabel('Password',{exact:true}).fill('testpassword');
-    await page.getByRole('button',{name:'Show password',exact:true}).click();await expect(page.locator('#password')).toHaveAttribute('type','text');
+    await page.getByRole('button',{name:'Show password',exact:true}).click();await expect(page.locator(path==='/login'?'#login-password':'#register-password')).toHaveAttribute('type','text');
     if(path==='/login'){
      await page.route('**/auth/login',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({message:'Invalid email address or password.'})}));
-     await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.locator('.oy-auth-panel [role=alert]')).toContainText('Invalid');
+     await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.locator('.oy-auth-card [role=alert]')).toContainText('Invalid');
      await expect(page.getByLabel('Email address',{exact:true})).toHaveValue('qa@example.com');
     } else {
      await page.getByLabel('Full name').fill('QA User');await page.getByLabel('Confirm password',{exact:true}).fill('different');
-     await page.locator('button[type=submit]').click();await expect(page.locator('.oy-auth-panel [role=alert]')).toContainText('Passwords do not match');
+     await page.locator('button[type=submit]').click();await expect(page.locator('.oy-auth-card [role=alert]')).toContainText('Passwords do not match');
     }
    }
    results.push({width,path,...geometry});

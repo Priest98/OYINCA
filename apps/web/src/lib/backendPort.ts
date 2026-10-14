@@ -72,7 +72,10 @@ export async function getBackendPort(): Promise<number> {
     });
     server.use(express.urlencoded({ extended: true }));
 
-    const nestApp = await NestFactory.create(AppModule, new ExpressAdapter(server), { bodyParser: false });
+    // abortOnError: false makes a boot failure (e.g. a missing secret) reject
+    // this promise so the proxy answers 500, instead of Nest calling
+    // process.exit() and taking down every route served by this instance.
+    const nestApp = await NestFactory.create(AppModule, new ExpressAdapter(server), { bodyParser: false, abortOnError: false });
 
     nestApp.setGlobalPrefix('api');
     // Security audit fix (7.1): this used to be `origin: '*'` with
