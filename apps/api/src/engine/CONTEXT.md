@@ -30,3 +30,5 @@ share one Brain decision request. See `docs/architecture/media-processing-migrat
 for deployment requirements and the remaining stage-splitting work.
 
 Scheduling, retry, claim, approval, and quota changes can cause duplicate public posts or unauthorized actions. Inspect `tests/production-regressions.test.cjs`, content workflow E2E tests, `vercel.json`, and `../oauth/CONTEXT.md` before changing them.
+
+- A post with no targets is only given the brand's connected accounts if it was never delivered. A post that was in flight (PUBLISHING) or that TikTok already accepted, and whose targets were deleted by disconnecting its account, is failed with a clear reason and never re-sent (`PublishingService.healTargetlessPost`).

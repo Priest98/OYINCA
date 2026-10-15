@@ -168,7 +168,7 @@ export class PublishingService {
       // fail it with a real reason instead of leaving it silently
       // "Scheduled" forever with no way for the user to tell why.
       const pendingTargets = post.targets.length === 0
-        ? await this.attachTargetsForConnectedAccounts(post.id, post.brandId)
+        ? await this.healTargetlessPost(post.id, post.brandId, post.status)
         : post.targets.filter(
             (t) =>
               t.status === TargetStatus.PENDING ||
@@ -253,6 +253,42 @@ export class PublishingService {
    * (no connected platform) instead of a post that looks scheduled but
    * can never resolve either way.
    */
+  /**
+   * A post with no targets is either one Oyinca scheduled before any account
+   * was connected (attach the brand's accounts now), or one whose targets
+   * were deleted when its account was disconnected after it had already been
+   * sent. The second kind must never be re-sent: production on 15 Oct re-sent
+   * two inbox drafts to TikTok a minute after the account was reconnected,
+   * and an accepted Direct Post would have been published twice.
+   */
+  private async healTargetlessPost(postId: string, brandId: string, status: PostStatus) {
+    const alreadyDelivered = status === PostStatus.PUBLISHING || !!(await this.prisma.engineEvent.findFirst({
+      where: {
+        postId,
+        OR: [
+          { type: EngineEventType.PUBLISH_SUCCEEDED },
+          { type: EngineEventType.PUBLISH_STARTED, message: { startsWith: 'TikTok accepted the post' } },
+          { type: EngineEventType.PUBLISH_STARTED, message: { startsWith: 'Sent to TikTok' } },
+        ],
+      },
+      select: { id: true },
+    }));
+    if (!alreadyDelivered) return this.attachTargetsForConnectedAccounts(postId, brandId);
+
+    await this.prisma.post.update({ where: { id: postId }, data: { status: PostStatus.FAILED } });
+    const event = await this.prisma.engineEvent.create({
+      data: {
+        brandId,
+        type: EngineEventType.PUBLISH_FAILED,
+        postId,
+        message: 'This post was already sent to TikTok, but the account it was sent with was disconnected, so Oyinca can no longer track it. Check the post on TikTok. Oyinca will not send it again.',
+      },
+    });
+    this.events.emit('engine.activity', event);
+    this.logger.warn(`Post ${postId} lost its targets after it was sent (account disconnected) -- not re-sending.`);
+    return [];
+  }
+
   private async attachTargetsForConnectedAccounts(postId: string, brandId: string) {
     const connected = await this.prisma.socialAccount.findMany({
       where: { brandId, status: ConnectionStatus.CONNECTED },
