@@ -399,3 +399,10 @@
   .ls *, .ls *::before, .ls *::after { transition-duration: 0ms !important; animation: none !important; }
 }
 .ls-footer-about { margin-top: 10px; max-width: 34ch; }
+
+/* Minimal landing: plans show who they are for, the price and the limits only. */
+.ls .ls-plan-features { display: none; }
+.ls .ls-plan-limits { margin-bottom: 22px; }
+.ls-tile-steps { grid-template-columns: 1fr; justify-items: center; }
+.ls-tile-steps .ls-tile-head { justify-self: stretch; }
+.ls-tile-steps .ls-wheel { width: 96px; height: 96px; margin-top: 4px; }

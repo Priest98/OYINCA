@@ -137,9 +137,6 @@ export default function HomeHero() {
               {STEPS.map((s, i) => <path key={s} d={slice(i, 4, 40)} data-step={i + 1} />)}
               <circle cx="50" cy="50" r="15" />
             </svg>
-            <ol className="ls-steplist">
-              {STEPS.map((s, i) => <li key={s} data-done={i < 2 || undefined} data-now={i === 2 || undefined}>{s}</li>)}
-            </ol>
           </div>
 
           {/* When it should go out */}

@@ -149,10 +149,7 @@ export default function Pricing({
     >
       <div className="ls-container">
         <h2 id="pricing-title" className="ls-heading">Start free. Pay when you post more.</h2>
-        <p className="ls-lede">
-          Every plan includes captions, hashtags, scheduling and the approval queue. Paid plans add
-          more posts, Autopilot and more workspaces. Prices are in {currency}.
-        </p>
+        <p className="ls-lede">Prices in {currency}.</p>
 
         {loadError && (
           <p className="ls-pricing-error" role="alert">
