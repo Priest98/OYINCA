@@ -41,9 +41,14 @@ type TikTokPublishOptions = {
  * previous run may have reached the platform before it died, so sending
  * again could publish twice. Stop, and let a person check and retry.
  */
+/** User-facing platform name ("TIKTOK" → "TikTok"); messages are shown in the dashboard as written. */
+export function platformName(platform: string): string {
+  return ({ TIKTOK: 'TikTok', INSTAGRAM: 'Instagram' } as Record<string, string>)[platform] ?? platform.charAt(0) + platform.slice(1).toLowerCase();
+}
+
 export class PublishOutcomeUnknownError extends Error {
   constructor(platform: string) {
-    super(`The last attempt to publish to ${platform === 'TIKTOK' ? 'TikTok' : platform === 'INSTAGRAM' ? 'Instagram' : platform} was interrupted before Oyinca heard back, so it may already be live. Check your account before retrying, so it isn't posted twice.`);
+    super(`The last attempt to publish to ${platformName(platform)} was interrupted before Oyinca heard back, so it may already be live. Check your account before retrying, so it isn't posted twice.`);
     this.name = 'PublishOutcomeUnknownError';
   }
 }
@@ -636,7 +641,7 @@ export class PublishingService {
     });
     {
       const startedEvent = await this.prisma.engineEvent.create({
-        data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_STARTED, postId: target.postId, message: `Publishing to ${target.platform}…` },
+        data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_STARTED, postId: target.postId, message: `Publishing to ${platformName(target.platform)}…` },
       });
       this.events.emit('engine.activity', startedEvent);
     }
@@ -689,12 +694,12 @@ export class PublishingService {
               brandId: target.post.brandId,
               type: EngineEventType.PUBLISH_FAILED,
               postId: target.postId,
-              message: `${target.platform} needs to be reconnected before this post can publish.`,
+              message: `${platformName(target.platform)} needs to be reconnected before this post can publish.`,
             },
           });
           this.events.emit('engine.activity', warnEvent);
           throw new Error(
-            `Your ${target.platform} connection has expired. Reconnect it in Integrations, then retry this post.`,
+            `Your ${platformName(target.platform)} connection has expired. Reconnect it in Integrations, then retry this post.`,
           );
         }
       }
@@ -716,7 +721,7 @@ export class PublishingService {
 
       {
         const uploadingEvent = await this.prisma.engineEvent.create({
-          data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_UPLOADING, postId: target.postId, message: `Sending media to ${target.platform}…` },
+          data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_UPLOADING, postId: target.postId, message: `Sending media to ${platformName(target.platform)}…` },
         });
         this.events.emit('engine.activity', uploadingEvent);
       }
@@ -816,7 +821,7 @@ export class PublishingService {
                 ? 'Sent to TikTok. Open the TikTok inbox notification to review and finish publishing.'
                 : 'TikTok accepted the post. Processing can take a few minutes before it appears on your profile.',
             }
-          : { brandId: target.post.brandId, type: EngineEventType.PUBLISH_SUCCEEDED, postId: target.postId, message: `Published to ${target.platform}.` },
+          : { brandId: target.post.brandId, type: EngineEventType.PUBLISH_SUCCEEDED, postId: target.postId, message: `Published to ${platformName(target.platform)}.` },
       });
       this.events.emit('engine.activity', event);
 
@@ -825,7 +830,7 @@ export class PublishingService {
       }
     } catch (error: any) {
       const message = isCredentialDecryptionError(error)
-        ? `Your ${target.platform} connection needs to be reconnected before this post can publish. Reconnect it in Integrations, then retry this post.`
+        ? `Your ${platformName(target.platform)} connection needs to be reconnected before this post can publish. Reconnect it in Integrations, then retry this post.`
         : error?.message || 'Publish failed for an unknown reason.';
       this.logger.error(`Publish failed for target ${target.id} (${target.platform}): ${message}`);
 
