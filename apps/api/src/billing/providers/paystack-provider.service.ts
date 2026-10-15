@@ -4,6 +4,7 @@ import { PlanTier, BillingInterval } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { NormalizedSubscriptionEvent, PaymentProvider } from './payment-provider.interface';
 import type { SupportedCurrency } from '../plans.config';
+import { timedFetch } from '../../common/timed-fetch.util';
 
 const API_BASE = 'https://api.paystack.co';
 
@@ -61,7 +62,7 @@ export class PaystackProviderService implements PaymentProvider {
   }
 
   private async paystackFetch<T = any>(path: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await timedFetch(`${API_BASE}${path}`, {
       ...init,
       headers: {
         Authorization: `Bearer ${this.secretKey()}`,

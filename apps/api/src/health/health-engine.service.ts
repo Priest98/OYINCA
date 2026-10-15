@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { TelegramService } from '../common/telegram.service';
@@ -14,6 +14,7 @@ import {
   PostStatus,
   EngineState,
 } from '@prisma/client';
+import { checkConfiguration } from '../common/env-check.util';
 
 export interface CheckResult {
   subsystem: string;
@@ -49,7 +50,7 @@ export interface CheckResult {
  *     reactive exceptions -- there is one incident store, not two.
  */
 @Injectable()
-export class HealthEngineService {
+export class HealthEngineService implements OnModuleInit {
   private readonly logger = new Logger(HealthEngineService.name);
 
   constructor(
@@ -57,8 +58,17 @@ export class HealthEngineService {
     private readonly telegram: TelegramService,
   ) {}
 
+  /** One structured line at boot naming any missing configuration (names only). */
+  onModuleInit() {
+    const r = checkConfiguration();
+    if (r.missingCritical.length || r.missingFeatures.length) {
+      this.logger.warn(JSON.stringify({ event: 'configuration_incomplete', missingCritical: r.missingCritical, missingFeatures: r.missingFeatures }));
+    }
+  }
+
   async runAll(): Promise<CheckResult[]> {
     const checks = [
+      Promise.resolve(this.checkConfiguration()),
       this.checkDatabase(),
       this.checkAiProviders(),
       this.checkSocialConnections(Platform.INSTAGRAM),
@@ -106,6 +116,19 @@ export class HealthEngineService {
   // ------------------------------------------------------------------
   // Individual checks
   // ------------------------------------------------------------------
+
+  /** Required configuration, by variable name only. */
+  checkConfiguration(): CheckResult {
+    const { missingCritical, missingFeatures } = checkConfiguration();
+    const status = missingCritical.length ? HealthStatus.DOWN : missingFeatures.length ? HealthStatus.DEGRADED : HealthStatus.OK;
+    return {
+      subsystem: 'configuration',
+      status,
+      responseTimeMs: 0,
+      message: status === HealthStatus.OK ? 'All required configuration present.'
+        : [missingCritical.length ? `Missing required: ${missingCritical.join(', ')}` : '', ...missingFeatures.map((f) => `Not configured: ${f}`)].filter(Boolean).join(' · '),
+    };
+  }
 
   async checkDatabase(): Promise<CheckResult> {
     const start = Date.now();

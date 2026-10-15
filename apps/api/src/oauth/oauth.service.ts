@@ -12,6 +12,7 @@ import { deriveTikTokCapabilities } from './tiktok-capabilities';
 import { getTikTokProductionStatus, isTikTokDirectPostEnabled } from './tiktok-production-status';
 import { PublishingService } from '../queue/publishing.service';
 import { isTikTokContentAudited } from './tiktok-post-settings';
+import { timedFetch } from '../common/timed-fetch.util';
 
 const OAUTH_STATE_TTL_MS = 15 * 60 * 1000;
 
@@ -230,7 +231,7 @@ export class OAuthService {
     }
 
     // Step 1: Exchange code for tokens
-    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    const tokenRes = await timedFetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -253,7 +254,7 @@ export class OAuthService {
     const refreshToken: string = tokens.refresh_token || '';
 
     // Step 2: Get user info
-    const userRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+    const userRes = await timedFetch('https://www.googleapis.com/oauth2/v2/userinfo', {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
 
@@ -301,7 +302,7 @@ export class OAuthService {
     try {
       // Refresh the access token
       const refreshToken = this.encryption.decrypt(config.googleRefreshToken);
-      const refreshRes = await fetch('https://oauth2.googleapis.com/token', {
+      const refreshRes = await timedFetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -319,7 +320,7 @@ export class OAuthService {
       const { access_token } = await refreshRes.json();
 
       // Fetch folders from Drive
-      const foldersRes = await fetch(
+      const foldersRes = await timedFetch(
         `https://www.googleapis.com/drive/v3/files?q=mimeType%3D'application%2Fvnd.google-apps.folder'+and+trashed%3Dfalse&fields=files(id,name)&pageSize=20`,
         { headers: { Authorization: `Bearer ${access_token}` } },
       );
@@ -449,7 +450,7 @@ export class OAuthService {
       // check doesn't already cover.
       this.logger.log(`[Instagram Token Exchange] App ID: ${instagramAppId} | Has INSTAGRAM_CLIENT_SECRET: ${!!instagramAppSecret} | Has active secret: ${!!activeSecret}`);
 
-      const tokenRes = await fetch('https://api.instagram.com/oauth/access_token', {
+      const tokenRes = await timedFetch('https://api.instagram.com/oauth/access_token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -472,7 +473,7 @@ export class OAuthService {
       platformAccountId = tokenData.user_id ? String(tokenData.user_id) : platformAccountId;
 
       // Exchange short-lived token for long-lived Instagram token (60 days)
-      const longLivedRes = await fetch(
+      const longLivedRes = await timedFetch(
         `https://graph.instagram.com/access_token?grant_type=ig_exchange_token&client_secret=${activeSecret}&access_token=${shortLivedToken}`,
       );
 
@@ -487,7 +488,7 @@ export class OAuthService {
       }
 
       // Fetch user profile from Graph Instagram
-      const meRes = await fetch(`https://graph.instagram.com/me?fields=id,username,account_type&access_token=${finalToken}`);
+      const meRes = await timedFetch(`https://graph.instagram.com/me?fields=id,username,account_type&access_token=${finalToken}`);
       if (meRes.ok) {
         const me = await meRes.json();
         platformAccountId = me.id || platformAccountId;
@@ -496,7 +497,7 @@ export class OAuthService {
       }
     } else {
       // Mode B: Facebook Login for Business (using graph.facebook.com)
-      const tokenRes = await fetch('https://graph.facebook.com/v19.0/oauth/access_token', {
+      const tokenRes = await timedFetch('https://graph.facebook.com/v19.0/oauth/access_token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -516,7 +517,7 @@ export class OAuthService {
       const tokenData = await tokenRes.json();
       const shortLivedToken: string = tokenData.access_token;
 
-      const longLivedRes = await fetch(
+      const longLivedRes = await timedFetch(
         `https://graph.facebook.com/v19.0/oauth/access_token?grant_type=fb_exchange_token&client_id=${metaAppId}&client_secret=${metaAppSecret}&fb_exchange_token=${shortLivedToken}`,
       );
 
@@ -529,20 +530,20 @@ export class OAuthService {
         }
       }
 
-      const pagesRes = await fetch(`https://graph.facebook.com/v19.0/me/accounts?access_token=${finalToken}`);
+      const pagesRes = await timedFetch(`https://graph.facebook.com/v19.0/me/accounts?access_token=${finalToken}`);
       if (pagesRes.ok) {
         const pagesData = await pagesRes.json();
         const pages = pagesData.data || [];
         if (pages.length > 0) {
           const page = pages[0];
-          const igRes = await fetch(
+          const igRes = await timedFetch(
             `https://graph.facebook.com/v19.0/${page.id}?fields=instagram_business_account&access_token=${finalToken}`,
           );
           if (igRes.ok) {
             const igData = await igRes.json();
             if (igData.instagram_business_account) {
               platformAccountId = igData.instagram_business_account.id;
-              const igInfoRes = await fetch(
+              const igInfoRes = await timedFetch(
                 `https://graph.facebook.com/v19.0/${platformAccountId}?fields=username,account_type&access_token=${finalToken}`,
               );
               if (igInfoRes.ok) {
@@ -599,7 +600,7 @@ export class OAuthService {
     const decryptedToken = this.encryption.decrypt(account.accessToken);
 
     // Refresh Facebook long-lived token by exchanging it again
-    const refreshRes = await fetch(
+    const refreshRes = await timedFetch(
       `https://graph.facebook.com/v19.0/oauth/access_token?grant_type=fb_exchange_token&client_id=${clientId}&client_secret=${clientSecret}&fb_exchange_token=${decryptedToken}`,
     );
 
@@ -694,7 +695,7 @@ export class OAuthService {
     }
 
     // Step 1: Exchange code for access token
-    const tokenRes = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+    const tokenRes = await timedFetch('https://open.tiktokapis.com/v2/oauth/token/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -738,7 +739,7 @@ export class OAuthService {
       fetchedAt: string;
     } | null = null;
 
-    const userRes = await fetch(
+    const userRes = await timedFetch(
       'https://open.tiktokapis.com/v2/user/info/?fields=open_id,union_id,display_name,username,avatar_url,follower_count,following_count,likes_count,video_count',
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
@@ -844,7 +845,7 @@ export class OAuthService {
 
     const decryptedRefresh = this.encryption.decrypt(account.refreshToken);
 
-    const tokenRes = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+    const tokenRes = await timedFetch('https://open.tiktokapis.com/v2/oauth/token/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -896,7 +897,7 @@ export class OAuthService {
     }
 
     const accessToken = this.encryption.decrypt(account.accessToken);
-    const res = await fetch(
+    const res = await timedFetch(
       'https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name,username,follower_count,following_count,likes_count,video_count',
       { headers: { Authorization: `Bearer ${accessToken}` } },
     );
@@ -972,7 +973,7 @@ export class OAuthService {
     }
 
     const accessToken = this.encryption.decrypt(account.accessToken);
-    const res = await fetch(
+    const res = await timedFetch(
       'https://open.tiktokapis.com/v2/video/list/?fields=id,title,cover_image_url,share_url,view_count,like_count,comment_count,share_count,create_time',
       {
         method: 'POST',

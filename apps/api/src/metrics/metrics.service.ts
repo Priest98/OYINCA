@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EncryptionService } from '../encryption/encryption.service';
 import { Platform, TargetStatus } from '@prisma/client';
 import { PublishingService } from '../queue/publishing.service';
+import { timedFetch } from '../common/timed-fetch.util';
 
 // How far back a post is still considered worth checking. TikTok engagement
 // mostly plateaus well before this, and bounding the window keeps each sync
@@ -157,7 +158,7 @@ export class MetricsService {
     accessToken: string,
     cursor?: number,
   ): Promise<{ videos: Array<{ id: string; view_count?: number; like_count?: number; comment_count?: number; share_count?: number }>; cursor: number | null; hasMore: boolean }> {
-    const res = await fetch(
+    const res = await timedFetch(
       'https://open.tiktokapis.com/v2/video/list/?fields=id,view_count,like_count,comment_count,share_count',
       {
         method: 'POST',
