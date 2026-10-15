@@ -36,6 +36,41 @@ type TikTokPublishOptions = {
 };
 
 /** A TikTok publish failure that retrying cannot fix without the creator. */
+/**
+ * A target reclaimed from a stale PUBLISHING claim with no provider id: the
+ * previous run may have reached the platform before it died, so sending
+ * again could publish twice. Stop, and let a person check and retry.
+ */
+export class PublishOutcomeUnknownError extends Error {
+  constructor(platform: string) {
+    super(`The last attempt to publish to ${platform === 'TIKTOK' ? 'TikTok' : platform === 'INSTAGRAM' ? 'Instagram' : platform} was interrupted before Oyinca heard back, so it may already be live. Check your account before retrying, so it isn't posted twice.`);
+    this.name = 'PublishOutcomeUnknownError';
+  }
+}
+
+/** Upper bounds for platform calls, so a hung request can't outlive the function and leave a claim behind. */
+const PLATFORM_CALL_MS = 15_000;
+const MEDIA_TRANSFER_MS = 45_000;
+
+/** A platform call that only reads or prepares: a timeout is an ordinary, retryable failure. */
+function boundedFetch(url: string | URL, init: RequestInit = {}, ms = PLATFORM_CALL_MS) {
+  return fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(ms) });
+}
+
+/**
+ * The call that makes a post go live. If it times out the platform may still
+ * have published, so the attempt ends as outcome-unknown and is never re-sent
+ * automatically.
+ */
+export async function publishingFetch(platform: string, url: string | URL, init: RequestInit = {}) {
+  try {
+    return await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(MEDIA_TRANSFER_MS) });
+  } catch (error: any) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') throw new PublishOutcomeUnknownError(platform);
+    throw error;
+  }
+}
+
 class TikTokTerminalPublishError extends Error {
   constructor(message: string) {
     super(message);
@@ -276,6 +311,7 @@ export class PublishingService {
     if (!alreadyDelivered) return this.attachTargetsForConnectedAccounts(postId, brandId);
 
     await this.prisma.post.update({ where: { id: postId }, data: { status: PostStatus.FAILED } });
+    await this.markPostMediaFailed(postId, 'Sent to TikTok, then the account was disconnected. Check the post on TikTok.');
     const event = await this.prisma.engineEvent.create({
       data: {
         brandId,
@@ -296,6 +332,7 @@ export class PublishingService {
 
     if (connected.length === 0) {
       await this.prisma.post.update({ where: { id: postId }, data: { status: PostStatus.FAILED } });
+      await this.markPostMediaFailed(postId, 'No connected account to publish to. Connect an account, then retry this post.');
       const event = await this.prisma.engineEvent.create({
         data: {
           brandId,
@@ -354,7 +391,7 @@ export class PublishingService {
 
     try {
       const decryptedRefresh = this.encryption.decrypt(account.refreshToken!);
-      const tokenRes = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+      const tokenRes = await boundedFetch('https://open.tiktokapis.com/v2/oauth/token/', {
         method: 'POST',
         signal: AbortSignal.timeout(10_000),
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -436,7 +473,7 @@ export class PublishingService {
         continue;
       }
       try {
-        const response = await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
+        const response = await boundedFetch('https://open.tiktokapis.com/v2/oauth/token/', {
           method: 'POST',
           signal: AbortSignal.timeout(10_000),
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -605,6 +642,9 @@ export class PublishingService {
     }
 
     try {
+      if (target.status === TargetStatus.PUBLISHING) {
+        throw new PublishOutcomeUnknownError(target.platform);
+      }
       if (!mediaAsset?.blobUrl) {
         throw new Error('No media file is attached to this post.');
       }
@@ -789,6 +829,23 @@ export class PublishingService {
         : error?.message || 'Publish failed for an unknown reason.';
       this.logger.error(`Publish failed for target ${target.id} (${target.platform}): ${message}`);
 
+      // TikTok gave us a publish id before the outcome went unknown: TikTok
+      // can tell us what happened, so hand it to status reconciliation
+      // (the same path as a reclaimed target with a publish id) instead of
+      // failing it or sending it again.
+      if (error instanceof PublishOutcomeUnknownError && target.platform === Platform.TIKTOK) {
+        const current = await this.prisma.postTarget.findUnique({ where: { id: target.id }, select: { providerPostId: true } });
+        if (current?.providerPostId && !/^\d+$/.test(current.providerPostId)) {
+          await this.prisma.postTarget.update({ where: { id: target.id }, data: { status: TargetStatus.PUBLISHING, claimedAt: null } });
+          const waiting = await this.prisma.engineEvent.create({
+            data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_STARTED, postId: target.postId,
+              message: 'TikTok took too long to answer. Oyinca is checking with TikTok whether the post went through and will not send it again.' },
+          });
+          this.events.emit('engine.activity', waiting);
+          return;
+        }
+      }
+
       // attemptCount was incremented by the atomic claim above, so it is the
       // authoritative attempt number for this run. Re-read it rather than
       // counting PublishingLog rows: the log can contain non-attempt entries
@@ -811,6 +868,7 @@ export class PublishingService {
       const isTerminal =
         credentialUnreadable ||
         error instanceof TikTokTerminalPublishError ||
+        error instanceof PublishOutcomeUnknownError ||
         attemptsSoFar >= MAX_PUBLISH_ATTEMPTS;
 
       await this.prisma.$transaction([
@@ -824,7 +882,7 @@ export class PublishingService {
             claimedAt: null,
             // A publish id from a failed attempt (e.g. init accepted, upload
             // rejected) is dead; clearing it lets the retry initiate cleanly.
-            ...(target.platform === Platform.TIKTOK ? { providerPostId: null } : {}),
+            ...(target.platform === Platform.TIKTOK && !(error instanceof PublishOutcomeUnknownError) ? { providerPostId: null } : {}),
           },
         }),
         this.prisma.publishingLog.create({
@@ -886,7 +944,7 @@ export class PublishingService {
     startedAt: Date,
   ): Promise<{ outcome: 'published' | 'failed' | 'inbox' | 'processing'; videoId?: string }> {
     const { publishId, method } = decodeTikTokProviderId(providerId);
-    const response = await fetch('https://open.tiktokapis.com/v2/post/publish/status/fetch/', {
+    const response = await boundedFetch('https://open.tiktokapis.com/v2/post/publish/status/fetch/', {
       method: 'POST',
       signal: AbortSignal.timeout(10_000),
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
@@ -1050,6 +1108,20 @@ export class PublishingService {
     }
   }
 
+  /**
+   * A failed post's media must not keep saying SCHEDULED (production on
+   * 15 Oct: 9 uploads showed as scheduled behind FAILED posts). Covers every
+   * asset of a carousel, and never touches media that already PUBLISHED.
+   */
+  private async markPostMediaFailed(postId: string, message: string) {
+    const media = await this.prisma.postMedia.findMany({ where: { postId }, select: { assetId: true } });
+    if (media.length === 0) return;
+    await this.prisma.mediaAsset.updateMany({
+      where: { id: { in: media.map((m) => m.assetId) }, status: MediaStatus.SCHEDULED },
+      data: { status: MediaStatus.FAILED, lastErrorMessage: message },
+    }).catch((e) => this.logger.warn(`Could not mark media failed for post ${postId}: ${e?.message || e}`));
+  }
+
   /** Marks the parent Post PUBLISHED/FAILED once every target has resolved. */
   private async finalizeIfComplete(postId: string, platform: Platform, providerPostId: string | null, _mediaAssetId?: string) {
     const remaining = await this.prisma.postTarget.count({ where: { postId, status: { in: [TargetStatus.PENDING, TargetStatus.PUBLISHING] } } });
@@ -1085,6 +1157,10 @@ export class PublishingService {
     // not get its credit refunded (consistent with "you used a scheduling
     // slot"), and retryPost() deliberately never calls reservePostSlot()
     // again, so nothing here needs to re-count on success.
+
+    if (status === PostStatus.FAILED) {
+      await this.markPostMediaFailed(postId, 'Publishing failed. Open the post to see why, then retry it.');
+    }
 
     const failedCount = await this.prisma.postTarget.count({ where: { postId, status: TargetStatus.FAILED } });
     // Retain originals until every destination succeeds so failed targets can retry.
@@ -1184,7 +1260,7 @@ export class PublishingService {
       ...(isVideo ? { media_type: 'REELS', video_url: mediaUrl } : { image_url: finalMediaUrl }),
     });
 
-    const containerRes = await fetch(`https://graph.instagram.com/v19.0/${igUserId}/media`, {
+    const containerRes = await boundedFetch(`https://graph.instagram.com/v19.0/${igUserId}/media`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: containerParams,
@@ -1206,7 +1282,7 @@ export class PublishingService {
     // Instagram genuinely isn't ready yet.
     await this.waitForInstagramContainerReady(containerData.id, accessToken);
 
-    const publishRes = await fetch(`https://graph.instagram.com/v19.0/${igUserId}/media_publish`, {
+    const publishRes = await publishingFetch('INSTAGRAM', `https://graph.instagram.com/v19.0/${igUserId}/media_publish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ creation_id: containerData.id, access_token: accessToken }),
@@ -1248,7 +1324,7 @@ export class PublishingService {
         access_token: accessToken,
         ...(isVideoItem ? { media_type: 'VIDEO', video_url: finalUrl } : { image_url: finalUrl }),
       });
-      const childRes = await fetch(`https://graph.instagram.com/v19.0/${igUserId}/media`, {
+      const childRes = await boundedFetch(`https://graph.instagram.com/v19.0/${igUserId}/media`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: childParams,
@@ -1267,7 +1343,7 @@ export class PublishingService {
       children: childIds.join(','),
       access_token: accessToken,
     });
-    const parentRes = await fetch(`https://graph.instagram.com/v19.0/${igUserId}/media`, {
+    const parentRes = await boundedFetch(`https://graph.instagram.com/v19.0/${igUserId}/media`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: parentParams,
@@ -1278,7 +1354,7 @@ export class PublishingService {
     }
     await this.waitForInstagramContainerReady(parentData.id, accessToken);
 
-    const publishRes = await fetch(`https://graph.instagram.com/v19.0/${igUserId}/media_publish`, {
+    const publishRes = await publishingFetch('INSTAGRAM', `https://graph.instagram.com/v19.0/${igUserId}/media_publish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ creation_id: parentData.id, access_token: accessToken }),
@@ -1332,7 +1408,7 @@ export class PublishingService {
     const MAX_RATIO = 1.91; // widest allowed landscape
 
     try {
-      const res = await fetch(imageUrl);
+      const res = await fetch(imageUrl, { signal: AbortSignal.timeout(MEDIA_TRANSFER_MS) });
       if (!res.ok) return imageUrl;
       const buffer = Buffer.from(await res.arrayBuffer());
 
@@ -1388,6 +1464,7 @@ export class PublishingService {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       const res = await fetch(
         `https://graph.instagram.com/v19.0/${containerId}?fields=status_code&access_token=${encodeURIComponent(accessToken)}`,
+        { signal: AbortSignal.timeout(PLATFORM_CALL_MS) },
       );
       const data = await res.json();
       const statusCode = data?.status_code;
@@ -1455,7 +1532,7 @@ export class PublishingService {
    * Bounded by a timeout; TikTok rate-limits this endpoint per user token.
    */
   async fetchTikTokCreatorInfo(accessToken: string): Promise<TikTokCreatorInfo> {
-    const res = await fetch('https://open.tiktokapis.com/v2/post/publish/creator_info/query/', {
+    const res = await boundedFetch('https://open.tiktokapis.com/v2/post/publish/creator_info/query/', {
       method: 'POST',
       signal: AbortSignal.timeout(10_000),
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
@@ -1492,14 +1569,14 @@ export class PublishingService {
     postInfo: Record<string, unknown> | undefined,
     onInitiated: (publishId: string) => Promise<void>,
   ): Promise<string> {
-    const videoRes = await fetch(videoUrl);
+    const videoRes = await fetch(videoUrl, { signal: AbortSignal.timeout(MEDIA_TRANSFER_MS) });
     if (!videoRes.ok) {
       throw new Error('Could not read the video file to send to TikTok.');
     }
     const videoBuffer = Buffer.from(await videoRes.arrayBuffer());
     const contentType = videoRes.headers.get('content-type') || 'video/mp4';
 
-    const initRes = await fetch(
+    const initRes = await boundedFetch(
       postInfo
         ? 'https://open.tiktokapis.com/v2/post/publish/video/init/'
         : 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/',
@@ -1524,7 +1601,7 @@ export class PublishingService {
     // mid-upload is reconciled by status, never re-initiated as a duplicate.
     await onInitiated(initData.data.publish_id);
 
-    const uploadRes = await fetch(initData.data.upload_url, {
+    const uploadRes = await publishingFetch('TIKTOK', initData.data.upload_url, {
       method: 'PUT',
       headers: {
         'Content-Type': contentType,
@@ -1597,7 +1674,7 @@ export class PublishingService {
       return `${getAppUrl()}/api/media/proxy/${pathname}`;
     });
 
-    const res = await fetch('https://open.tiktokapis.com/v2/post/publish/content/init/', {
+    const res = await publishingFetch('TIKTOK', 'https://open.tiktokapis.com/v2/post/publish/content/init/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=UTF-8', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({
