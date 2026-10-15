@@ -1,0 +1,6 @@
+{
+  "name": "oyinca-video-production",
+  "private": true,
+  "description": "Launch-film production workspace. Not part of the app's npm workspaces; nothing here ships to oyinca.com.",
+  "scripts": {}
+}
