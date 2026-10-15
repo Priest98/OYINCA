@@ -33,6 +33,7 @@ import { DashboardDataProvider, useDashboardData } from '@/lib/DashboardDataCont
 import { EngineEventsProvider } from '@/lib/EngineEventsContext';
 import { OnboardingProvider } from '@/components/onboarding/OnboardingContext';
 import NotificationsBell from '@/components/dashboard/NotificationsBell';
+import NotificationIsland from '@/components/dashboard/NotificationIsland';
 import ClientSwitcher from '@/components/dashboard/ClientSwitcher';
 import ProActivationModal from '@/components/dashboard/ProActivationModal';
 import { useTheme } from '@/lib/useTheme';
@@ -249,6 +250,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
     >
       <ProActivationModal />
+      <NotificationIsland />
       {/* the sculpted sage wall the panels rest on (static image, see scripts/sculpture) */}
       <div className="oy-wall" aria-hidden="true" />
 

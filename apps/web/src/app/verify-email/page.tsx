@@ -10,6 +10,7 @@ import { API_BASE, setSession } from '@/lib/api';
 import BrandAttribution from '@/components/BrandAttribution';
 import PlanSelectionNotice from '@/components/PlanSelectionNotice';
 import { planDestination } from '@/lib/plan-intent';
+import "@/styles/auth.css";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -103,13 +104,13 @@ function VerifyEmailContent() {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center gap-4 p-4" style={{ color: 'var(--text-primary)' }}>
+    <div className="oy-auth-container gap-4">
       <PlanSelectionNotice />
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        className="glass-panel w-full max-w-md rounded-[var(--radius-xl)] p-8 sm:p-10 space-y-8 text-center relative overflow-hidden"
+        className="oy-auth-card space-y-8 text-center"
       >
         <Link href="/" className="inline-block">
           <Logo className="h-9" />

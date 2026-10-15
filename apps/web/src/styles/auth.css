@@ -1,5 +1,6 @@
 /* ==========================================================================
-   Oyinca Authentication — Scoped Styles (Login & Register)
+   Oyinca Authentication: login, register, forgot/reset password, verify email.
+   Sage atelier: a matte panel on the sculpted wall.
    ========================================================================== */
 
 .oy-auth-container {
@@ -10,28 +11,32 @@
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
-  background-color: var(--bg-base);
+  /* the sculpted sage room, same wall as the landing page */
+  background: var(--bg-base) url('/sculpture/landing-mobile.webp') center top / cover no-repeat;
   color: var(--text-primary);
   font-family: var(--font-body-var), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   position: relative;
+  isolation: isolate;
+  overflow: clip;
 }
+@media (min-width: 900px) {
+  .oy-auth-container { background-image: url('/sculpture/landing-desktop.webp'); }
+}
+.dark .oy-auth-container { background-image: url('/sculpture/app-dark.webp'); }
 
 .oy-auth-card {
   width: 100%;
   max-width: 440px;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--card-border);
-  border-radius: 20px;
+  /* a matte panel resting on the wall */
+  background: var(--bg-surface) var(--panel-fill);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 26px;
   padding: 36px 32px;
-  box-shadow: 0 16px 40px -12px rgba(10, 25, 49, 0.08), 0 4px 12px -2px rgba(10, 25, 49, 0.04);
+  box-shadow: var(--panel-sheen), var(--elevation-5);
   position: relative;
-  overflow: hidden;
 }
-
 .dark .oy-auth-card {
-  background-color: #12141C;
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  border-color: rgba(255, 255, 255, 0.07);
 }
 
 /* Header */
@@ -43,6 +48,11 @@
   margin-bottom: 28px;
 }
 
+.oy-auth-heading::before {
+  content: ''; display: inline-block; width: 10px; height: 10px; margin: 0 10px 2px 0; border-radius: 50%; vertical-align: middle;
+  background: radial-gradient(circle at 35% 30%, #F6D9B2 0%, var(--accent-orb) 45%, var(--accent-warm-deep) 100%);
+  box-shadow: 0 1px 2px rgba(36, 52, 46, 0.3);
+}
 .oy-auth-heading {
   font-size: 22px;
   font-weight: 700;
@@ -125,29 +135,24 @@
   width: 100%;
   min-height: 46px;
   padding: 10px 14px 10px 42px;
-  border-radius: 12px;
+  /* recessed into the panel */
+  border-radius: 14px;
   border: 1px solid var(--card-border);
-  background-color: var(--bg-surface);
+  background-color: var(--bg-surface-sunken);
+  box-shadow: inset 0 1px 2px rgba(36, 52, 46, 0.10);
   color: var(--text-primary);
-  font-size: 14px;
-  transition: all 0.2s ease;
+  font-size: 16px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
   outline: none;
 }
 
 .oy-auth-input:focus {
   border-color: var(--accent-secondary);
-  box-shadow: 0 0 0 3px rgba(74, 127, 167, 0.18);
+  box-shadow: inset 0 1px 2px rgba(36, 52, 46, 0.10), 0 0 0 3px var(--accent-secondary-subtle);
 }
 
 .dark .oy-auth-input {
-  background-color: #181B26;
-  border-color: rgba(255, 255, 255, 0.10);
-  color: #FFFFFF;
-}
-
-.dark .oy-auth-input:focus {
-  border-color: #6FA7C8;
-  box-shadow: 0 0 0 3px rgba(111, 167, 200, 0.22);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 /* Toggle Password Visibility */
@@ -173,7 +178,7 @@
 .oy-pw-strength-track {
   height: 5px;
   width: 100%;
-  background-color: rgba(10, 25, 49, 0.08);
+  background-color: rgba(36, 52, 46, 0.10);
   border-radius: 9999px;
   overflow: hidden;
   margin-top: 6px;
@@ -197,31 +202,20 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border-radius: 12px;
+  border-radius: 999px;
   background-color: var(--accent-primary);
-  color: #FFFFFF;
-  font-size: 14px;
+  color: var(--text-on-accent);
+  font-size: 15px;
   font-weight: 600;
   border: none;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 4px 14px rgba(10, 25, 49, 0.16);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), var(--elevation-2);
   margin-top: 6px;
 }
 
 .oy-auth-submit-btn:hover:not(:disabled) {
-  background-color: #152A4A;
-  transform: translateY(-1px);
-  box-shadow: 0 6px 18px rgba(10, 25, 49, 0.22);
-}
-
-.dark .oy-auth-submit-btn {
-  background-color: #F7F5F0;
-  color: #0B0B0D;
-}
-
-.dark .oy-auth-submit-btn:hover:not(:disabled) {
-  background-color: #FFFFFF;
+  background-color: color-mix(in srgb, var(--accent-primary) 88%, #000);
 }
 
 .oy-auth-submit-btn:disabled {
@@ -257,22 +251,18 @@
   border-radius: 12px;
   font-size: 13px;
   font-weight: 500;
-  background-color: rgba(220, 38, 38, 0.08);
-  border: 1px solid rgba(220, 38, 38, 0.25);
-  color: #DC2626;
+  background-color: var(--accent-error-subtle);
+  border: 1px solid color-mix(in srgb, var(--accent-error) 30%, transparent);
+  color: var(--accent-error);
   margin-bottom: 20px;
 }
 
-.dark .oy-auth-error {
-  background-color: rgba(239, 68, 68, 0.12);
-  border-color: rgba(239, 68, 68, 0.35);
-  color: #F87171;
-}
+
 
 @media (max-width: 480px) {
   .oy-auth-card {
     padding: 28px 20px;
-    border-radius: 16px;
+    border-radius: 22px;
   }
   .oy-auth-heading {
     font-size: 20px;

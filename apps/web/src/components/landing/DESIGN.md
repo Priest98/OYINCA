@@ -14,3 +14,5 @@ Do not import landing treatments into dashboard components. Glass, glow, oversiz
 - One motion moment: the hero working log arrives line by line, once. A hairline thread beside the notes fills in step with it. Reduced motion shows the final state and the hero clip does not autoplay; the clip always has a pause control.
 - Numbered markers appear only on the four-step sequence. No eyebrow labels, arrow icons on buttons or invented metrics.
 - `faq-items.ts` feeds both the FAQ and its FAQPage structured data; `public/llms.txt` summarises the product for AI search.
+
+- Auth (login, register, forgot/reset password, verify email) share `styles/auth.css`: a matte panel with the warm orb on its heading, recessed 16px inputs and a pill submit, on the same sculpted wall as the landing page.
