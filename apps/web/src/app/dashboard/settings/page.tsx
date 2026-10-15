@@ -610,7 +610,7 @@ export default function SettingsPage() {
                   mode: 'AUTO' as const,
                   title: 'Auto Approval',
                   hint: null,
-                  desc: 'Oyinca publishes automatically during AI-selected peak engagement windows.',
+                  desc: 'Oyinca publishes automatically during AI-selected peak engagement windows. TikTok posts still need your one-tap OK, which TikTok requires.',
                   accent: 'var(--accent-warning)',
                   subtle: 'var(--accent-warning-subtle)',
                 },

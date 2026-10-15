@@ -14,6 +14,7 @@ import { OyincaBrainService } from '../business-brain/oyinca-brain.service';
 import type { BrainEvaluation } from '../business-brain/oyinca-brain.types';
 import { assertSupportedVideoSize } from '../media/analysis-limits';
 import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
+import { decideAutopilot } from './autopilot-policy';
 import { nextAutomaticAttempt, storedFailureMessage } from '../media/media-failure';
 import {
   composeTikTokCaption,
@@ -683,13 +684,18 @@ export class EngineService {
       this.prisma.mediaAsset.updateMany({ where: { id: asset.id, status: MediaStatus.PROCESSING, processingAttempts: run.attempt }, data: { processingStage: 'PREPARING_POST' } }),
     ]);
     markStage('schedulingAndEntitlements');
-    let willAutoPublish =
-      config.state === EngineState.ACTIVE &&
-      config.approvalMode === ApprovalMode.AUTO &&
-      engineEntitlements.autopilotLevel === 'advanced';
     // Brain confidence may only reduce autonomy. It can never override the
     // user's approval setting or plan permissions to enable publishing.
-    if (!brainEvaluation || brainEvaluation.action !== 'accept') willAutoPublish = false;
+    // TikTok posts always wait for the creator's one-tap approval.
+    const autopilot = decideAutopilot({
+      engineActive: config.state === EngineState.ACTIVE,
+      approvalModeAuto: config.approvalMode === ApprovalMode.AUTO,
+      advancedAutopilot: engineEntitlements.autopilotLevel === 'advanced',
+      brainAccepted: brainEvaluation?.action === 'accept',
+      platforms: connectedAccounts.map((a) => a.platform),
+    });
+    let willAutoPublish = autopilot.autoPublish;
+    const awaitsTikTokConsent = 'reason' in autopilot && autopilot.reason === 'needs_creator_consent';
     const postStatus = willAutoPublish ? PostStatus.SCHEDULED : PostStatus.NEEDS_APPROVAL;
 
     // AI Content Intelligence (foundation): tag this post with whichever
@@ -826,7 +832,9 @@ export class EngineService {
       this.logEvent(brandId, EngineEventType.APPROVAL_QUEUED, {
         postId: post.id,
         mediaAssetId: asset.id,
-        message: 'Post is ready for your review in the Approval Queue.',
+        message: awaitsTikTokConsent
+          ? 'Autopilot prepared this post. TikTok needs your OK on each post: approve it in the Approval Queue and it posts at the planned time.'
+          : 'Post is ready for your review in the Approval Queue.',
       }).catch(() => {});
     }
 

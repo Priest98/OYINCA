@@ -74,5 +74,7 @@ test('Brain confidence can reduce but never grant Autopilot permission', () => {
   const source = fs.readFileSync('apps/api/src/engine/engine.service.ts', 'utf8');
   assert.match(source, /config\.approvalMode === ApprovalMode\.AUTO/);
   assert.match(source, /engineEntitlements\.autopilotLevel === 'advanced'/);
-  assert.match(source, /if \(!brainEvaluation \|\| brainEvaluation\.action !== 'accept'\) willAutoPublish = false/);
+  assert.match(source, /brainAccepted: brainEvaluation\?\.action === 'accept'/);
+  assert.match(source, /let willAutoPublish = autopilot\.autoPublish;/);
+  // The decision itself is covered behaviourally in autopilot-tiktok-consent.test.cjs.
 });

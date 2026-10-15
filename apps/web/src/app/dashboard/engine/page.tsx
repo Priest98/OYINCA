@@ -150,7 +150,7 @@ export default function AmaiEnginePage() {
     if (saving) return;
     if (mode === 'AUTO' && !billing) { showToast('Plan details could not be verified. Reload the page before enabling Autopilot.'); return; }
     if (mode === 'AUTO' && autopilotLocked) {
-      showToast("Autopilot is a Pro feature. Upgrade to let Oyinca auto-publish without a review step.");
+      showToast("Autopilot is a Pro feature. Upgrade to let Oyinca schedule and publish for you.");
       return;
     }
     if (mode === 'AUTO' && config?.approvalMode !== 'AUTO') {
@@ -319,8 +319,8 @@ export default function AmaiEnginePage() {
             </div>
             <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               {autopilotLocked
-                ? 'Hands-off, auto-publish without a review step. Upgrade to Pro to unlock.'
-                : 'I create, schedule and publish according to your rules.'}
+                ? 'Hands-off scheduling and publishing. Upgrade to Pro to unlock.'
+                : 'I create, schedule and publish according to your rules. TikTok posts wait for your one-tap OK.'}
             </p>
           </button>
         </div>

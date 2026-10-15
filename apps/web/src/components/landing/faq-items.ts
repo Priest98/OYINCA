@@ -18,7 +18,7 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "Can Oyinca post without asking me?",
-    a: "Only if you turn on Autopilot, which is available on paid plans and off by default. On the Free plan you approve every post.",
+    a: "Not on TikTok. TikTok requires you to OK every post, so even with Autopilot each TikTok post waits for one tap from you before it goes out at the planned time. Autopilot is on paid plans and off by default.",
   },
   {
     q: "How does Oyinca learn my brand?",

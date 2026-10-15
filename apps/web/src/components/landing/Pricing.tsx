@@ -38,7 +38,7 @@ const CARD_COPY: Record<PlanTier, Omit<CardCopy, "tier">> = {
     heading: "For a business posting every week, with Autopilot when you want it.",
     includes: [
       "Everything in Free",
-      "Autopilot, with optional auto-approval",
+      "Autopilot: Oyinca plans and schedules, you OK TikTok posts in one tap",
       "Detailed analytics and activity log",
       "Deeper brand memory",
       "Faster processing",

@@ -77,7 +77,7 @@ export function Control() {
             <li><strong>You choose the audience.</strong> Everyone, followers or only you, and whether people can comment, duet or stitch.</li>
             <li><strong>You disclose promotions.</strong> Mark posts that promote your brand or a partner, and TikTok labels them for you.</li>
             <li><strong>You connect on TikTok&rsquo;s own screen.</strong> TikTok shows you every permission Oyinca asks for, and you can disconnect at any time.</li>
-            <li><strong>Autopilot is optional.</strong> On paid plans you can let Oyinca post without asking. It is off until you turn it on.</li>
+            <li><strong>Autopilot is optional.</strong> On paid plans Oyinca plans and schedules for you. TikTok asks you to OK each post, so Autopilot posts there wait for one tap. It is off until you turn it on.</li>
           </ul>
         </div>
 
