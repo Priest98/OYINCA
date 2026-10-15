@@ -32,24 +32,29 @@ export default function HomeHero() {
     else { el.pause(); setPlaying(false); }
   };
 
+  // One framed canvas: the copy on the field, the creator's clip as a full-height
+  // vertical band (the TikTok post), and Oyinca's notes bridging the two. The
+  // thread beside the notes fills as each step lands.
   return (
     <section className="ls-hero" aria-labelledby="hero-title">
-      <div className="ls-container ls-hero-grid">
-        <div>
-          <h1 id="hero-title">You make the video. Oyinca runs your TikTok.</h1>
-          <p className="ls-hero-sub">
-            Oyinca watches each upload, writes the caption and hashtags, suggests a time your
-            audience is around, and posts to TikTok once you approve it.
-          </p>
-          <div className="ls-hero-actions">
-            <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Start free</Link>
-            <a href="#how-it-works" className="ls-btn ls-btn-quiet">See how it works</a>
+      <div className="ls-hero-shell">
+        <div className="ls-hero-canvas">
+          <div className="ls-hero-copy">
+            <h1 id="hero-title">You make the video. Oyinca runs your TikTok.</h1>
+            <p className="ls-hero-sub">
+              Oyinca watches each upload, writes the caption and hashtags, suggests a time your
+              audience is around, and posts to TikTok once you approve it.
+            </p>
+            <div className="ls-hero-actions">
+              <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Start free</Link>
+              <a href="#how-it-works" className="ls-btn ls-btn-quiet">See how it works</a>
+            </div>
+            <p className="ls-hero-note">Free plan, no card needed. Nothing posts without your approval.</p>
           </div>
-          <p className="ls-hero-note">Free plan, no card needed. Nothing posts without your approval.</p>
-        </div>
 
-        <div className="ls-stage">
-          <figure className="ls-phone">
+          <div className="ls-hero-thread" aria-hidden="true"><span /></div>
+
+          <figure className="ls-hero-media">
             <video
               ref={video}
               muted

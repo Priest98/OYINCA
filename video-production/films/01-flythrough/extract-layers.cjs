@@ -18,7 +18,7 @@ const PIECES = [
   ['sub', '.ls-hero-sub', 'heroChip'],
   ['cta1', '.ls-hero-actions .ls-btn-primary', 'heroButton'],
   ['cta2', '.ls-hero-actions .ls-btn-quiet', 'heroButton'],
-  ['phone', '.ls-phone', 'photoBig'],
+  ['phone', '.ls-hero-media', 'photoBig'],
   ['log', '.ls-log', 'flyRight'],
   ['approve', '.ls-log-actions span[data-primary]', 'chip', 'log'],
   ['h2a', '.ls-heading', 'chip', null, 0],
@@ -57,7 +57,7 @@ const PIECES = [
   // swap the unlicensed hero video for the portrait slot; hide the play toggle
   const slot = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(DIR, 'portrait-slot.jpg')).toString('base64');
   await p.evaluate((src) => {
-    const v = document.querySelector('.ls-phone video');
+    const v = document.querySelector('.ls-hero-media video');
     if (v) { const img = document.createElement('img'); img.src = src; img.alt = ''; v.replaceWith(img); }
     document.querySelectorAll('.ls-video-toggle, .ls-skip, nextjs-portal').forEach((n) => n.remove());
     const nav = document.querySelector('.ls-nav'); if (nav) { nav.style.position = 'absolute'; }

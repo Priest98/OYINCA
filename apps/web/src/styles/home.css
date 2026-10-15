@@ -100,42 +100,75 @@
   .ls-menu-btn, .ls-mobile-nav { display: none; }
 }
 
-/* ---- Hero ---- */
-.ls-hero { padding: clamp(32px, 6vw, 72px) 0 clamp(56px, 8vw, 104px); }
-.ls-hero-grid { display: grid; gap: 40px; align-items: center; }
+/* ---- Hero ----
+   A framed canvas on the ivory page: copy on a navy field, the creator's clip as
+   a full-height vertical band (the TikTok post itself), and Oyinca's notes
+   bridging the two. Type sizes, weights and copy are the same as the light hero;
+   only the surface changes. */
+.ls-hero { padding: clamp(8px, 1.6vw, 24px) 0 clamp(56px, 8vw, 104px); }
+.ls-hero-shell { width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 clamp(12px, 2.4vw, 40px); }
+.ls-hero-canvas {
+  --hero-field: var(--ls-navy);
+  --hero-ink: #FFFFFF;
+  --hero-ink-2: #B3CFE5;
+  --hero-ink-3: rgba(255, 255, 255, 0.64);
+  --hero-rule: rgba(255, 255, 255, 0.14);
+  --hero-signal: #2FE6D8;
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid;
+  border-radius: clamp(20px, 2.4vw, 32px);
+  background: var(--hero-field); color: var(--hero-ink);
+  box-shadow: 0 2px 4px rgba(10, 25, 49, 0.08), 0 40px 80px -36px rgba(10, 25, 49, 0.55);
+}
+.ls-hero-canvas :focus-visible { outline-color: var(--hero-ink); }
+
+.ls-hero-copy { position: relative; z-index: 2; padding: 40px 24px 36px; }
+@media (max-width: 599px) {
+  .ls-hero-shell { padding: 0 8px; }
+  .ls-hero-copy { padding: 36px 16px 32px; }
+}
 .ls-hero h1 {
   font-family: var(--ls-display); font-weight: 500;
   font-size: clamp(40px, 7.2vw, 84px); line-height: 1.02; letter-spacing: -0.02em;
-  max-width: 13ch;
+  max-width: 13ch; color: var(--hero-ink);
 }
-.ls-hero-sub { margin-top: 24px; font-size: clamp(17px, 1.6vw, 19px); color: var(--ls-ink-2); max-width: 34em; }
+.ls-hero-sub { margin-top: 24px; font-size: clamp(17px, 1.6vw, 19px); color: var(--hero-ink-2); max-width: 34em; }
 .ls-hero-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px; }
-.ls-hero-note { margin-top: 18px; font-size: 14px; color: var(--ls-ink-3); }
+.ls-hero-note { margin-top: 18px; font-size: 14px; color: var(--hero-ink-3); }
+.ls-hero .ls-btn-primary { background: #FFFFFF; color: var(--ls-navy); }
+.ls-hero .ls-btn-primary:hover { background: var(--text-on-accent); }
+.ls-hero .ls-btn-quiet { background: transparent; color: var(--hero-ink); border-color: rgba(255, 255, 255, 0.42); }
+.ls-hero .ls-btn-quiet:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.7); }
 
-.ls-stage { display: grid; gap: 16px; justify-items: center; }
-.ls-phone {
-  position: relative; width: min(100%, 300px); aspect-ratio: 9 / 16; border-radius: 28px; overflow: hidden;
-  background: #0A1931; border: 1px solid rgba(10, 25, 49, 0.25);
-  box-shadow: var(--elevation-4);
-}
-.ls-phone { margin: 0; }
-.ls-video-toggle {
-  position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 999px; border: 0;
-  background: rgba(10, 25, 49, 0.55); color: #fff; display: grid; place-items: center; cursor: pointer;
-}
-.ls-video-toggle:hover { background: rgba(10, 25, 49, 0.75); }
-.ls-phone video, .ls-phone img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* The creator's clip: edge to edge, full height of the canvas. */
+.ls-hero-media { position: relative; margin: 0; height: clamp(520px, 125vw, 680px); background: var(--ls-navy); }
+.ls-hero-media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
 .ls-phone-caption {
-  position: absolute; left: 0; right: 0; bottom: 0; padding: 56px 16px 16px;
+  position: absolute; left: 0; right: 0; bottom: var(--caption-lift, 0px); padding: 56px 20px 20px;
   background: linear-gradient(to top, rgba(10, 25, 49, 0.88), rgba(10, 25, 49, 0));
   color: #fff; font-size: 13.5px; line-height: 1.45;
 }
 .ls-phone-handle { font-weight: 700; margin-bottom: 4px; }
 .ls-phone-tags { color: #B3CFE5; margin-top: 4px; }
+.ls-video-toggle {
+  position: absolute; top: 14px; right: 14px; z-index: 2; width: 44px; height: 44px; border-radius: 999px; border: 0;
+  background: rgba(10, 25, 49, 0.55); color: #fff; display: grid; place-items: center; cursor: pointer;
+}
+.ls-video-toggle:hover { background: rgba(10, 25, 49, 0.75); }
 
+/* Hairline thread: runs the height of the canvas and fills as the notes land. */
+.ls-hero-thread { display: none; }
+
+/* Oyinca's notes */
 .ls-log {
-  width: min(100%, 360px); background: var(--ls-paper); border: 1px solid var(--ls-line);
-  border-radius: 16px; padding: 18px 18px 14px; box-shadow: var(--elevation-2);
+  position: relative; z-index: 3;
+  width: auto; margin: -176px 16px 16px; background: var(--ls-paper); color: var(--ls-ink);
+  border: 1px solid var(--ls-line); border-radius: 16px; padding: 18px 18px 14px;
+  box-shadow: 0 2px 4px rgba(10, 25, 49, 0.12), 0 28px 56px -20px rgba(4, 12, 26, 0.6);
+}
+.ls-hero-canvas:has(.ls-log) .ls-hero-media { --caption-lift: 160px; }
+@media (min-width: 600px) and (max-width: 899px) {
+  .ls-log { width: min(440px, calc(100% - 32px)); margin-left: auto; }
 }
 .ls-log-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ls-ink-3); margin-bottom: 10px; }
 .ls-log-title strong { color: var(--ls-ink); font-size: 14.5px; }
@@ -151,7 +184,32 @@
 }
 .ls-log-actions span[data-primary] { background: var(--ls-navy); color: var(--text-on-accent); border-color: var(--ls-navy); }
 
-/* The one orchestrated moment: log lines arrive in order, once. */
+/* Tablet and up: copy on the field, clip as a vertical band on the right edge,
+   notes riding the band's inner edge. */
+@media (min-width: 900px) {
+  .ls-hero-canvas { grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); min-height: 640px; }
+  .ls-hero-copy { align-self: center; padding: 64px clamp(32px, 5vw, 88px); }
+  .ls-hero-media { grid-column: 2; grid-row: 1; height: auto; min-height: 100%; }
+  .ls-hero-canvas:has(.ls-log) .ls-hero-media { --caption-lift: 0px; }
+  .ls-log { position: absolute; margin: 0; right: 24px; top: 50%; width: min(300px, calc(40% - 48px)); transform: translateY(-62%); }
+  .ls-hero-thread {
+    display: block; position: absolute; z-index: 1; top: 0; bottom: 0; width: 1px;
+    right: calc(40% + 0px); background: var(--hero-rule);
+  }
+  .ls-hero-thread span { position: absolute; left: 0; top: 0; width: 1px; height: 52%; background: var(--hero-signal); transform-origin: top; }
+}
+@media (min-width: 1200px) {
+  .ls-hero-canvas { grid-template-columns: minmax(0, 1fr) 34%; min-height: 720px; }
+  /* text starts on the same vertical as the navigation's logo */
+  .ls-hero-copy { padding: 72px 64px 72px max(56px, calc((100vw - 1200px) / 2 + var(--ls-gutter) - clamp(12px, 2.4vw, 40px))); }
+  /* same measure as the previous two-column hero, so every line wraps as before */
+  .ls-hero .ls-hero-copy > * { max-width: 490px; }
+  .ls-log { right: calc(34% - 132px); width: 320px; transform: translateY(-60%); }
+  .ls-hero-thread { right: calc(34% + 56px); }
+}
+
+/* The one orchestrated moment: log lines arrive in order, once, and the
+   thread fills in step with them. */
 @media (prefers-reduced-motion: no-preference) {
   .ls-log li, .ls-log-actions { opacity: 0; transform: translateY(6px); animation: ls-arrive 420ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
   .ls-log li:nth-child(1) { animation-delay: 400ms; }
@@ -160,20 +218,10 @@
   .ls-log li:nth-child(4) { animation-delay: 2900ms; }
   .ls-log li:nth-child(5) { animation-delay: 3700ms; }
   .ls-log-actions { animation-delay: 4200ms; }
+  .ls-hero-thread span { transform: scaleY(0); animation: ls-thread 3800ms cubic-bezier(0.45, 0, 0.2, 1) 400ms forwards; }
 }
 @keyframes ls-arrive { to { opacity: 1; transform: none; } }
-
-@media (min-width: 900px) {
-  .ls-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
-  .ls-stage { grid-template-columns: 220px minmax(0, 1fr); align-items: end; justify-items: stretch; gap: 16px; }
-  .ls-phone { width: 220px; }
-  .ls-log { width: 100%; margin-bottom: 24px; }
-}
-@media (min-width: 1200px) {
-  .ls-hero-grid { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 56px; }
-  .ls-stage { grid-template-columns: 260px minmax(0, 1fr); gap: 20px; }
-  .ls-phone { width: 260px; }
-}
+@keyframes ls-thread { to { transform: scaleY(1); } }
 
 /* ---- Bands ---- */
 .ls-band { padding: clamp(64px, 9vw, 120px) 0; border-top: 1px solid var(--ls-line); }
