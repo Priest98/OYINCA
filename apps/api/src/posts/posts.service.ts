@@ -159,6 +159,10 @@ export class PostsService {
             status: true,
             socialAccountId: true,
             performanceSnapshots: { orderBy: { capturedAt: 'desc' }, take: 1 },
+            // Why a failed post failed, so the dashboard can say so next to Retry.
+            ...(status === PostStatus.FAILED
+              ? { publishingLogs: { where: { status: TargetStatus.FAILED }, orderBy: { createdAt: 'desc' as const }, take: 1, select: { errorMessage: true, createdAt: true } } }
+              : {}),
           },
         },
         media: { include: { asset: { select: { blobUrl: true, mimeType: true, filename: true } } } },
@@ -208,7 +212,12 @@ export class PostsService {
     // pays this call's up-to-20s worst case before it can even start.
     this.opportunisticPublish(brandId).catch(() => {});
 
-    const [needsApprovalCount, scheduledCount, publishedCount, failedCount, mediaCount, pendingPreview] = await Promise.all([
+    const previewSelect = {
+      id: true, caption: true, scheduledAt: true,
+      targets: { select: { platform: true }, take: 1 },
+      media: { orderBy: { order: 'asc' as const }, take: 1, select: { asset: { select: { blobUrl: true, mimeType: true } } } },
+    };
+    const [needsApprovalCount, scheduledCount, publishedCount, failedCount, mediaCount, pendingPreview, nextScheduled] = await Promise.all([
       this.prisma.post.count({ where: { brandId, status: PostStatus.NEEDS_APPROVAL } }),
       this.prisma.post.count({ where: { brandId, status: PostStatus.SCHEDULED } }),
       this.prisma.post.count({ where: { brandId, status: PostStatus.PUBLISHED } }),
@@ -216,13 +225,18 @@ export class PostsService {
       this.prisma.mediaAsset.count({ where: { brandId } }),
       this.prisma.post.findMany({
         where: { brandId, status: PostStatus.NEEDS_APPROVAL },
-        select: { id: true, caption: true, targets: { select: { platform: true }, take: 1 } },
+        select: previewSelect,
         orderBy: { createdAt: 'desc' },
         take: 3,
       }),
+      this.prisma.post.findFirst({
+        where: { brandId, status: PostStatus.SCHEDULED, scheduledAt: { gte: new Date() } },
+        select: previewSelect,
+        orderBy: { scheduledAt: 'asc' },
+      }),
     ]);
 
-    return { needsApprovalCount, scheduledCount, publishedCount, failedCount, mediaCount, pendingPreview };
+    return { needsApprovalCount, scheduledCount, publishedCount, failedCount, mediaCount, pendingPreview, nextScheduled };
   }
 
   /**

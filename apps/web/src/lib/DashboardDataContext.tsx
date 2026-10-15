@@ -10,6 +10,7 @@ export interface DashboardPostPreview {
   status?: string;
   scheduledAt?: string | null;
   targets?: { platform: string }[];
+  media?: { asset: { blobUrl: string | null; mimeType: string } }[];
 }
 
 export interface DashboardStats {
@@ -19,6 +20,7 @@ export interface DashboardStats {
   failedCount: number;
   mediaCount: number;
   pendingPreview: DashboardPostPreview[];
+  nextScheduled?: DashboardPostPreview | null;
 }
 
 export interface DashboardBootstrap {

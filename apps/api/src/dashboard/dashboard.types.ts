@@ -9,6 +9,7 @@ export interface DashboardBootstrap {
     failedCount: number;
     mediaCount: number;
     pendingPreview: unknown[];
+    nextScheduled: unknown | null;
   };
   accounts: { socialAccounts: unknown[]; googleDrive: unknown | null };
   billing: {

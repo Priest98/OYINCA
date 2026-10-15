@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import SectionHeader from '@/components/ui/SectionHeader';
+import FailedPosts from '@/components/dashboard/FailedPosts';
 import Badge from '@/components/ui/Badge';
 import EmptyState from '@/components/ui/EmptyState';
 import { SkeletonListRows } from '@/components/ui/Skeleton';
@@ -66,17 +67,19 @@ export default function PublishedPostsPage() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
-        title="Published Posts"
+        title="Published posts"
         subtitle="A record of everything Oyinca has published on your behalf."
         action={
           <Badge variant="success">
             <span className="flex items-center space-x-1">
               <CheckCircle2 className="h-3 w-3" />
-              <span>{posts.length} Published</span>
+              <span>{posts.length} published</span>
             </span>
           </Badge>
         }
       />
+
+      <FailedPosts />
 
       {error && (
         <div className="p-3.5 rounded-[var(--radius-lg)] border text-xs font-semibold" style={{ backgroundColor: 'var(--accent-error-subtle)', borderColor: 'var(--accent-error)', color: 'var(--accent-error)' }}>{error}</div>

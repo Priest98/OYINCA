@@ -7,9 +7,12 @@ import Badge from "@/components/ui/Badge";
 import EmptyState from "@/components/ui/EmptyState";
 import EngineWorkflowVisualization from "@/components/engine/EngineWorkflowVisualization";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
+import FailedPosts from '@/components/dashboard/FailedPosts';
+import { platformLabel } from '@/lib/platform';
+import { pageContainer, pageItem } from '@/lib/motion';
 import { brandFetch, getCurrentUser } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
-import { useDashboardData } from '@/lib/DashboardDataContext';
+import { useDashboardData, type DashboardPostPreview } from '@/lib/DashboardDataContext';
 import UsageBar from '@/components/billing/UsageBar';
 import LockedFeature from '@/components/billing/LockedFeature';
 import { TikTokLogo } from '@/components/icons/platform-logos';
@@ -31,15 +34,8 @@ import {
   TrendingUp,
 } from 'lucide-react';
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.05 } },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.16, 1, 0.3, 1] as const } },
-};
+const containerVariants = pageContainer;
+const itemVariants = pageItem;
 
 interface CalendarInsightsData {
   totalScheduled: number;
@@ -79,6 +75,34 @@ const CATEGORY_LABEL: Record<string, string> = {
   product: 'Product',
   general: 'General',
 };
+
+function formatWhen(iso?: string | null) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return d.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+function PostPreviewRow({ post, href }: { post: DashboardPostPreview; href: string }) {
+  const asset = post.media?.[0]?.asset;
+  const when = formatWhen(post.scheduledAt);
+  return (
+    <Link href={href} className="surface-tile p-3 flex items-center gap-3 min-h-[64px] transition-colors hover:border-[var(--border-interactive)]">
+      <span className="h-12 w-12 shrink-0 overflow-hidden rounded-[var(--radius-sm)]" style={{ background: 'var(--surface-recessed)' }}>
+        {asset?.blobUrl && asset.mimeType.startsWith('image/') && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={asset.blobUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-body-sm font-medium line-clamp-1" style={{ color: 'var(--text-primary)' }}>{post.caption}</span>
+        <span className="block text-caption mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+          {platformLabel(post.targets?.[0]?.platform || 'TIKTOK')}{when ? ` · ${when}` : ''}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
+    </Link>
+  );
+}
 
 export default function DashboardPage() {
   const { bootstrap, bootstrapLoading, bootstrapError, billing, refreshBootstrap, refreshStats } = useDashboardData();
@@ -178,6 +202,8 @@ export default function DashboardPage() {
         </Link>
       </section>
 
+      <FailedPosts onChange={() => void refreshStats()} />
+
       {/* "Today's Briefing" -- the Oyinca-spec framing for what used to be a
           bare KPI grid: same real numbers (approval queue, scheduled,
           published, media), presented as the manager's status report rather
@@ -188,7 +214,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           icon={<Clock className="h-4 w-4 text-amber-400" />}
-          label="Approval Queue"
+          label="Awaiting review"
           value={bootstrapLoading ? '—' : String(pendingCount)}
           helperText={bootstrapLoading ? 'Loading…' : pendingCount === 0 ? 'All caught up' : 'Posts awaiting review'}
         />
@@ -206,7 +232,7 @@ export default function DashboardPage() {
         />
         <StatCard
           icon={<Folder className="h-4 w-4 text-sky-400" />}
-          label="Media Assets"
+          label="Media library"
           value={bootstrapLoading ? '—' : String(mediaCount)}
           helperText={bootstrapLoading ? 'Loading…' : 'In your library'}
         />
@@ -226,7 +252,7 @@ export default function DashboardPage() {
       {performance && 'locked' in performance ? (
         <motion.div variants={itemVariants}>
           <LockedFeature
-            title="Performance This Week"
+            title="Performance this week"
             description="Real week-over-week views, likes, comments and shares growth, plus your top-performing post. See what's actually landing with your audience, not just what you posted."
             requiredPlan={performance.requiredPlan}
           />
@@ -235,7 +261,7 @@ export default function DashboardPage() {
         <motion.div variants={itemVariants} className="exec-card p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />
-            <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Performance This Week</h2>
+            <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Performance this week</h2>
           </div>
 
           {!performance || !performance.hasData ? (
@@ -253,7 +279,7 @@ export default function DashboardPage() {
               {performance.topPost && (
                 <div className="surface-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1.5 max-w-xl">
-                    <Badge variant="purple">{performance.topPost.platform}</Badge>
+                    <Badge variant="purple">{platformLabel(performance.topPost.platform)}</Badge>
                     <p className="text-body-sm line-clamp-2 font-medium" style={{ color: 'var(--text-primary)' }}>
                       Top performer: {performance.topPost.caption}
                     </p>
@@ -326,7 +352,7 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>
-                  Approval Queue ({pendingCount})
+                  Waiting for your review ({pendingCount})
                 </h2>
                 <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
                   AI-prepared posts waiting for your review.
@@ -345,12 +371,7 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-2.5">
                 {pendingPosts.slice(0, 3).map((post) => (
-                  <div key={post.id} className="surface-tile p-4">
-                    <div className="space-y-1.5 max-w-xl">
-                      <Badge variant="purple">{post.targets?.[0]?.platform || 'TIKTOK'}</Badge>
-                      <p className="text-body-sm line-clamp-2 font-medium" style={{ color: 'var(--text-primary)' }}>{post.caption}</p>
-                    </div>
-                  </div>
+                  <PostPreviewRow key={post.id} post={post} href="/dashboard/approval-queue" />
                 ))}
               </div>
             )}
@@ -358,6 +379,12 @@ export default function DashboardPage() {
         </div>
 
         <motion.aside variants={itemVariants} className="lg:col-span-4 space-y-4">
+          {bootstrap?.stats.nextScheduled && (
+            <div className="exec-card p-5 sm:p-6 space-y-3">
+              <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Up next</h3>
+              <PostPreviewRow post={bootstrap.stats.nextScheduled} href="/dashboard/calendar" />
+            </div>
+          )}
           <div className="exec-card p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between gap-3">
               <h3 className="text-h3 min-w-0" style={{ color: 'var(--text-primary)' }}>TikTok</h3>
@@ -416,7 +443,7 @@ export default function DashboardPage() {
               <div className="pt-3 border-t space-y-1.5" style={{ borderColor: 'var(--card-border)' }}>
                 {otherAccounts.map((acc) => (
                   <p key={`${acc.platform}-${acc.handle}`} className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {acc.platform}: {acc.handle}
+                    {platformLabel(acc.platform)}: {acc.handle}
                   </p>
                 ))}
                 {googleDriveConnected && (
