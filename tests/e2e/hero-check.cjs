@@ -22,7 +22,7 @@ fs.mkdirSync(OUT, { recursive: true });
       const t = (el) => { const cs = getComputedStyle(el); const r = el.getBoundingClientRect(); return { text: el.innerText.replace(/\s+/g, ' ').trim(), font: cs.fontFamily.split(',')[0], size: cs.fontSize, weight: cs.fontWeight, w: Math.round(r.width), h: Math.round(r.height), color: cs.color }; };
       const box = (s) => { const el = q(s); if (!el) return null; const r = el.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]; };
       return {
-        h1: t(q('.ls-hero h1')), sub: t(q('.ls-hero-sub')), note: t(q('.ls-hero-note')),
+        h1: t(q('.ls-hero h1')), sub: q('.ls-hero-sub') ? t(q('.ls-hero-sub')) : { w: 0, h: 0 }, note: q('.ls-hero-note') ? t(q('.ls-hero-note')) : null,
         ctas: [...document.querySelectorAll('.ls-hero-actions a')].map((a) => ({ ...t(a), href: a.getAttribute('href') })),
         hero: box('.ls-hero'), media: box('.ls-hero-media, .ls-phone'), log: box('.ls-log'), copy: box('.ls-hero-copy'),
         overflow: document.documentElement.scrollWidth - innerWidth,

@@ -58,15 +58,10 @@ export default function HomeHero() {
       <div className="ls-container ls-hero-grid">
         <div className="ls-hero-copy">
           <h1 id="hero-title">You make the video. Oyinca runs your TikTok.</h1>
-          <p className="ls-hero-sub">
-            Oyinca watches each upload, writes the caption and hashtags, suggests a time your
-            audience is around, and posts to TikTok once you approve it.
-          </p>
           <div className="ls-hero-actions">
             <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Start free</Link>
             <a href="#how-it-works" className="ls-btn ls-btn-quiet">See how it works</a>
           </div>
-          <p className="ls-hero-note">Free plan, no card needed. Nothing posts without your approval.</p>
         </div>
 
         <div className="ls-board">

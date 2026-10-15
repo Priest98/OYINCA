@@ -120,7 +120,7 @@
 }
 /* on the sculpted wall the secondary ink is one step darker to hold 4.5:1 */
 .ls-hero-sub { margin-top: 24px; font-size: clamp(17px, 1.6vw, 19px); color: #33413B; max-width: 34em; }
-.ls-hero-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px; }
+.ls-hero-actions { margin-top: 40px; display: flex; flex-wrap: wrap; gap: 12px; }
 .ls-hero-note { margin-top: 18px; font-size: 14px; color: #33413B; }
 
 /* Panels: matte, lit along the top edge, resting on soft green-tinted shadows. */
