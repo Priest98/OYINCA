@@ -34,3 +34,38 @@ export function describeContentDifferences(type: string, before: unknown, after:
   if (type === 'CAPTION_EDITED' && before.trim() !== after.trim()) changes.push('rewritten');
   return changes;
 }
+
+/**
+ * Pulls the JSON object out of a model reply. Some models (e.g. Groq's qwen3)
+ * prefix a <think> block or a sentence, or wrap the object in code fences;
+ * the object itself is still valid and should not be discarded for that.
+ */
+export function extractJsonObject(raw: string): string | null {
+  const cleaned = raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .replace(/```(?:json)?/gi, '')
+    .trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  return start >= 0 && end > start ? cleaned.slice(start, end + 1) : null;
+}
+
+/**
+ * Accepts the confidence shapes models actually return: 0.82, "0.82" or an
+ * explicit percentage "82%". A bare number above 1 is ambiguous and stays
+ * invalid. Missing confidence becomes a conservative 0.5, which keeps the
+ * post behind human approval.
+ */
+export function normalizeConfidence(value: unknown): number | null {
+  if (value === undefined || value === null || value === '') return 0.5;
+  if (typeof value === 'string') {
+    const text = value.trim();
+    const percent = /%$/.test(text);
+    const n = Number(text.replace(/%$/, ''));
+    if (!Number.isFinite(n) || n < 0) return null;
+    if (percent) return n <= 100 ? n / 100 : null;
+    return n <= 1 ? n : null;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) return null;
+  return value;
+}

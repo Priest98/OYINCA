@@ -26,13 +26,18 @@ const MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-flash-latest';
 const FALLBACK_MODEL = (process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-flash-lite-latest').trim();
 /** Total generateContent calls per request across models (bounded spend). */
 const MAX_CALLS = 3;
+/** Share of the remaining budget one attempt may use while a retry is still possible. */
+const ATTEMPT_SHARE = 0.55;
+/** Video analysis normally finishes in 5-8s; never cap an attempt below this. */
+const ATTEMPT_FLOOR_MS = 12_000;
 /** Retries only for these; quota, auth and invalid input fail immediately. */
 function isRetryableGeminiError(error: AiProviderRequestError): boolean {
   const status = error.details.httpStatus;
   const code = error.details.code || '';
   if (/quota|billing/i.test(error.message) && !/per.?minute/i.test(error.message)) return false;
   return status === 503 || status === 500 || status === 502 || status === 504 || status === 429
-    || code === 'UNAVAILABLE' || code === 'INTERNAL' || /empty_max_tokens/.test(code);
+    || code === 'UNAVAILABLE' || code === 'INTERNAL' || /empty_max_tokens/.test(code)
+    || error.details.timeout === true;
 }
 function backoffMs(callIndex: number): number {
   return Math.round(600 * 2 ** callIndex + Math.random() * 400);
@@ -87,8 +92,14 @@ export class GeminiProvider implements AiProviderAdapter {
         const model = candidates[call % candidates.length];
         const remaining = deadline - Date.now();
         if (call > 0 && remaining < 4_000) break;
+        // A hung call must not spend the whole budget: while another
+        // attempt is still possible, cap this one so the alternate model
+        // gets a real chance (production 15 Oct: two 28s timeouts in a row
+        // on the primary, the fallback never ran).
+        const anotherAttemptPossible = call < MAX_CALLS - 1;
+        const attemptBudget = anotherAttemptPossible ? Math.max(ATTEMPT_FLOOR_MS, Math.floor(remaining * ATTEMPT_SHARE)) : remaining;
         try {
-          return await this.generateOnce(model, contents, options.maxTokens, Math.max(1_000, remaining), signal);
+          return await this.generateOnce(model, contents, options.maxTokens, Math.max(1_000, Math.min(remaining, attemptBudget)), signal);
         } catch (error: any) {
           if (!(error instanceof AiProviderRequestError)) throw error;
           lastError = error;
