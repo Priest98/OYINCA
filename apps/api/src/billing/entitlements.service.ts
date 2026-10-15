@@ -290,6 +290,12 @@ export class EntitlementsService {
    * UsageService.incrementIfUnderLimit), so this can no longer be beaten by
    * concurrency no matter how many requests arrive at once.
    */
+  /** Refunds one reservePostSlot() credit when the post it was taken for did not move to SCHEDULED. */
+  async releasePostSlot(brandId: string): Promise<void> {
+    const organizationId = await this.getOrganizationIdForBrand(brandId);
+    await this.usageService.decrement(organizationId, UsageMetric.POST_PUBLISHED);
+  }
+
   async reservePostSlot(brandId: string): Promise<void> {
     const organizationId = await this.getOrganizationIdForBrand(brandId);
     const [entitlements, sub] = await Promise.all([

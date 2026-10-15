@@ -31,4 +31,6 @@ for deployment requirements and the remaining stage-splitting work.
 
 Scheduling, retry, claim, approval, and quota changes can cause duplicate public posts or unauthorized actions. Inspect `tests/production-regressions.test.cjs`, content workflow E2E tests, `vercel.json`, and `../oauth/CONTEXT.md` before changing them.
 
+- Outcome-unknown is terminal, never a blind retry: a target reclaimed from a stale `PUBLISHING` claim without a provider id, or a timed-out call that makes a post live (`publishingFetch`: Instagram `media_publish`, TikTok upload and photo init), fails with a "check before retrying" reason. A TikTok target that already has a publish id goes to status reconciliation instead. Read-only/preparation calls use `boundedFetch` timeouts and retry normally.
+- A failed post's media leaves `SCHEDULED` (`markPostMediaFailed`); a retry puts it back. Approval moves `NEEDS_APPROVAL`→`SCHEDULED` conditionally and refunds the post credit when another request won.
 - A post with no targets is only given the brand's connected accounts if it was never delivered. A post that was in flight (PUBLISHING) or that TikTok already accepted, and whose targets were deleted by disconnecting its account, is failed with a clear reason and never re-sent (`PublishingService.healTargetlessPost`).

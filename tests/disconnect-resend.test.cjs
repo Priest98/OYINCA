@@ -25,6 +25,8 @@ function service({ priorEvent = null, connected = [{ id: 'acc', platform: 'TIKTO
     socialAccount: { findMany: async () => connected },
     postTarget: { create: async ({ data }) => { calls.created.push(data); return { id: 't1', ...data }; } },
     post: { update: async (args) => { calls.updated.push(args); return {}; } },
+    postMedia: { findMany: async () => [{ assetId: 'a1' }, { assetId: 'a2' }] },
+    mediaAsset: { updateMany: async (args) => { calls.media = args; return { count: 2 }; } },
   };
   return { svc, calls };
 }
@@ -37,6 +39,9 @@ test('a post that was in flight when its account was disconnected is never re-se
   assert.equal(calls.updated[0].data.status, 'FAILED');
   assert.match(calls.events[0].message, /already sent to TikTok/);
   assert.match(calls.events[0].message, /will not send it again/);
+  // its uploads stop saying "scheduled" (15 Oct: 9 assets left SCHEDULED behind FAILED posts)
+  assert.deepEqual(calls.media.where, { id: { in: ['a1', 'a2'] }, status: 'SCHEDULED' });
+  assert.equal(calls.media.data.status, 'FAILED');
 });
 
 test('a retried post that TikTok had already accepted is not re-sent either', async () => {

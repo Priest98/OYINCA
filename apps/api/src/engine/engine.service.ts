@@ -1158,8 +1158,11 @@ export class EngineService {
         ? new Date(overrides.scheduledAt)
         : (post.scheduledAt || new Date());
 
-    const updated = await this.prisma.post.update({
-      where: { id: postId },
+    // Conditional transition: a double-click or a retried request must not
+    // take a second monthly credit for the same post. Only the request that
+    // actually moves it out of NEEDS_APPROVAL keeps its reservation.
+    const moved = await this.prisma.post.updateMany({
+      where: { id: postId, brandId, status: PostStatus.NEEDS_APPROVAL },
       data: {
         caption: overrides?.caption ?? post.caption,
         hashtags: overrides?.hashtags ?? post.hashtags,
@@ -1168,7 +1171,15 @@ export class EngineService {
         status: PostStatus.SCHEDULED,
         approvedAt: new Date(),
       },
+    }).catch(async (e) => {
+      await this.entitlementsService.releasePostSlot(brandId).catch(() => {});
+      throw e;
     });
+    if (moved.count !== 1) {
+      await this.entitlementsService.releasePostSlot(brandId).catch(() => {});
+      throw new BadRequestException('This post was already approved.');
+    }
+    const updated = await this.prisma.post.findUniqueOrThrow({ where: { id: postId } });
 
     // Explicit edits are stronger preference signals than inferred
     // performance. Store concise, dismissible corrections so future prompts
@@ -1296,6 +1307,15 @@ export class EngineService {
       where: { id: postId },
       data: { status: PostStatus.SCHEDULED, scheduledAt: new Date() },
     });
+    // Its media goes back to SCHEDULED with the post (publishing marks it
+    // PUBLISHED or FAILED again when the retry resolves).
+    const retryMedia = await this.prisma.postMedia.findMany({ where: { postId }, select: { assetId: true } });
+    if (retryMedia.length > 0) {
+      await this.prisma.mediaAsset.updateMany({
+        where: { id: { in: retryMedia.map((m) => m.assetId) }, brandId, status: MediaStatus.FAILED },
+        data: { status: MediaStatus.SCHEDULED, lastErrorMessage: null },
+      });
+    }
 
     await this.logEvent(brandId, EngineEventType.POST_EDITED, { postId, message: 'Retrying failed post now.' });
 
