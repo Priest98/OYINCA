@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
 
-const CONTACT_EMAIL = 'Abdurasaqadamolayinka@gmail.com';
+const CONTACT_EMAIL = 'hello@oyinca.com';
 const LAST_UPDATED = 'July 30, 2026';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
