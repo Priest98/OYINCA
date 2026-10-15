@@ -1,74 +1,72 @@
 /* Canonical Oyinca surface, color and elevation tokens. */
+/* Sage atelier (15 Oct 2026): matte ivory-sage panels on a sculpted sage wall,
+   slate-green ink, terracotta and cream as the warm accents. Panels read as
+   tactile objects: a top sheen, a faint lower edge and soft ambient-occlusion
+   shadows tinted with the wall's own green rather than black. */
 :root,
 .light {
-  /* ---- Surfaces & elevation ----
-   * Neutral base drawn from a warm ivory/parchment palette rather than a
-   * cool blue-white -- the previous #F6FAFD/#FFFFFF pairing measured as
-   * genuinely harsh/glare-y on long sessions (a near-pure white base with
-   * a blue cast reads colder and brighter than the same luminance in a
-   * warm tone). Shifted every surface a few points toward cream while
-   * keeping the navy/steel-blue palette carrying all brand accent duty
-   * unchanged, so the identity doesn't change, just the base's warmth. */
-  --bg-base: #FAF6EF;
-  --bg-surface: #FDFBF6;
-  --bg-surface-raised: #FFFDF8;
-  --bg-surface-sunken: #F1EADD;
-  --hover-surface: #EFE6D6;
-  --card-bg: #FDFBF6;
-  --card-border: #E6DDC9;
-  --card-hover-border: #D8CBAE;
+  /* ---- Surfaces & elevation ---- */
+  --bg-base: #C9D3CD;
+  --bg-surface: #EEF0EB;
+  --bg-surface-raised: #F5F5F1;
+  --bg-surface-sunken: #E0E6E1;
+  --hover-surface: #E5EAE5;
+  --card-bg: #EEF0EB;
+  --card-border: #D3DAD5;
+  --card-hover-border: #B7C3BC;
 
-  --elevation-1: 0 1px 2px 0 rgba(10, 25, 49, 0.05);
-  --elevation-2: 0 1px 2px 0 rgba(10, 25, 49, 0.05), 0 4px 10px -4px rgba(10, 25, 49, 0.08);
-  --elevation-3: 0 2px 4px -1px rgba(10, 25, 49, 0.06), 0 8px 20px -6px rgba(10, 25, 49, 0.11);
-  --elevation-4: 0 4px 8px -2px rgba(10, 25, 49, 0.07), 0 16px 32px -10px rgba(10, 25, 49, 0.15);
-  --elevation-5: 0 8px 16px -4px rgba(10, 25, 49, 0.09), 0 28px 56px -16px rgba(10, 25, 49, 0.22);
+  --elevation-1: 0 1px 1px rgba(36, 52, 46, 0.10), 0 3px 6px -3px rgba(36, 52, 46, 0.14);
+  --elevation-2: 0 1px 1px rgba(36, 52, 46, 0.10), 0 4px 8px -3px rgba(36, 52, 46, 0.14), 0 16px 30px -16px rgba(36, 52, 46, 0.30);
+  --elevation-3: 0 1px 2px rgba(36, 52, 46, 0.12), 0 8px 16px -6px rgba(36, 52, 46, 0.18), 0 28px 46px -20px rgba(36, 52, 46, 0.36);
+  --elevation-4: 0 2px 3px rgba(36, 52, 46, 0.12), 0 12px 22px -8px rgba(36, 52, 46, 0.22), 0 40px 64px -26px rgba(36, 52, 46, 0.42);
+  --elevation-5: 0 3px 5px rgba(36, 52, 46, 0.14), 0 18px 32px -10px rgba(36, 52, 46, 0.26), 0 56px 90px -30px rgba(36, 52, 46, 0.48);
   --card-shadow: var(--elevation-2);
+  /* the panel's own material: lit top edge, faint underside */
+  --panel-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -2px 3px -1px rgba(36, 52, 46, 0.08);
+  --panel-fill: linear-gradient(180deg, #F3F4F0 0%, #EAEDE8 100%);
+  --wall-image: url('/sculpture/app.webp');
 
-  --glass-bg: rgba(250, 246, 239, 0.72);
-  --glass-border: rgba(250, 246, 239, 0.5);
+  --glass-bg: rgba(238, 240, 235, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --glass-blur: 16px;
+  --glass-blur-sm: 10px;
+  --glass-card-bg: rgba(238, 240, 235, 0.9);
+  --glass-card-bg-hover: rgba(245, 245, 241, 0.96);
+  --glass-card-border: rgba(36, 52, 46, 0.10);
+  --glass-highlight: rgba(255, 255, 255, 0.7);
+  --glass-glow: rgba(79, 116, 104, 0.26);
+  --glass-input-bg: rgba(245, 245, 241, 0.9);
 
-  /* ---- Glass Design System ----
-   * Card/input/button surfaces get real translucency + blur instead of a
-   * flat opaque fill. Light mode stays airy and soft, now with a warm
-   * ivory highlight instead of stark white, rather than a dark-mode glass
-   * panel with the colors merely inverted. */
-  --glass-blur: 20px;
-  --glass-blur-sm: 12px;
-  --glass-card-bg: rgba(250, 246, 239, 0.64);
-  --glass-card-bg-hover: rgba(250, 246, 239, 0.8);
-  --glass-card-border: rgba(10, 25, 49, 0.10);
-  --glass-highlight: rgba(250, 246, 239, 0.6);
-  --glass-glow: rgba(74, 127, 167, 0.28);
-  --glass-input-bg: rgba(250, 246, 239, 0.55);
-
-  /* ---- Brand & accents: navy blue carries the identity, gunmetal
-     anchors dark elements, steel blue is the primary interactive accent ---- */
-  --accent-primary: #0A1931;
-  --accent-secondary: #4A7FA7;
-  --accent-primary-subtle: rgba(10, 25, 49, 0.07);
-  --accent-secondary-subtle: rgba(74, 127, 167, 0.12);
-  --accent-success: #0F9D64;
-  --accent-warning: #D97706;
-  --accent-error: #DC2626;
-  --accent-success-subtle: rgba(15, 157, 100, 0.10);
-  --accent-warning-subtle: rgba(217, 119, 6, 0.10);
-  --accent-error-subtle: rgba(220, 38, 38, 0.10);
+  /* ---- Brand & accents: slate green carries actions, sage-teal is the
+     interactive accent, terracotta/cream are the warm material accents ---- */
+  --accent-primary: #2E3D37;
+  --accent-secondary: #4F7468;
+  --accent-primary-subtle: rgba(46, 61, 55, 0.08);
+  --accent-secondary-subtle: rgba(79, 116, 104, 0.14);
+  --accent-warm: #C98552;
+  --accent-warm-deep: #9C5634;
+  --accent-cream: #F1E4D0;
+  --accent-sage: #93ADA4;
+  --accent-orb: #D9A066;
+  --accent-success: #2F8A5F;
+  --accent-warning: #B45309;
+  --accent-error: #B42318;
+  --accent-success-subtle: rgba(47, 138, 95, 0.12);
+  --accent-warning-subtle: rgba(180, 83, 9, 0.10);
+  --accent-error-subtle: rgba(180, 35, 24, 0.10);
 
   /* ---- Text ---- */
-  --text-primary: #0A1931;
-  --text-secondary: #3D4A5C;
-  --text-muted: #626E80;
-  --text-on-accent: #FAF6EF;
+  --text-primary: #22302B;
+  --text-secondary: #43514B;
+  --text-muted: #4F5D57;
+  --text-on-accent: #F5F5F1;
 
-  --gradient-primary-cta: linear-gradient(135deg, #0A1931 0%, #4A7FA7 100%);
-  --gradient-gold-cta: linear-gradient(135deg, #0A1931 0%, #4A7FA7 100%);
-  --gradient-mesh-subtle: radial-gradient(60% 60% at 15% 10%, rgba(74, 127, 167, 0.08) 0%, transparent 60%),
-    radial-gradient(50% 50% at 100% 0%, rgba(10, 25, 49, 0.05) 0%, transparent 60%);
+  --gradient-primary-cta: linear-gradient(135deg, #2E3D37 0%, #4F7468 100%);
+  --gradient-gold-cta: linear-gradient(135deg, #9C5634 0%, #C98552 100%);
+  --gradient-mesh-subtle: none;
 
-  /* Oyinca typography: Plus Jakarta Sans (product) + Instrument Serif (brand).
-     Plus Jakarta Sans drives both body and headings; Instrument Serif is
-     display only, applied selectively via --font-display. */
+  /* Oyinca typography: Inter (product) + Playfair Display (brand display),
+     loaded in app/layout.tsx. */
   --font-sans: var(--font-body-var), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-heading: var(--font-body-var), var(--font-sans);
   --font-display: var(--font-display-var), var(--font-body-var), var(--font-sans);
@@ -76,60 +74,61 @@
 }
 
 .dark {
-  /* Gunmetal as the dark base, steel/sky blue brightened for legibility */
-  --bg-base: #21242F;
-  --bg-surface: #2A2E3C;
-  --bg-surface-raised: #333748;
-  --bg-surface-sunken: #1A1D26;
-  --hover-surface: #3B4054;
-  --card-bg: #2A2E3C;
-  --card-border: rgba(179, 207, 229, 0.10);
-  --card-hover-border: rgba(179, 207, 229, 0.20);
+  /* The same sculpted room at dusk: deep grey-green, sage-lit ink. */
+  --bg-base: #1D2421;
+  --bg-surface: #262F2B;
+  --bg-surface-raised: #2E3833;
+  --bg-surface-sunken: #181E1B;
+  --hover-surface: #34403A;
+  --card-bg: #262F2B;
+  --card-border: rgba(201, 211, 205, 0.10);
+  --card-hover-border: rgba(201, 211, 205, 0.20);
 
-  --elevation-1: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
-  --elevation-2: 0 1px 2px 0 rgba(0, 0, 0, 0.3), 0 4px 12px -4px rgba(0, 0, 0, 0.45);
-  --elevation-3: 0 2px 4px -1px rgba(0, 0, 0, 0.35), 0 10px 24px -8px rgba(0, 0, 0, 0.5);
-  --elevation-4: 0 4px 10px -2px rgba(0, 0, 0, 0.4), 0 20px 40px -12px rgba(0, 0, 0, 0.55);
-  --elevation-5: 0 10px 20px -4px rgba(0, 0, 0, 0.45), 0 32px 64px -18px rgba(0, 0, 0, 0.65);
+  --elevation-1: 0 1px 2px 0 rgba(0, 0, 0, 0.32);
+  --elevation-2: 0 1px 2px 0 rgba(0, 0, 0, 0.32), 0 6px 14px -6px rgba(0, 0, 0, 0.5);
+  --elevation-3: 0 2px 4px -1px rgba(0, 0, 0, 0.36), 0 14px 28px -10px rgba(0, 0, 0, 0.55);
+  --elevation-4: 0 4px 10px -2px rgba(0, 0, 0, 0.42), 0 24px 44px -14px rgba(0, 0, 0, 0.6);
+  --elevation-5: 0 10px 20px -4px rgba(0, 0, 0, 0.46), 0 36px 68px -20px rgba(0, 0, 0, 0.68);
   --card-shadow: var(--elevation-2);
+  --panel-sheen: inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -2px 3px -1px rgba(0, 0, 0, 0.2);
+  --panel-fill: linear-gradient(180deg, #2A342F 0%, #242D29 100%);
+  --wall-image: url('/sculpture/app-dark.webp');
 
-  --glass-bg: rgba(42, 46, 60, 0.72);
-  --glass-border: rgba(179, 207, 229, 0.12);
+  --glass-bg: rgba(38, 47, 43, 0.92);
+  --glass-border: rgba(201, 211, 205, 0.12);
+  --glass-blur: 16px;
+  --glass-blur-sm: 10px;
+  --glass-card-bg: rgba(38, 47, 43, 0.9);
+  --glass-card-bg-hover: rgba(46, 56, 51, 0.94);
+  --glass-card-border: rgba(201, 211, 205, 0.14);
+  --glass-highlight: rgba(255, 255, 255, 0.05);
+  --glass-glow: rgba(141, 179, 166, 0.32);
+  --glass-input-bg: rgba(24, 30, 27, 0.7);
 
-  /* ---- Glass Design System ----
-   * Dark mode reads rich and deep rather than a bright-mode panel with
-   * colors flipped: lower base opacity so the ambient gradient mesh shows
-   * through, a cool steel-blue highlight instead of flat white, and a
-   * brighter glow so hover states stay legible against a dark backdrop. */
-  --glass-blur: 20px;
-  --glass-blur-sm: 12px;
-  --glass-card-bg: rgba(42, 46, 60, 0.56);
-  --glass-card-bg-hover: rgba(51, 55, 72, 0.68);
-  --glass-card-border: rgba(179, 207, 229, 0.14);
-  --glass-highlight: rgba(179, 207, 229, 0.08);
-  --glass-glow: rgba(127, 176, 219, 0.35);
-  --glass-input-bg: rgba(26, 29, 38, 0.55);
+  --accent-primary: #A9C2B7;
+  --accent-secondary: #8DB3A6;
+  --accent-primary-subtle: rgba(169, 194, 183, 0.14);
+  --accent-secondary-subtle: rgba(141, 179, 166, 0.16);
+  --accent-warm: #D69A6C;
+  --accent-warm-deep: #B9744A;
+  --accent-cream: #E8DCC8;
+  --accent-sage: #7E9990;
+  --accent-orb: #E0AC74;
+  --accent-success: #5CC092;
+  --accent-warning: #F0B35A;
+  --accent-error: #F08A7E;
+  --accent-success-subtle: rgba(92, 192, 146, 0.14);
+  --accent-warning-subtle: rgba(240, 179, 90, 0.14);
+  --accent-error-subtle: rgba(240, 138, 126, 0.14);
 
-  --accent-primary: #6C93B8;
-  --accent-secondary: #7FB0DB;
-  --accent-primary-subtle: rgba(108, 147, 184, 0.16);
-  --accent-secondary-subtle: rgba(127, 176, 219, 0.18);
-  --accent-success: #34D399;
-  --accent-warning: #FBBF24;
-  --accent-error: #F87171;
-  --accent-success-subtle: rgba(52, 211, 153, 0.14);
-  --accent-warning-subtle: rgba(251, 191, 36, 0.14);
-  --accent-error-subtle: rgba(248, 113, 113, 0.14);
+  --text-primary: #EEF1EC;
+  --text-secondary: #BCC8C2;
+  --text-muted: #94A29B;
+  --text-on-accent: #1D2421;
 
-  --text-primary: #F6FAFD;
-  --text-secondary: #B3CFE5;
-  --text-muted: #8B95A8;
-  --text-on-accent: #0A1931;
-
-  --gradient-primary-cta: linear-gradient(135deg, #1A3D63 0%, #4A7FA7 100%);
-  --gradient-gold-cta: linear-gradient(135deg, #1A3D63 0%, #4A7FA7 100%);
-  --gradient-mesh-subtle: radial-gradient(60% 60% at 15% 10%, rgba(127, 176, 219, 0.12) 0%, transparent 60%),
-    radial-gradient(50% 50% at 100% 0%, rgba(26, 61, 99, 0.14) 0%, transparent 60%);
+  --gradient-primary-cta: linear-gradient(135deg, #4F7468 0%, #8DB3A6 100%);
+  --gradient-gold-cta: linear-gradient(135deg, #B9744A 0%, #D69A6C 100%);
+  --gradient-mesh-subtle: none;
 }
 
 

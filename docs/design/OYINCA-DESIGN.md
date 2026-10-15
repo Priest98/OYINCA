@@ -1,8 +1,8 @@
 # Oyinca Design Intelligence System
 
-Status: canonical. Updated 2026-10-15.
+Status: canonical. Updated 2026-10-15 (sage atelier redesign).
 
-Oyinca should feel like a calm creative studio with an exceptional operator already at work. The public site earns attention through cinematic media and editorial composition. The product earns trust through clarity, speed, and precise state. Both modes share the same warm ivory, navy, steel, typography, spacing, and interaction rules.
+Oyinca should feel like a calm creative studio with an exceptional operator already at work. The public site earns attention through cinematic media and editorial composition. The product earns trust through clarity, speed, and precise state. Both modes share the same sage atelier palette (sculpted sage wall, matte ivory-sage panels, slate-green ink, terracotta and cream accents), typography, spacing, and interaction rules.
 
 ## Design DNA
 
@@ -24,14 +24,15 @@ The implementation source is `apps/web/src/styles/tokens.css` and the shared mot
 
 | Family | Contract |
 |---|---|
-| Canvas | `--surface-canvas`, warm ivory in light and gunmetal in dark |
-| Panels | `--surface-panel`, `--surface-raised`, `--surface-recessed` |
+| Canvas | `--surface-canvas` plus `--wall-image` (`.oy-wall`): the sculpted sage wall in light, deep grey-green in dark. Backdrops are pre-lit images from `apps/web/scripts/sculpture/render.py`, never live filters |
+| Panels | `--surface-panel`, `--surface-raised`, `--surface-recessed`; material = `--panel-fill` + `--panel-sheen` + green-tinted `--elevation-*` (matte, lit top edge, soft ambient occlusion). `.oy-orb` marks a panel or page title |
+| Warm accents | `--accent-warm` (terracotta), `--accent-warm-deep` (rust, text-safe fill), `--accent-cream`, `--accent-sage`; Tailwind's stock blue/violet/amber/green utilities are remapped to these in `globals.css` |
 | Actions | `--action-primary`, `--action-secondary`, one primary per region |
 | Text | `--text-primary`, `--text-secondary`, `--text-muted`, `--text-on-accent` |
 | Borders | `--border-subtle`, `--border-interactive`, normally 1px |
 | Focus | `--focus-ring`, visible at 2px with offset |
 | Controls | 40px compact, 44px standard, 48px prominent |
-| Radius | 8, 12, 16, 22px; full pill only for islands, chips, and selected CTAs |
+| Radius | 8, 12, 18, 24px; full pill only for islands, chips, and selected CTAs |
 | Width | 440px forms, 65ch prose, 1200px standard, 1440px work views |
 | Spacing | 4px base through 48px product rhythm; 64–128px acquisition rhythm |
 
@@ -63,3 +64,12 @@ Tokens live in `app/globals.css` and are mirrored for Framer Motion in `lib/moti
 - One home per setting. Publishing mode, brand persona and posting schedule live on Autopilot; Settings shows a read-only summary that links there.
 - A selected option in a choice group uses `.choice-active` (token-based), not per-control colour tints.
 - Hide controls that cannot complete their job (e.g. comment replies stay hidden while replies cannot be sent).
+
+## Sage atelier (15 Oct 2026)
+
+Reference: a set of matte panels arranged one wide and one small, then three, set into a sculpted sage room with felt-like forms in front of and behind them. Translation rules:
+
+- Text sits on panels, or on the calm part of the wall. Muted ink on the bare wall must be checked against the rendered image (the renderer keeps the app wall bright enough for `--text-muted` at 4.5:1 on average).
+- Forms frame content and may overlap a panel's empty lower edge, never its text.
+- Chart and diagram slices use the muted hues stepped to pass colour-blind separation (`--pie-*` in `home.css`) and always carry labels.
+- Landing hero: copy unchanged on the wall; panels show real Oyinca surfaces (draft with Oyinca's notes, TikTok privacy choice, the four steps, the suggested time, comment/duet/stitch). Product dashboard: the same wall behind the shell, every card in the panel material.

@@ -61,9 +61,9 @@
   touch-action: manipulation;
 }
 .ls-btn-primary { background: var(--ls-navy); color: var(--text-on-accent); }
-.ls-btn-primary:hover { background: #16294A; }
-.ls-btn-quiet { color: var(--ls-ink); border: 1px solid var(--ls-line); background: var(--ls-paper); }
-.ls-btn-quiet:hover { border-color: var(--card-hover-border); background: #fff; }
+.ls-btn-primary:hover { background: color-mix(in srgb, var(--ls-navy) 86%, #000); }
+.ls-btn-quiet { color: var(--ls-ink); border: 1px solid rgba(255, 255, 255, 0.6); background: var(--ls-paper) var(--panel-fill); box-shadow: var(--panel-sheen), var(--elevation-1); }
+.ls-btn-quiet:hover { border-color: var(--card-hover-border); background: var(--bg-surface-raised); }
 .ls-btn-on-navy { background: var(--ls-canvas); color: var(--ls-navy); }
 .ls-btn-on-navy:hover { background: #fff; }
 
@@ -101,115 +101,159 @@
 }
 
 /* ---- Hero ----
-   A framed canvas on the ivory page: copy on a navy field, the creator's clip as
-   a full-height vertical band (the TikTok post itself), and Oyinca's notes
-   bridging the two. Type sizes, weights and copy are the same as the light hero;
-   only the surface changes. */
-.ls-hero { padding: clamp(8px, 1.6vw, 24px) 0 clamp(56px, 8vw, 104px); }
-.ls-hero-shell { width: 100%; max-width: 1440px; margin: 0 auto; padding: 0 clamp(12px, 2.4vw, 40px); }
-.ls-hero-canvas {
-  --hero-field: var(--ls-navy);
-  --hero-ink: #FFFFFF;
-  --hero-ink-2: #B3CFE5;
-  --hero-ink-3: rgba(255, 255, 255, 0.64);
-  --hero-rule: rgba(255, 255, 255, 0.14);
-  --hero-signal: #2FE6D8;
-  position: relative; isolation: isolate; overflow: hidden;
-  display: grid;
-  border-radius: clamp(20px, 2.4vw, 32px);
-  background: var(--hero-field); color: var(--hero-ink);
-  box-shadow: 0 2px 4px rgba(10, 25, 49, 0.08), 0 40px 80px -36px rgba(10, 25, 49, 0.55);
+   The sculpted sage room (reference, 15 Oct): copy on the calm wall; the
+   product as matte panels laid out one wide and one small, then three; a pale
+   felt form in the foreground resting against the panels' lower edge. The
+   backdrop and the form are pre-lit images (scripts/sculpture/render.py).
+   Hero type, sizes, weights and copy are unchanged. */
+.ls-hero {
+  position: relative; isolation: isolate; overflow: clip;
+  padding: clamp(28px, 5vw, 64px) 0 clamp(72px, 9vw, 120px);
+  background: var(--ls-canvas) url('/sculpture/landing-mobile.webp') center top / cover no-repeat;
 }
-.ls-hero-canvas :focus-visible { outline-color: var(--hero-ink); }
-
-.ls-hero-copy { position: relative; z-index: 2; padding: 40px 24px 36px; }
-@media (max-width: 599px) {
-  .ls-hero-shell { padding: 0 8px; }
-  .ls-hero-copy { padding: 36px 16px 32px; }
-}
+@media (min-width: 900px) { .ls-hero { background-image: url('/sculpture/landing-desktop.webp'); } }
+.ls-hero-grid { display: grid; gap: 40px; align-items: center; }
 .ls-hero h1 {
   font-family: var(--ls-display); font-weight: 500;
   font-size: clamp(40px, 7.2vw, 84px); line-height: 1.02; letter-spacing: -0.02em;
-  max-width: 13ch; color: var(--hero-ink);
+  max-width: 13ch; color: var(--ls-ink);
 }
-.ls-hero-sub { margin-top: 24px; font-size: clamp(17px, 1.6vw, 19px); color: var(--hero-ink-2); max-width: 34em; }
+/* on the sculpted wall the secondary ink is one step darker to hold 4.5:1 */
+.ls-hero-sub { margin-top: 24px; font-size: clamp(17px, 1.6vw, 19px); color: #33413B; max-width: 34em; }
 .ls-hero-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 12px; }
-.ls-hero-note { margin-top: 18px; font-size: 14px; color: var(--hero-ink-3); }
-.ls-hero .ls-btn-primary { background: #FFFFFF; color: var(--ls-navy); }
-.ls-hero .ls-btn-primary:hover { background: var(--text-on-accent); }
-.ls-hero .ls-btn-quiet { background: transparent; color: var(--hero-ink); border-color: rgba(255, 255, 255, 0.42); }
-.ls-hero .ls-btn-quiet:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.7); }
+.ls-hero-note { margin-top: 18px; font-size: 14px; color: #33413B; }
 
-/* The creator's clip: edge to edge, full height of the canvas. */
-.ls-hero-media { position: relative; margin: 0; height: clamp(520px, 125vw, 680px); background: var(--ls-navy); }
-.ls-hero-media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+/* Panels: matte, lit along the top edge, resting on soft green-tinted shadows. */
+/* chart tones: the reference's muted hues, stepped until adjacent slices separate for
+   colour-blind and full-colour readers (dataviz validator); always shown with labels */
+.ls-board { --pie-sage: #557D70; --pie-warm: #C9783F; --pie-cream: #D8BE94; position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ls-tile {
+  position: relative; min-width: 0; border-radius: 18px; padding: 14px;
+  background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: var(--panel-sheen), var(--elevation-3);
+}
+.ls-tile-draft { grid-column: 1 / -1; display: grid; gap: 14px; box-shadow: var(--panel-sheen), var(--elevation-4); }
+.ls-tile-steps, .ls-tile-time { display: none; }
+.ls-tile-audience, .ls-tile-allow { padding-bottom: 34px; }
+.ls-tile-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12.5px; font-weight: 600; color: var(--ls-ink-2); line-height: 1.3; }
+
+/* the clip, inset into the panel */
+.ls-hero-media {
+  position: relative; margin: 0; overflow: hidden; border-radius: 12px; aspect-ratio: 4 / 3; background: var(--ls-navy);
+  box-shadow: inset 0 0 0 1px rgba(36, 52, 46, 0.12), 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.ls-hero-media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 16%; }
 .ls-phone-caption {
-  position: absolute; left: 0; right: 0; bottom: var(--caption-lift, 0px); padding: 56px 20px 20px;
-  background: linear-gradient(to top, rgba(10, 25, 49, 0.88), rgba(10, 25, 49, 0));
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 48px 12px 12px;
+  background: linear-gradient(to top, rgba(28, 38, 34, 0.86), rgba(28, 38, 34, 0));
   color: #fff; font-size: 13.5px; line-height: 1.45;
 }
 .ls-phone-handle { font-weight: 700; margin-bottom: 4px; }
-.ls-phone-tags { color: #B3CFE5; margin-top: 4px; }
+.ls-phone-tags { color: #DCE7E1; margin-top: 4px; }
 .ls-video-toggle {
-  position: absolute; top: 14px; right: 14px; z-index: 2; width: 44px; height: 44px; border-radius: 999px; border: 0;
-  background: rgba(10, 25, 49, 0.55); color: #fff; display: grid; place-items: center; cursor: pointer;
+  position: absolute; top: 8px; right: 8px; z-index: 2; width: 44px; height: 44px; border-radius: 999px; border: 0;
+  background: rgba(28, 38, 34, 0.55); color: #fff; display: grid; place-items: center; cursor: pointer;
 }
-.ls-video-toggle:hover { background: rgba(10, 25, 49, 0.75); }
+.ls-video-toggle:hover { background: rgba(28, 38, 34, 0.75); }
 
-/* Hairline thread: runs the height of the canvas and fills as the notes land. */
-.ls-hero-thread { display: none; }
-
-/* Oyinca's notes */
-.ls-log {
-  position: relative; z-index: 3;
-  width: auto; margin: -176px 16px 16px; background: var(--ls-paper); color: var(--ls-ink);
-  border: 1px solid var(--ls-line); border-radius: 16px; padding: 18px 18px 14px;
-  box-shadow: 0 2px 4px rgba(10, 25, 49, 0.12), 0 28px 56px -20px rgba(4, 12, 26, 0.6);
-}
-.ls-hero-canvas:has(.ls-log) .ls-hero-media { --caption-lift: 160px; }
-@media (min-width: 600px) and (max-width: 899px) {
-  .ls-log { width: min(440px, calc(100% - 32px)); margin-left: auto; }
-}
-.ls-log-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--ls-ink-3); margin-bottom: 10px; }
-.ls-log-title strong { color: var(--ls-ink); font-size: 14.5px; }
+/* Oyinca's notes, inside the draft panel */
+.ls-log { min-width: 0; }
+.ls-log-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--ls-ink-3); margin-bottom: 8px; }
+.ls-log-title strong { color: var(--ls-ink); font-size: 14.5px; margin-right: auto; }
 .ls-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.ls-log li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; padding: 7px 0; font-size: 14px; border-top: 1px solid var(--ls-line); }
+.ls-log li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; padding: 6px 0; font-size: 14px; border-top: 1px solid var(--ls-line); }
 .ls-log li:first-child { border-top: 0; }
 .ls-log time { font-variant-numeric: tabular-nums; color: var(--ls-ink-3); font-size: 13px; padding-top: 1px; }
 .ls-log li[data-final] { color: var(--ls-ready-text); font-weight: 600; }
-.ls-log-actions { display: flex; gap: 8px; margin-top: 12px; }
+.ls-log-actions { display: flex; gap: 8px; margin-top: 10px; }
 .ls-log-actions span {
-  flex: 1; display: inline-flex; justify-content: center; align-items: center; min-height: 40px; border-radius: 10px;
-  font-size: 14px; font-weight: 600; border: 1px solid var(--ls-line); color: var(--ls-ink-2);
+  flex: 1; display: inline-flex; justify-content: center; align-items: center; min-height: 38px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; color: var(--ls-ink-2);
+  background: var(--ls-paper) var(--panel-fill); box-shadow: var(--panel-sheen), var(--elevation-1);
 }
-.ls-log-actions span[data-primary] { background: var(--ls-navy); color: var(--text-on-accent); border-color: var(--ls-navy); }
+.ls-log-actions span[data-primary] { background: var(--ls-navy); color: var(--text-on-accent); }
 
-/* Tablet and up: copy on the field, clip as a vertical band on the right edge,
-   notes riding the band's inner edge. */
+/* who can view: three-slice disc, the chosen slice lifted */
+.ls-pie { display: block; width: 104px; height: 104px; margin: 2px auto 10px; overflow: visible; }
+.ls-pie path, .ls-wheel path { stroke: var(--ls-paper); stroke-width: 1.4; stroke-linejoin: round; }
+.ls-pie [data-tone="sage"], .ls-legend [data-tone="sage"]::before { fill: var(--pie-sage); background: var(--pie-sage); }
+.ls-pie [data-tone="warm"], .ls-legend [data-tone="warm"]::before { fill: var(--pie-warm); background: var(--pie-warm); }
+.ls-pie [data-tone="cream"], .ls-legend [data-tone="cream"]::before { fill: var(--pie-cream); background: var(--pie-cream); }
+.ls-pie [data-chosen] { filter: drop-shadow(0 3px 3px rgba(36, 52, 46, 0.3)); }
+.ls-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--ls-ink-2); }
+.ls-legend li { display: flex; align-items: center; gap: 8px; }
+.ls-legend li::before { content: ''; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(36, 52, 46, 0.12); }
+.ls-legend [data-chosen] { color: var(--ls-ink); font-weight: 600; }
+
+/* the four steps as a segmented wheel */
+.ls-tile-steps { grid-template-columns: 64px 1fr; column-gap: 12px; align-content: start; }
+.ls-tile-steps .ls-tile-head { grid-column: 1 / -1; }
+.ls-wheel { width: 64px; height: 64px; }
+.ls-wheel [data-step="1"] { fill: var(--accent-warm-deep); }
+.ls-wheel [data-step="2"] { fill: var(--pie-warm); }
+.ls-wheel [data-step="3"] { fill: var(--pie-sage); }
+.ls-wheel [data-step="4"] { fill: var(--pie-cream); }
+.ls-wheel circle { fill: var(--ls-paper); filter: drop-shadow(0 1px 1px rgba(36, 52, 46, 0.25)); }
+.ls-steplist { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.35; color: var(--ls-ink-3); display: grid; gap: 3px; }
+.ls-steplist [data-done] { color: var(--ls-ink-2); }
+.ls-steplist [data-now] { color: var(--ls-ink); font-weight: 600; }
+
+/* suggested time */
+.ls-time { font-size: 17px; font-weight: 600; color: var(--ls-ink); font-variant-numeric: tabular-nums; margin: 6px 0 14px; }
+.ls-days { display: flex; gap: 6px; }
+.ls-days span {
+  flex: 1; text-align: center; padding: 7px 0; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--ls-ink-2);
+  background: var(--ls-paper) var(--panel-fill); box-shadow: var(--panel-sheen), var(--elevation-1);
+}
+.ls-days [data-chosen] { background: var(--accent-warm-deep); color: var(--text-on-accent); }
+
+/* allow users to: raised knobs, a terracotta core when on */
+.ls-knobs { display: flex; justify-content: space-between; gap: 6px; padding-top: 4px; }
+.ls-knob { display: grid; justify-items: center; gap: 6px; flex: 1; }
+.ls-knob i {
+  width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ls-paper) var(--panel-fill); box-shadow: var(--panel-sheen), var(--elevation-2);
+}
+.ls-knob i::after { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--ls-sand); box-shadow: inset 0 1px 2px rgba(36, 52, 46, 0.25); }
+.ls-knob[data-on] i::after { background: radial-gradient(circle at 35% 30%, #EBC29A, var(--accent-warm) 55%, var(--accent-warm-deep)); box-shadow: 0 1px 2px rgba(36, 52, 46, 0.3); }
+.ls-knob b { font-size: 12px; font-weight: 600; color: var(--ls-ink-2); }
+.ls-knob[data-on] b { color: var(--ls-ink); }
+
+/* the felt form in front of the panels */
+.ls-hero-form {
+  position: absolute; z-index: 3; pointer-events: none; height: auto;
+  width: min(80%, 340px); left: -40px; top: calc(100% - 70px);
+  filter: drop-shadow(0 10px 14px rgba(36, 52, 46, 0.28));
+}
+
+@media (min-width: 600px) {
+  .ls-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ls-tile-draft { grid-template-columns: 180px minmax(0, 1fr); align-items: start; }
+  .ls-hero-media { aspect-ratio: 9 / 16; }
+  .ls-tile-steps { display: grid; }
+  .ls-tile-time { display: block; }
+  .ls-tile-draft { grid-column: span 2; }
+  .ls-tile-steps, .ls-tile-time, .ls-tile-allow, .ls-tile-audience { padding-bottom: 40px; }
+  .ls-hero-form { width: 420px; left: -70px; top: calc(100% - 92px); bottom: auto; }
+}
 @media (min-width: 900px) {
-  .ls-hero-canvas { grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); min-height: 640px; }
-  .ls-hero-copy { align-self: center; padding: 64px clamp(32px, 5vw, 88px); }
-  .ls-hero-media { grid-column: 2; grid-row: 1; height: auto; min-height: 100%; }
-  .ls-hero-canvas:has(.ls-log) .ls-hero-media { --caption-lift: 0px; }
-  .ls-log { position: absolute; margin: 0; right: 24px; top: 50%; width: min(300px, calc(40% - 48px)); transform: translateY(-62%); }
-  .ls-hero-thread {
-    display: block; position: absolute; z-index: 1; top: 0; bottom: 0; width: 1px;
-    right: calc(40% + 0px); background: var(--hero-rule);
-  }
-  .ls-hero-thread span { position: absolute; left: 0; top: 0; width: 1px; height: 52%; background: var(--hero-signal); transform-origin: top; }
+  .ls-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+  .ls-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ls-tile-draft { grid-column: 1 / -1; grid-template-columns: 150px minmax(0, 1fr); }
+  .ls-tile-steps, .ls-tile-time { display: none; }
 }
 @media (min-width: 1200px) {
-  .ls-hero-canvas { grid-template-columns: minmax(0, 1fr) 34%; min-height: 720px; }
-  /* text starts on the same vertical as the navigation's logo */
-  .ls-hero-copy { padding: 72px 64px 72px max(56px, calc((100vw - 1200px) / 2 + var(--ls-gutter) - clamp(12px, 2.4vw, 40px))); }
-  /* same measure as the previous two-column hero, so every line wraps as before */
-  .ls-hero .ls-hero-copy > * { max-width: 490px; }
-  .ls-log { right: calc(34% - 132px); width: 320px; transform: translateY(-60%); }
-  .ls-hero-thread { right: calc(34% + 56px); }
+  .ls-hero-grid { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 56px; }
+  /* the panels extend into the page margin, as the reference's grid fills its wall */
+  .ls-board { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, 1fr); margin-right: calc(-1 * min(120px, (100vw - 1200px) / 2)); }
+  .ls-tile-draft { grid-column: span 2; grid-template-columns: 168px minmax(0, 1fr); }
+  .ls-tile-steps { display: grid; }
+  .ls-tile-time { display: block; }
+  .ls-hero-form { width: 470px; left: -96px; top: calc(100% - 104px); bottom: auto; }
+  .ls-tile-steps, .ls-tile-time, .ls-tile-allow { padding-bottom: 46px; }
 }
 
-/* The one orchestrated moment: log lines arrive in order, once, and the
-   thread fills in step with them. */
+/* The one orchestrated moment: log lines arrive in order, once. */
 @media (prefers-reduced-motion: no-preference) {
   .ls-log li, .ls-log-actions { opacity: 0; transform: translateY(6px); animation: ls-arrive 420ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
   .ls-log li:nth-child(1) { animation-delay: 400ms; }
@@ -218,10 +262,8 @@
   .ls-log li:nth-child(4) { animation-delay: 2900ms; }
   .ls-log li:nth-child(5) { animation-delay: 3700ms; }
   .ls-log-actions { animation-delay: 4200ms; }
-  .ls-hero-thread span { transform: scaleY(0); animation: ls-thread 3800ms cubic-bezier(0.45, 0, 0.2, 1) 400ms forwards; }
 }
 @keyframes ls-arrive { to { opacity: 1; transform: none; } }
-@keyframes ls-thread { to { transform: scaleY(1); } }
 
 /* ---- Bands ---- */
 .ls-band { padding: clamp(64px, 9vw, 120px) 0; border-top: 1px solid var(--ls-line); }
@@ -264,7 +306,7 @@
 .ls-points li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 8px; height: 8px; border-radius: 2px; background: var(--ls-steel); }
 .ls-points strong { color: var(--ls-ink); }
 
-.ls-panel { background: var(--ls-paper); border: 1px solid var(--ls-line); border-radius: 16px; box-shadow: var(--elevation-3); overflow: hidden; }
+.ls-panel { background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 18px; box-shadow: var(--panel-sheen), var(--elevation-4); overflow: hidden; }
 .ls-panel-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--ls-line); font-size: 14.5px; }
 .ls-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--ls-navy); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
 .ls-panel-body { padding: 18px; display: grid; gap: 18px; }
@@ -281,7 +323,7 @@
 .ls-panel-foot span[data-primary] { background: var(--ls-navy); color: var(--text-on-accent); border-color: var(--ls-navy); }
 
 /* Learning: an edit, shown as an edit */
-.ls-edit { margin-top: 40px; background: var(--ls-paper); border: 1px solid var(--ls-line); border-radius: 16px; padding: clamp(20px, 3vw, 32px); max-width: 760px; }
+.ls-edit { margin-top: 40px; background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 18px; box-shadow: var(--panel-sheen), var(--elevation-3); padding: clamp(20px, 3vw, 32px); max-width: 760px; }
 .ls-edit-row { display: grid; gap: 6px; padding: 14px 0; }
 .ls-edit-row + .ls-edit-row { border-top: 1px dashed var(--ls-line); }
 .ls-edit-label { font-size: 13.5px; font-weight: 600; color: var(--ls-ink-3); }
@@ -293,7 +335,7 @@
 .ls-pricing-grid { margin-top: 44px; display: grid; gap: 16px; }
 @media (min-width: 700px) { .ls-pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .ls-pricing-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.ls-plan { position: relative; display: flex; flex-direction: column; background: var(--ls-paper); border: 1px solid var(--ls-line); border-radius: 16px; padding: 24px 22px 22px; }
+.ls-plan { position: relative; display: flex; flex-direction: column; background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 18px; box-shadow: var(--panel-sheen), var(--elevation-2); padding: 24px 22px 22px; }
 .ls-plan[data-featured] { border: 2px solid var(--ls-navy); padding: 23px 21px 21px; }
 .ls-plan-tag { position: absolute; top: -12px; left: 20px; background: var(--ls-navy); color: var(--text-on-accent); font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
 .ls-plan h3 { font-size: 20px; font-weight: 700; }
@@ -324,7 +366,7 @@
 /* ---- Closing band & footer ---- */
 .ls-close { background: var(--ls-navy); color: var(--text-on-accent); padding: clamp(64px, 9vw, 112px) 0; }
 .ls-close .ls-heading { color: var(--text-on-accent); max-width: 16ch; }
-.ls-close p { margin-top: 16px; color: #C9D6E6; font-size: 18px; max-width: 32em; }
+.ls-close p { margin-top: 16px; color: #D3DED8; font-size: 18px; max-width: 32em; }
 .ls-close .ls-btn { margin-top: 32px; }
 
 .ls-footer { padding: 56px 0 40px; font-size: 14.5px; color: var(--ls-ink-2); }

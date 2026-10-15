@@ -61,8 +61,8 @@
 
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 22px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
   --radius-full: 9999px;
 }
 
@@ -249,8 +249,9 @@ input, select, textarea {
    hover treatment; informational containers remain visually still. */
 .exec-card {
   background-color: var(--surface-panel);
+  background-image: var(--panel-fill);
   border: 1px solid var(--border-subtle);
-  box-shadow: var(--elevation-1);
+  box-shadow: var(--panel-sheen), var(--elevation-2);
   border-radius: var(--radius-lg);
   transition: background-color var(--duration-base) var(--ease-standard),
     border-color var(--duration-base) var(--ease-standard),
@@ -263,13 +264,13 @@ input, select, textarea {
 .exec-card-interactive:hover {
   background-color: var(--surface-interactive-hover);
   border-color: var(--border-interactive);
-  box-shadow: var(--elevation-2);
+  box-shadow: var(--panel-sheen), var(--elevation-3);
   transform: translateY(-1px);
 }
 
 /* Calm product workspace informed by the editorial landing palette. */
 .oy-product-dashboard,.oy-engine-console{--oy-product-ink:#102b3d;--oy-product-gold:#ad875b}
-.light .oy-product-dashboard .exec-card,.light .oy-engine-console .exec-card{background:var(--surface-panel);border-color:var(--border-subtle)}
+.light .oy-product-dashboard .exec-card,.light .oy-engine-console .exec-card{background-color:var(--surface-panel);background-image:var(--panel-fill);border-color:var(--border-subtle)}
 .oy-product-dashboard .exec-card,.oy-engine-console .exec-card{border-radius:var(--radius-lg)}
 .oy-engine-console select,.oy-engine-console input{min-height:44px}
 
@@ -287,10 +288,11 @@ input, select, textarea {
 
 /* Reserved grouped surface for charts or compact tile collections. */
 .glass-shell {
-  background: var(--surface-panel);
+  background-color: var(--surface-panel);
+  background-image: var(--panel-fill);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--elevation-1);
+  box-shadow: var(--panel-sheen), var(--elevation-2);
 }
 
 .glass-panel {
@@ -305,7 +307,7 @@ input, select, textarea {
 /* Primary actions are solid and quiet: hierarchy comes from contrast, not glow. */
 .btn-primary-gradient {
   background: var(--action-primary);
-  color: #FFFFFF;
+  color: var(--text-on-accent);
   border-radius: var(--radius-md);
   font-weight: 600;
   box-shadow: none;
@@ -318,15 +320,15 @@ input, select, textarea {
 
 /* Secondary actions use the panel surface and a clear boundary. */
 .btn-secondary {
-  background-color: var(--surface-panel);
+  background-color: var(--surface-raised);
   color: var(--text-primary);
   border: 1px solid var(--glass-card-border);
   border-radius: var(--radius-md);
   font-weight: 600;
-  box-shadow: none;
+  box-shadow: var(--panel-sheen), var(--elevation-1);
   transition: border-color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard);
 }
-.btn-secondary:hover { background-color: var(--surface-interactive-hover); border-color: var(--card-hover-border); box-shadow: none; }
+.btn-secondary:hover { background-color: var(--surface-interactive-hover); border-color: var(--card-hover-border); box-shadow: var(--panel-sheen), var(--elevation-1); }
 
 .btn-ghost {
   background-color: transparent;
@@ -457,7 +459,7 @@ input, select, textarea {
 .gradient-cta, .btn-emerald-cta {
   background: var(--action-primary) !important;
   color: var(--text-on-accent) !important;
-  border: 1px solid rgba(74, 127, 167, 0.35) !important;
+  border: 1px solid rgba(79, 116, 104, 0.35) !important;
   box-shadow: none;
 }
 .btn-gold-cta {
@@ -465,9 +467,9 @@ input, select, textarea {
   backdrop-filter: blur(var(--glass-blur-sm));
   -webkit-backdrop-filter: blur(var(--glass-blur-sm));
   color: var(--accent-secondary) !important;
-  border: 1px solid rgba(74, 127, 167, 0.25) !important;
+  border: 1px solid rgba(79, 116, 104, 0.25) !important;
 }
-.btn-gold-cta:hover { border-color: rgba(74, 127, 167, 0.5) !important; background: var(--glass-card-bg-hover) !important; }
+.btn-gold-cta:hover { border-color: rgba(79, 116, 104, 0.5) !important; background: var(--glass-card-bg-hover) !important; }
 
 /* Hides the scrollbar on deliberately-scrollable strips (mobile tab rows,
    chip rails) where a visible bar would read as a rendering artifact rather
@@ -483,8 +485,8 @@ input, select, textarea {
 /* =============================== Scrollbars =================================== */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(74, 127, 167, 0.25); border-radius: var(--radius-full); }
-::-webkit-scrollbar-thumb:hover { background: rgba(74, 127, 167, 0.45); }
+::-webkit-scrollbar-thumb { background: rgba(79, 116, 104, 0.25); border-radius: var(--radius-full); }
+::-webkit-scrollbar-thumb:hover { background: rgba(79, 116, 104, 0.45); }
 
 /* Accessible shared surfaces; retain existing component APIs. */
 .oy-auth-panel, .oy-dialog { background: var(--bg-surface); border: 1px solid var(--card-border); box-shadow: var(--elevation-3); }
@@ -500,4 +502,36 @@ input, select, textarea {
   background-color: var(--accent-secondary-subtle) !important;
   border-color: var(--accent-secondary) !important;
   color: var(--accent-secondary) !important;
+}
+
+/* ========================== Sage atelier materials ==========================
+   The sculpted wall the product sits on, and the small warm orb that marks a
+   panel's title (both from the 15 Oct reference). */
+.oy-wall {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: var(--bg-base) var(--wall-image) center / cover no-repeat;
+}
+.oy-orb {
+  display: inline-block; flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #F6D9B2 0%, var(--accent-orb) 45%, var(--accent-warm-deep) 100%);
+  box-shadow: 0 1px 2px rgba(36, 52, 46, 0.3);
+}
+
+/* Tailwind's stock hues, folded into the sage atelier palette so status icons
+   and badges across the product speak the same muted language (cool hues ->
+   sage-teal, violet -> deep rust, amber/orange -> terracotta, green -> success).
+   Declared on the theme classes too so each resolves against its own theme. */
+:root, .light, .dark {
+  --color-blue-300: var(--accent-secondary); --color-blue-400: var(--accent-secondary); --color-blue-500: var(--accent-secondary); --color-blue-600: var(--accent-secondary); --color-blue-700: var(--accent-secondary);
+  --color-sky-300: var(--accent-secondary); --color-sky-400: var(--accent-secondary); --color-sky-500: var(--accent-secondary); --color-sky-600: var(--accent-secondary); --color-sky-700: var(--accent-secondary);
+  --color-cyan-300: var(--accent-secondary); --color-cyan-400: var(--accent-secondary); --color-cyan-500: var(--accent-secondary); --color-cyan-600: var(--accent-secondary); --color-cyan-700: var(--accent-secondary);
+  --color-indigo-300: var(--accent-secondary); --color-indigo-400: var(--accent-secondary); --color-indigo-500: var(--accent-secondary); --color-indigo-600: var(--accent-secondary); --color-indigo-700: var(--accent-secondary);
+  --color-violet-300: var(--accent-warm-deep); --color-violet-400: var(--accent-warm-deep); --color-violet-500: var(--accent-warm-deep); --color-violet-600: var(--accent-warm-deep); --color-violet-700: var(--accent-warm-deep);
+  --color-purple-300: var(--accent-warm-deep); --color-purple-400: var(--accent-warm-deep); --color-purple-500: var(--accent-warm-deep); --color-purple-600: var(--accent-warm-deep); --color-purple-700: var(--accent-warm-deep);
+  --color-amber-300: var(--accent-warm); --color-amber-400: var(--accent-warm); --color-amber-500: var(--accent-warm); --color-amber-600: var(--accent-warm); --color-amber-700: var(--accent-warm);
+  --color-yellow-300: var(--accent-warm); --color-yellow-400: var(--accent-warm); --color-yellow-500: var(--accent-warm); --color-yellow-600: var(--accent-warm); --color-yellow-700: var(--accent-warm);
+  --color-orange-300: var(--accent-warm); --color-orange-400: var(--accent-warm); --color-orange-500: var(--accent-warm); --color-orange-600: var(--accent-warm); --color-orange-700: var(--accent-warm);
+  --color-emerald-300: var(--accent-success); --color-emerald-400: var(--accent-success); --color-emerald-500: var(--accent-success); --color-emerald-600: var(--accent-success); --color-emerald-700: var(--accent-success);
+  --color-green-300: var(--accent-success); --color-green-400: var(--accent-success); --color-green-500: var(--accent-success); --color-green-600: var(--accent-success); --color-green-700: var(--accent-success);
+  --color-teal-300: var(--accent-secondary); --color-teal-400: var(--accent-secondary); --color-teal-500: var(--accent-secondary); --color-teal-600: var(--accent-secondary); --color-teal-700: var(--accent-secondary);
 }

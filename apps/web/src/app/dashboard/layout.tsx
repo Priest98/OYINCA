@@ -249,6 +249,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
     >
       <ProActivationModal />
+      {/* the sculpted sage wall the panels rest on (static image, see scripts/sculpture) */}
+      <div className="oy-wall" aria-hidden="true" />
 
       {/* ── 1. Floating "Dynamic Island" Top Navigation ──
           Same floating glass-pill language as the landing page's Nav.tsx:
@@ -258,7 +260,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         className="h-16 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40 border-b"
         style={{
           backgroundColor: 'var(--surface-panel)',
+          backgroundImage: 'var(--panel-fill)',
           borderColor: 'var(--border-subtle)',
+          boxShadow: 'var(--panel-sheen), var(--elevation-1)',
         }}
       >
         {/* Left: Logo & Mobile Toggle */}
@@ -323,7 +327,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
               animate={{ x: 0 }}
               exit={{ x: '-100%' }}
               transition={{ type: 'spring', damping: 26, stiffness: 320 }}
-              className="fixed top-0 left-0 bottom-0 w-[17rem] max-w-[85vw] z-50 p-5 flex flex-col justify-between border-r lg:hidden backdrop-blur-xl overflow-y-auto"
+              className="fixed top-0 left-0 bottom-0 w-[17rem] max-w-[85vw] z-50 p-5 flex flex-col justify-between border-r lg:hidden overflow-y-auto"
               style={{ backgroundColor: 'var(--glass-bg)', borderColor: 'var(--glass-border)' }}
               role="dialog"
               aria-modal="true"
@@ -403,7 +407,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           it and could not be scrolled into view. Reset to a normal gap at lg
           where the bar is gone and the sidebar takes over. */}
       <div
-        className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8"
+        className="relative z-[1] flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-8"
       >
         <div className="flex gap-6">
 

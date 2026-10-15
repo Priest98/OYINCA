@@ -12,6 +12,7 @@ export default function SectionHeader({ title, subtitle, badge, action }: Sectio
     <div className="flex flex-col sm:flex-row sm:items-start justify-between mb-6 gap-4">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2.5">
+          <span className="oy-orb" aria-hidden="true" />
           <h1 className="section-header-title text-h1">{title}</h1>
           {badge}
         </div>
