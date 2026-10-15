@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, ArrowRight } from "lucide-react";
+import { Check } from "lucide-react";
 import { getPlans } from "@/lib/billing";
 import type { PlanEntitlements, PlanPricing, PlanTier } from "@/lib/billing";
 import { formatPrice, type Currency } from "@/lib/currency";
@@ -23,51 +23,50 @@ interface CardCopy {
 
 const CARD_COPY: Record<PlanTier, Omit<CardCopy, "tier">> = {
   FREE: {
-    heading: "For creators and businesses getting started with AI-powered TikTok content.",
+    heading: "For one brand getting started on TikTok.",
     includes: [
-      "AI captions, hashtags & scheduling for TikTok",
-      "Assisted mode: you approve each post",
-      "Basic analytics",
-      "Basic Business Brain",
-      "Google Drive integration",
+      "Captions, hashtags and scheduling for TikTok",
+      "You approve every post",
+      "Post performance",
+      "Learns your brand from your edits",
+      "Google Drive folder sync",
     ],
-    cta: "Start Free",
+    cta: "Start free",
   },
   PRO: {
-    badge: "Most Popular",
-    heading: "For businesses ready to put their TikTok workflow on intelligent autopilot.",
+    badge: "Most popular",
+    heading: "For a business posting every week, with Autopilot when you want it.",
     includes: [
-      "Everything in Free, plus:",
-      "Advanced Autopilot with optional auto-approval",
-      "Advanced analytics & activity logs",
-      "Adaptive Business Brain context",
-      "Priority processing queue",
+      "Everything in Free",
+      "Autopilot, with optional auto-approval",
+      "Detailed analytics and activity log",
+      "Deeper brand memory",
+      "Faster processing",
     ],
-    cta: "Start Pro",
+    cta: "Choose Pro",
     highlighted: true,
   },
   CREATOR: {
-    badge: "Multi-Presence",
-    heading: "For creators and teams running multiple brands and high-volume drops.",
+    heading: "For creators and teams running more than one brand.",
     includes: [
-      "Everything in Pro, plus:",
-      "Creator Command Center",
-      "Cross-account intelligence",
-      "Higher monthly post capacity",
-      "Multi-brand memory silos",
+      "Everything in Pro",
+      "A command center for all your brands",
+      "Insights across accounts",
+      "More posts each month",
+      "Separate memory for each brand",
     ],
-    cta: "Start Creator",
+    cta: "Choose Creator",
   },
   AGENCY: {
-    heading: "For agencies orchestrating separate client workspaces and approvals.",
+    heading: "For agencies managing clients in separate workspaces.",
     includes: [
-      "Everything in Creator, plus:",
-      "Multiple client workspaces",
-      "Client management & team seats",
-      "Client-specific Business Brain",
-      "Agency overview & cross-client analytics",
+      "Everything in Creator",
+      "A workspace per client",
+      "Team seats and client management",
+      "Separate brand memory per client",
+      "Agency overview and cross-client analytics",
     ],
-    cta: "Start Agency",
+    cta: "Choose Agency",
   },
 };
 
@@ -131,12 +130,12 @@ export default function Pricing({
     const acct = `${p.maxBrands === -1 ? "Unlimited" : p.maxBrands} workspace${p.maxBrands === 1 ? "" : "s"}`;
     const posts =
       p.maxMonthlyPosts === -1
-        ? "Unlimited posts/mo"
-        : `${p.maxMonthlyPosts} posts/mo`;
+        ? "Unlimited posts a month"
+        : `${p.maxMonthlyPosts} posts a month`;
     const ai =
       p.maxMonthlyAiGenerations === -1
-        ? "Unlimited AI generations"
-        : `${p.maxMonthlyAiGenerations} AI generations/mo`;
+        ? "Unlimited AI drafts"
+        : `${p.maxMonthlyAiGenerations} AI drafts a month`;
     const storage = `${formatStorage(p.maxStorageBytes)} storage`;
     return [acct, posts, ai, storage];
   };
@@ -144,109 +143,73 @@ export default function Pricing({
   return (
     <section
       id="pricing"
-      className="oy-pricing-section-new"
-      aria-label={`Pricing in ${currency}`}
+      className="ls-band"
+      aria-labelledby="pricing-title"
       data-pricing-currency={currency}
     >
-      <div className="oy-pricing-container">
-        <div className="oy-pricing-header">
-          <p className="oy-eyebrow">Clear Capacity Plans</p>
-          <h2>Start free. Scale your rhythm.</h2>
-          <p className="text-[15px] text-[var(--oy-ink-muted)]">
-            Review every post on Free. Unlock higher post capacity and continuous
-            Autopilot on paid tiers.
+      <div className="ls-container">
+        <h2 id="pricing-title" className="ls-heading">Start free. Pay when you post more.</h2>
+        <p className="ls-lede">
+          Every plan includes captions, hashtags, scheduling and the approval queue. Paid plans add
+          more posts, Autopilot and more workspaces. Prices are in {currency}.
+        </p>
+
+        {loadError && (
+          <p className="ls-pricing-error" role="alert">
+            Plan details could not load.{" "}
+            <button type="button" disabled={retrying} onClick={retryPlans}>
+              {retrying ? "Retrying\u2026" : "Try again"}
+            </button>
           </p>
+        )}
 
-          {loadError && (
-            <div className="mt-4 text-xs text-red-600">
-              Pricing details could not load right now.{" "}
-              <button
-                type="button"
-                className="underline font-semibold ml-1 cursor-pointer"
-                disabled={retrying}
-                onClick={retryPlans}
-              >
-                {retrying ? "Retrying..." : "Retry"}
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="oy-pricing-grid-new">
+        <div className="ls-pricing-grid">
           {(["FREE", "PRO", "CREATOR", "AGENCY"] as PlanTier[]).map((tier) => {
             const copy = CARD_COPY[tier];
             const price = pricing?.[tier]?.[currency];
-            const isFeatured = copy.highlighted;
+            const amount = tier === "FREE"
+              ? formatPrice(0, currency)
+              : price?.newUserMonthly != null
+                ? formatPrice(price.newUserMonthly, currency)
+                : price?.regularMonthly != null
+                  ? formatPrice(price.regularMonthly, currency)
+                  : null;
 
             return (
-              <div
+              <article
                 key={tier}
                 data-tier={tier}
-                className={`oy-plan-card ${isFeatured ? "is-featured" : ""}`}
+                className="ls-plan"
+                data-featured={copy.highlighted || undefined}
+                aria-labelledby={`plan-${tier}`}
               >
-                {copy.badge && <div className="oy-plan-badge">{copy.badge}</div>}
-
-                <h3 className="oy-plan-name">{plans?.[tier]?.displayName || tier}</h3>
-                <p className="oy-plan-desc">{copy.heading}</p>
-
-                <div className="oy-plan-price-row">
-                  {tier === "FREE" ? (
-                    <>
-                      <span className="oy-plan-amount">{formatPrice(0, currency)}</span>
-                      <span className="oy-plan-period">forever</span>
-                    </>
-                  ) : price?.newUserMonthly != null ? (
-                    <>
-                      <span className="oy-plan-amount">
-                        {formatPrice(price.newUserMonthly, currency)}
-                      </span>
-                      <span className="oy-plan-period">/month</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="oy-plan-amount">
-                        {price?.regularMonthly != null
-                          ? formatPrice(price.regularMonthly, currency)
-                          : "Custom"}
-                      </span>
-                      <span className="oy-plan-period">/month</span>
-                    </>
-                  )}
-                </div>
-
-                {/* Limits summary pills */}
+                {copy.badge && <span className="ls-plan-tag">{copy.badge}</span>}
+                <h3 id={`plan-${tier}`}>{plans?.[tier]?.displayName || tier.charAt(0) + tier.slice(1).toLowerCase()}</h3>
+                <p className="ls-plan-for">{copy.heading}</p>
+                <p className="ls-plan-price">
+                  <strong>{amount ?? "\u2014"}</strong>
+                  {(tier === "FREE" || amount) && <span>{tier === "FREE" ? "forever" : "per month"}</span>}
+                </p>
                 {plans && (
-                  <div className="mb-4 pb-4 border-b border-[var(--oy-line)] flex flex-wrap gap-1.5">
-                    {dynamicLimits(tier).map((lim) => (
-                      <span
-                        key={lim}
-                        className="text-[10px] font-medium bg-white text-[var(--oy-ink-muted)] border border-[var(--oy-line)] px-2 py-0.5 rounded-md"
-                      >
-                        {lim}
-                      </span>
-                    ))}
-                  </div>
+                  <ul className="ls-plan-limits">
+                    {dynamicLimits(tier).map((lim) => <li key={lim}>{lim}</li>)}
+                  </ul>
                 )}
-
-                <ul className="oy-plan-features">
+                <ul className="ls-plan-features">
                   {copy.includes.map((feat) => (
                     <li key={feat}>
-                      <Check className="w-4 h-4 text-[#10B981] flex-shrink-0" />
+                      <Check className="h-4 w-4" aria-hidden="true" />
                       <span>{feat}</span>
                     </li>
                   ))}
                 </ul>
-
                 <Link
                   href={`/register?plan=${tier}`}
-                  className={`oy-plan-cta ${
-                    isFeatured ? "oy-plan-cta-primary" : "oy-plan-cta-secondary"
-                  }`}
+                  className={`ls-btn ${copy.highlighted ? "ls-btn-primary" : "ls-btn-quiet"}`}
                 >
-                  <span>{copy.cta}</span>
-                  <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+                  {copy.cta}
                 </Link>
-              </div>
+              </article>
             );
           })}
         </div>

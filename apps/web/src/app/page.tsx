@@ -1,18 +1,13 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import '@/styles/landing-editorial.css';
+import '@/styles/home.css';
 
 import Nav from '@/components/landing/Nav';
-import HeroSection from '@/components/landing/HeroSection';
-import IdeaSection from '@/components/landing/IdeaSection';
-import HowItWorksSection from '@/components/landing/HowItWorksSection';
-import ProductDemoSection from '@/components/landing/ProductDemoSection';
-import BrainSection from '@/components/landing/BrainSection';
-import BrandAlignmentSection from '@/components/landing/BrandAlignmentSection';
-import BackgroundOperationsSection from '@/components/landing/BackgroundOperationsSection';
+import HomeHero from '@/components/landing/HomeHero';
+import { Ledger, Steps, Control, Learning, Close } from '@/components/landing/HomeSections';
 import Pricing from '@/components/landing/Pricing';
 import FAQ from '@/components/landing/FAQ';
-import FinalCTA from '@/components/landing/FinalCTA';
+import { FAQ_ITEMS } from '@/components/landing/faq-items';
 import Footer from '@/components/landing/Footer';
 import { headers } from 'next/headers';
 import { currencyForCountry } from '@/lib/currency';
@@ -50,118 +45,98 @@ async function PricingSection() {
   return <Pricing initialData={initialPlansData} currency={currency} />;
 }
 
+const TITLE = 'Oyinca: AI social media manager for TikTok';
+const DESCRIPTION =
+  'Upload a video and Oyinca writes the caption and hashtags, suggests a posting time and posts to TikTok after you approve it. Start free, no card needed.';
+
 export const metadata: Metadata = {
-  title: 'Oyinca',
-  description:
-    'Oyinca is your AI Social Media Manager. Give it your content and Oyinca creates, plans, schedules and publishes your TikTok content: captions, hashtags and scheduling with approval controls. Start free, no credit card required.',
+  title: TITLE,
+  description: DESCRIPTION,
   keywords: [
     'AI social media manager',
-    'TikTok automation',
-    'TikTok scheduling',
-    'AI caption generator',
+    'TikTok scheduler',
+    'TikTok caption generator',
     'TikTok hashtag generator',
-    'content approval workflow',
-    'Oyinca Autopilot',
-    'automated TikTok publishing',
+    'schedule TikTok posts',
+    'TikTok approval workflow',
   ],
   openGraph: {
-    title: 'Oyinca: Your AI Social Media Manager',
-    description: 'Give Oyinca your content. It creates, plans, schedules and publishes your TikTok content while you focus on your business.',
+    title: TITLE,
+    description: DESCRIPTION,
     url: 'https://oyinca.com',
     siteName: 'Oyinca',
-    images: [
-      {
-        url: 'https://oyinca.com/app-icon.jpg',
-        width: 1024,
-        height: 1024,
-        alt: 'Oyinca: Your AI Social Media Manager',
-      },
-    ],
+    images: [{ url: 'https://oyinca.com/app-icon.jpg', width: 1024, height: 1024, alt: 'Oyinca' }],
     locale: 'en_US',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Oyinca: Your AI Social Media Manager',
-    description: 'Give Oyinca your content. It creates, plans, schedules and publishes your TikTok content while you focus on your business.',
+    title: TITLE,
+    description: DESCRIPTION,
     images: ['https://oyinca.com/app-icon.jpg'],
   },
-  alternates: {
-    canonical: 'https://oyinca.com',
-  },
+  alternates: { canonical: 'https://oyinca.com' },
 };
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  name: 'Oyinca',
-  applicationCategory: 'BusinessApplication',
-  operatingSystem: 'Web',
-  description:
-    'Oyinca is an AI Social Media Manager, powered by Turaab Technology. It creates, plans, schedules and publishes TikTok content on your behalf: captions, hashtags, optimization and publishing with approval controls. Free to start, with Pro, Creator and Agency plans for more automation and capacity.',
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'USD',
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Oyinca',
+    url: 'https://oyinca.com',
+    logo: 'https://oyinca.com/app-icon.jpg',
+    email: 'hello@oyinca.com',
   },
-};
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Oyinca',
+    url: 'https://oyinca.com',
+    applicationCategory: 'BusinessApplication',
+    operatingSystem: 'Web',
+    description: DESCRIPTION,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: 'Free plan' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: FAQ_ITEMS.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
+    })),
+  },
+];
 
 export default function Home() {
   return (
-    <>
+    <div className="light ls">
       <script
         type="application/ld+json"
         // eslint-disable-next-line react/no-danger
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
-      <div className="oy-landing-wrap min-h-screen">
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-lg oy-btn-primary"
+      <a href="#main-content" className="ls-skip">Skip to main content</a>
+      <Nav />
+      <main id="main-content">
+        <HomeHero />
+        <Ledger />
+        <Steps />
+        <Control />
+        <Learning />
+        <Suspense
+          fallback={
+            <section id="pricing" className="ls-band" aria-busy="true">
+              <div className="ls-container"><h2 className="ls-heading">Loading plans&hellip;</h2></div>
+            </section>
+          }
         >
-          Skip to main content
-        </a>
-
-        {/* Floating Compact Navigation */}
-        <Nav />
-
-        <main id="main-content">
-          {/* Section 01: Hero */}
-          <HeroSection />
-
-          {/* Section 02: The Idea */}
-          <IdeaSection />
-
-          {/* Section 03: How Oyinca Works */}
-          <HowItWorksSection />
-
-          {/* Section 04: Product Demo */}
-          <ProductDemoSection />
-
-          {/* Section 05: Oyinca Brain */}
-          <BrainSection />
-
-          {/* Section 06: Built Around Your Brand */}
-          <BrandAlignmentSection />
-
-          {/* Section 07: Working in the Background */}
-          <BackgroundOperationsSection />
-
-          {/* Section 08: Pricing */}
-          <Suspense fallback={<section id="pricing" className="oy-pricing-section-new text-center py-20" aria-busy="true"><h2 className="text-xl">Loading plans...</h2></section>}>
-            <PricingSection />
-          </Suspense>
-
-          {/* Section 09: FAQ */}
-          <FAQ />
-
-          {/* Section 10: Final CTA */}
-          <FinalCTA />
-        </main>
-
-        {/* Minimal Footer */}
-        <Footer />
-      </div>
-    </>
+          <PricingSection />
+        </Suspense>
+        <FAQ />
+        <Close />
+      </main>
+      <Footer />
+    </div>
   );
 }

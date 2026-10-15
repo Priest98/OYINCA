@@ -1,106 +1,65 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Menu, X } from "lucide-react";
 import { Monogram } from "@/components/logo";
-import { Menu, X, ArrowRight } from "lucide-react";
 
 const NAV_LINKS = [
-  { href: "#product", label: "Product" },
   { href: "#how-it-works", label: "How it works" },
+  { href: "#control", label: "Approval" },
   { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
 ];
 
 export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const navRef = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && mobileOpen) {
-        setMobileOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mobileOpen]);
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
-    <header className="oy-floating-nav-container" ref={navRef}>
-      <nav
-        className={`oy-floating-nav ${scrolled ? "is-scrolled" : ""}`}
-        aria-label="Main Navigation"
-      >
-        <Link href="/" className="oy-nav-brand" aria-label="Oyinca Homepage">
-          <Monogram className="h-7 w-7 text-[var(--oy-ink)]" />
-          <span>OYINCA</span>
+    <header className="ls-nav" data-scrolled={scrolled}>
+      <nav className="ls-container ls-nav-inner" aria-label="Main">
+        <Link href="/" className="ls-brand" aria-label="Oyinca home">
+          <Monogram className="h-7 w-7" aria-hidden="true" />
+          <span translate="no">OYINCA</span>
         </Link>
-
-        <div className="oy-nav-links" role="menubar">
-          {NAV_LINKS.map((link) => (
-            <a key={link.href} href={link.href} role="menuitem">
-              {link.label}
-            </a>
-          ))}
+        <div className="ls-nav-links">
+          {NAV_LINKS.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
         </div>
-
-        <div className="oy-nav-right">
-          <Link href="/login" className="oy-nav-signin">
-            Sign in
-          </Link>
-          <Link href="/register?plan=FREE" className="oy-nav-cta">
-            <span>Get started</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </Link>
+        <div className="ls-nav-actions">
+          <Link href="/login" className="ls-nav-signin">Sign in</Link>
+          <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Start free</Link>
           <button
             type="button"
-            className="oy-mobile-menu-btn"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            aria-expanded={mobileOpen}
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            className="ls-menu-btn"
+            aria-expanded={open}
+            aria-controls="mobile-navigation"
+            aria-label={open ? "Close navigation" : "Open navigation"}
+            onClick={() => setOpen((v) => !v)}
           >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
           </button>
         </div>
       </nav>
-
-      {mobileOpen && (
-        <div className="oy-mobile-nav-drawer" role="dialog" aria-modal="true">
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              onClick={() => setMobileOpen(false)}
-            >
-              {link.label}
-            </a>
-          ))}
-          <Link
-            href="/login"
-            onClick={() => setMobileOpen(false)}
-          >
-            Sign in
-          </Link>
-          <Link
-            href="/register?plan=FREE"
-            className="oy-btn-primary w-full mt-2"
-            onClick={() => setMobileOpen(false)}
-          >
-            Get started
-          </Link>
-        </div>
-      )}
+      <div id="mobile-navigation" className="ls-mobile-nav" hidden={!open}>
+        {NAV_LINKS.map((l) => <a key={l.href} href={l.href} onClick={() => setOpen(false)}>{l.label}</a>)}
+        <Link href="/login" onClick={() => setOpen(false)}>Sign in</Link>
+        <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary" onClick={() => setOpen(false)}>Start free</Link>
+      </div>
     </header>
   );
 }
