@@ -86,18 +86,57 @@
 .ls-nav-signin { display: none; padding: 10px 14px; text-decoration: none; font-size: 14.5px; font-weight: 600; border-radius: 8px; min-height: 44px; align-items: center; }
 .ls-nav-signin:hover { background: var(--ls-sand); }
 .ls-nav .ls-btn { min-height: 44px; padding: 0 18px; font-size: 14.5px; }
-.ls-menu-btn {
-  display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 10px;
-  border: 1px solid var(--ls-line); background: var(--ls-paper); color: var(--ls-ink); cursor: pointer;
+/* ---- Dynamic Island (phones and small tablets) ----
+   A black pill at the top centre, inside the safe area: the mark and a
+   two-line menu glyph. Tapping it springs the island open into the full
+   navigation (iOS sheet curve), and it settles back when a link is chosen. */
+.ls-island-wrap { display: none; }
+@media (max-width: 899px) {
+  .ls-nav { display: none; }
+  .ls-island-wrap { display: block; position: fixed; inset: 0 0 auto 0; z-index: 120; pointer-events: none; }
+  .ls-island-scrim {
+    position: fixed; inset: 0; background: rgba(10, 14, 12, 0.32); opacity: 0;
+    transition: opacity 320ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .ls-island-wrap[data-open] .ls-island-scrim { opacity: 1; pointer-events: auto; }
+  .ls-island {
+    --island-w: 208px;
+    position: absolute; left: 50%; top: max(10px, env(safe-area-inset-top));
+    width: var(--island-w); transform: translateX(-50%);
+    background: #000; color: #fff; border-radius: 26px; overflow: hidden; pointer-events: auto;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 30px -10px rgba(0, 0, 0, 0.55);
+    transition: width 460ms cubic-bezier(0.32, 0.72, 0, 1), border-radius 460ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .ls-island-wrap[data-open] .ls-island { --island-w: min(calc(100vw - 16px), 440px); border-radius: 32px; }
+  .ls-island-bar { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 4px 0 12px; }
+  .ls-island-brand { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; text-decoration: none; color: #fff; font-weight: 700; letter-spacing: 0.18em; font-size: 12.5px; }
+  .ls-island-toggle {
+    width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: #fff; cursor: pointer;
+    display: grid; place-content: center; gap: 6px;
+  }
+  .ls-island-toggle i { display: block; width: 20px; height: 1.5px; border-radius: 1px; background: currentColor; transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .ls-island-wrap[data-open] .ls-island-toggle i:first-child { transform: translateY(3.75px) rotate(45deg); }
+  .ls-island-wrap[data-open] .ls-island-toggle i:last-child { transform: translateY(-3.75px) rotate(-45deg); }
+  .ls-island :focus-visible { outline: 2px solid #fff; outline-offset: -4px; border-radius: 14px; }
+  .ls-island-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 460ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .ls-island-wrap[data-open] .ls-island-panel { grid-template-rows: 1fr; }
+  .ls-island-links {
+    min-height: 0; overflow: hidden; display: grid; padding: 0 20px; opacity: 0;
+    transition: opacity 200ms ease, padding 460ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .ls-island-wrap[data-open] .ls-island-links { opacity: 1; padding: 6px 20px 20px; transition-delay: 120ms, 0ms; }
+  .ls-island-links a { display: flex; align-items: center; min-height: 48px; color: #fff; text-decoration: none; font-size: 17px; font-weight: 500; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+  .ls-island-links .ls-island-cta {
+    margin-top: 16px; justify-content: center; border: 0; border-radius: 999px; background: #fff; color: #000; font-weight: 600;
+  }
 }
-.ls-mobile-nav { border-top: 1px solid var(--ls-line); background: var(--ls-canvas); padding: 8px var(--ls-gutter) 20px; }
-.ls-mobile-nav a:not(.ls-btn) { display: flex; align-items: center; min-height: 48px; text-decoration: none; font-size: 17px; border-bottom: 1px solid var(--ls-line); }
-.ls-mobile-nav .ls-btn { width: 100%; margin-top: 16px; }
+@media (max-width: 899px) and (prefers-reduced-motion: reduce) {
+  .ls-island, .ls-island-panel, .ls-island-links, .ls-island-scrim, .ls-island-toggle i { transition: none; }
+}
 
 @media (min-width: 900px) {
   .ls-nav-links { display: flex; }
   .ls-nav-signin { display: inline-flex; }
-  .ls-menu-btn, .ls-mobile-nav { display: none; }
 }
 
 /* ---- Hero ----
@@ -406,3 +445,34 @@
 .ls-tile-steps { grid-template-columns: 1fr; justify-items: center; }
 .ls-tile-steps .ls-tile-head { justify-self: stretch; }
 .ls-tile-steps .ls-wheel { width: 96px; height: 96px; margin-top: 4px; }
+
+/* ---- Phone hero: one full-bleed frame ----
+   Below 900px the creator's clip fills the screen edge to edge; the headline
+   and the two actions sit at the foot over a soft dark fall-off, and the
+   Dynamic Island floats above. The product panels return from 900px up.
+   Headline size, weight and wrapping are unchanged. */
+@media (max-width: 899px) {
+  .ls-hero {
+    min-height: 100svh; display: flex; align-items: flex-end;
+    padding: 0; background: #1C2420;
+  }
+  .ls-hero-grid { width: 100%; gap: 0; padding-top: 112px; padding-bottom: max(36px, calc(env(safe-area-inset-bottom) + 24px)); }
+  .ls-board, .ls-tile-draft { position: static; display: block; padding: 0; background: none; border: 0; box-shadow: none; }
+  .ls-board > :not(.ls-tile-draft), .ls-log, .ls-phone-caption, .ls-hero-form { display: none; }
+  .ls-hero-media { position: absolute; inset: 0; z-index: -1; border-radius: 0; aspect-ratio: auto; box-shadow: none; }
+  .ls-hero-media video { object-position: 50% 18%; }
+  .ls-hero-media::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(to bottom, rgba(18, 24, 21, 0.38) 0%, rgba(18, 24, 21, 0) 22%, rgba(18, 24, 21, 0) 42%, rgba(18, 24, 21, 0.72) 70%, rgba(18, 24, 21, 0.9) 100%);
+  }
+  .ls-hero .ls-video-toggle { top: max(70px, calc(env(safe-area-inset-top) + 62px)); right: var(--ls-gutter); background: rgba(255, 255, 255, 0.16); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .ls-hero h1 { color: #fff; }
+  .ls-hero-actions { align-items: center; margin-top: 28px; }
+  .ls-hero .ls-btn-primary { background: #fff; color: #111916; }
+  .ls-hero .ls-btn-primary:hover { background: #F2F4F1; }
+  /* the secondary action as a quiet text link led by a rule, as in the reference */
+  .ls-hero .ls-btn-quiet { background: transparent; border: 0; box-shadow: none; color: #fff; padding: 0 12px; gap: 12px; }
+  .ls-hero .ls-btn-quiet::before { content: ''; width: 28px; height: 1px; background: currentColor; }
+  .ls-hero .ls-btn-quiet:hover { background: transparent; text-decoration: underline; text-underline-offset: 4px; }
+  .ls-hero :focus-visible { outline-color: #fff; }
+}
