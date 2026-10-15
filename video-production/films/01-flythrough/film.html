@@ -1,0 +1,481 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Oyinca fly-over</title>
+<style>
+@font-face{font-family:Inter;src:url(assets/inter-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+@font-face{font-family:Playfair;src:url(assets/playfair-display-latin-wght-normal.woff2) format('woff2');font-weight:400 900}
+@font-face{font-family:Playfair;src:url(assets/playfair-display-latin-wght-italic.woff2) format('woff2');font-weight:400 900;font-style:italic}
+html,body{margin:0;background:#FAF6EF}
+#stage{position:relative;overflow:hidden}
+canvas{position:absolute;inset:0}
+#ov{position:absolute;inset:0;pointer-events:none}
+.badge{position:absolute;left:50%;display:flex;align-items:center;gap:12px;background:#fff;border-radius:999px;padding:9px 22px 9px 10px;box-shadow:0 6px 22px rgba(10,25,49,.08),0 1px 2px rgba(10,25,49,.06);font:800 21px/1 Inter;letter-spacing:.2em;color:#0A1931;opacity:0}
+.badge img{width:34px;height:34px}
+.line{position:absolute;left:0;right:0;text-align:center;white-space:nowrap}
+.l1{font-family:Playfair;font-weight:500;letter-spacing:-.02em;color:#0A1931}
+.l2{font-family:Playfair;font-style:italic;font-weight:400;color:#6C4CF1;letter-spacing:-.005em}
+.w{display:inline-block;opacity:0;will-change:transform,filter}
+.tile{position:absolute;display:flex;opacity:0}
+.tile img{width:100%;height:100%;filter:drop-shadow(0 14px 26px rgba(10,25,49,.22))}
+</style></head>
+<body><div id="stage"><canvas id="c"></canvas>
+<div id="ov">
+ <div class="badge" id="badge"><img src="assets/mark.svg" alt="">OYINCA</div>
+ <div class="line l1" id="l1"></div>
+ <div class="line l2" id="l2"></div>
+ <div class="tile" id="ta"><img src="assets/mark.svg" alt=""></div>
+ <div class="tile" id="tb"><img src="assets/mark.svg" alt=""></div>
+ <div class="tile" id="tc"><img src="assets/mark.svg" alt=""></div>
+ <div class="tile" id="td"><img src="assets/mark.svg" alt=""></div>
+</div></div>
+<script>
+'use strict';
+// Every frame is a pure function of t (seek). World units = CSS px of the 1440-wide oyinca.com layout.
+const LINE1 = 'Start with one video.', LINE2 = 'oyinca.com';
+const params = new URLSearchParams(location.search);
+const FMT = params.get('fmt') || '916';
+const FORMATS = {
+  // FW×FH, focal length, how far the camera weaves toward the featured element (0 = centred), end-card layout
+  '916': { FW: 1080, FH: 1920, F: 1500, dK: .8, tilt: 50, weave: 1, cardW: 960, cardTop: 900, badgeY: 470, l1Y: 560, l1S: 92, l2Y: 676, l2S: 96, tileK: .95, hangK: .7, nearCoc: 50 },
+  '169': { FW: 1920, FH: 1080, F: 2200, dK: 1, tilt: 56, weave: 0.25, cardW: 860, cardTop: 392, badgeY: 64, l1Y: 132, l1S: 76, l2Y: 222, l2S: 80, tileK: .7, hangK: 1, nearCoc: 75 },
+  'ref': { FW: 1440, FH: 1152, F: 1880, dK: 1, tilt: 56, weave: 0.4, cardW: 1018, cardTop: 300, badgeY: 44, l1Y: 104, l1S: 74, l2Y: 190, l2S: 78, tileK: 1, hangK: 1, nearCoc: 75 },
+};
+const K = FORMATS[FMT];
+const FW = K.FW, FH = K.FH, F = K.F, D2R = Math.PI / 180;
+const SUB = +(params.get('sub') || 16);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sm = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOutQ = x => 1 - (1 - x) * (1 - x);
+const eio2 = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+
+const stage = document.getElementById('stage'), cv = document.getElementById('c');
+stage.style.width = cv.style.width = FW + 'px'; stage.style.height = cv.style.height = FH + 'px';
+cv.width = FW; cv.height = FH;
+
+let L, PH, HERO_B, Y0, V, DOV, DFIN, PAGE_TEX = [];
+
+// ───────── camera ─────────
+function share(t) { // relative glide speed
+  if (t < 0.6) return 0.5 * sm(0, 0.6, t);
+  if (t < 1.25) return 0.5;
+  if (t < 1.6) return 0.5 + 0.5 * sm(1.25, 1.6, t);
+  if (t < 7.3) return 1.0 + 0.03 * Math.sin((t - 1.6) / 5.7 * Math.PI);
+  return lerp(1.0, 0.12, sm(7.3, 8.3, t));
+}
+const DT = 1 / 2400, CUM = [0];
+for (let i = 1; i <= 14.6 / DT; i++) CUM.push(CUM[i - 1] + share((i - .5) * DT) * DT);
+const cum = t => { const x = clamp(t / DT, 0, CUM.length - 1.001), i = Math.floor(x); return lerp(CUM[i], CUM[i + 1], x - i); };
+const ly = t => Y0 + V * cum(t);
+function tPass(y) { let a = 0, b = 8.3; for (let k = 0; k < 40; k++) { const m = (a + b) / 2; if (ly(m) < y) a = m; else b = m; } return (a + b) / 2; }
+const dFlight = t => K.dK * (1360 + 340 * easeOutQ(clamp(t / 8.2, 0, 1)));
+function riseP(t) {
+  const v = 1 / 1.05; if (t <= 7.75) return 0; if (t >= 9.25) return 1;
+  const s = t - 7.75;
+  if (s < .6) return v * s * s / 1.2;
+  if (s < 1.2) return v * (.3 + (s - .6));
+  const r = s - 1.2; return v * (.9 + r - r * r / .6);
+}
+// where the camera looks across the page as it passes each section (target y → x)
+const FOCUS = [[0, 430], [700, 600], [1250, 720], [1850, 720], [2350, 960], [2750, 900], [3350, 560], [4000, 720], [4400, 720], [5200, 590], [5800, 520], [6469, 520]];
+function focusX(y) {
+  let i = 0; while (i < FOCUS.length - 2 && FOCUS[i + 1][0] < y) i++;
+  const [y0, x0] = FOCUS[i], [y1, x1] = FOCUS[i + 1];
+  return 720 + K.weave * (lerp(x0, x1, sm(y0, y1, y)) - 720);
+}
+function basis(phi) { const s = Math.sin(phi), c = Math.cos(phi); return { f: [0, -s, -c], u: [0, -c, s], r: [1, 0, 0], off: [0, s, c] }; }
+function camAt(T, d, phi) { const b = basis(phi); return { T, d, phi, b, C: [T[0] + d * b.off[0], T[1] + d * b.off[1], T[2] + d * b.off[2]] }; }
+function project(cam, P) {
+  const v = [P[0] - cam.C[0], P[1] - cam.C[1], P[2] - cam.C[2]], b = cam.b;
+  const z = v[0] * b.f[0] + v[1] * b.f[1] + v[2] * b.f[2];
+  return [FW / 2 + F * (v[0] * b.r[0] + v[1] * b.r[1] + v[2] * b.r[2]) / z, FH / 2 - F * (v[0] * b.u[0] + v[1] * b.u[1] + v[2] * b.u[2]) / z, z];
+}
+function pinBottom(d, phi, yLine, x) {
+  let a = PH - 30000, c = PH + 30000;
+  for (let k = 0; k < 60; k++) { const m = (a + c) / 2; const ys = project(camAt([x, m, 0], d, phi), [x, PH, 0])[1]; if (ys > yLine) a = m; else c = m; }
+  return (a + c) / 2;
+}
+function camera(t) {
+  if (t < 9.25) {
+    const phi = K.tilt * (1 - sm(8.15, 8.95, t)) * D2R;
+    const p = riseP(t);
+    const d = Math.exp(lerp(Math.log(dFlight(t)), Math.log(DOV), p));
+    let Ty = ly(t);
+    const x = lerp(focusX(Ty), 720, sm(7.6, 8.9, t));
+    const w = sm(8.3, 8.65, t);
+    if (w > 0) Ty = lerp(Ty, pinBottom(d, phi, FH - 42, x), w);
+    return camAt([x, Ty, 0], d, phi);
+  }
+  if (t < 9.47) { const d = DOV * (1 - 0.035 * sm(9.25, 9.47, t)); return camAt([720, PH / 2, 0], d, 0); }
+  const D0 = DOV * (1 - 0.035);
+  let d, yTop;
+  const yTop0 = FH / 2 - (PH / 2) * F / D0;
+  if (t < 9.97) {
+    const u = (t - 9.47) / 0.5;
+    d = Math.exp(lerp(Math.log(D0), Math.log(DFIN), eio2(u)));
+    yTop = lerp(yTop0, K.cardTop, sm(0.5, 1.0, u));
+  } else { d = DFIN * (1 - 0.02 * clamp((t - 10.6) / 3.9, 0, 1)); yTop = K.cardTop; }
+  return camAt([720, (FH / 2 - yTop) * d / F, 0], d, 0);
+}
+function stageMask(t) {
+  const u = clamp((t - 9.47) / 0.5, 0, 1);
+  return { bottom: lerp(PH, HERO_B, sm(0.15, 0.9, u)), radius: lerp(24, 38 * 1440 / K.cardW, u), fade: sm(0.0, 0.6, u) };
+}
+
+// ───────── pieces ─────────
+let PIECES = [], byName = {};
+function setupPieces() {
+  for (const l of L.layers) {
+    const p = { ...l, cx: l.x + l.w / 2, cy: l.y + l.h / 2, tw: l.w + 2 * l.pad, th: l.h + 2 * l.pad };
+    if (p.name === 'closeBtn') p.kind = 'chip';
+    if (/^h2/.test(p.name)) p.kind = 'heading';
+    p.tp = tPass(p.cy);
+    p.idx = +((p.name.match(/\d+$/) || [0])[0]) || 0;
+    PIECES.push(p); byName[p.name] = p;
+  }
+}
+function pieceState(p, t) {
+  let z = 6, th = 0, dx = 0, edge = 0;
+  const tp = p.tp, i = p.idx;
+  switch (p.kind) {
+    case 'heroChip': { const k = sm(0.1, 1.35, t); z = lerp(6, p.name === 'nav' ? 6 : 40, k); th = (p.name === 'nav' ? 0 : 26) * k; break; }
+    case 'heroTitle': { const k = sm(0.05, 1.3, t); z = lerp(6, 70, k); th = 30 * k; break; }
+    case 'heroButton': { const k = sm(0.15, 1.35, t); z = lerp(6, 44, k); th = 22 * k; break; }
+    case 'photoBig': { const k = sm(1.1, 2.5, t); z = lerp(12, 128, k); th = 46 * k; break; }
+    case 'flyRight': { const k = sm(1.25, 2.4, t); z = lerp(8, 190, k); th = 50 * k; dx = 140 * k; break; }
+    case 'heading': { const k = sm(tp - 1.1, tp - 0.1, t); z = lerp(6, 54, k); th = 30 * k; break; }
+    case 'chip': { const k = sm(tp - 1.0, tp, t); z = lerp(6, 36, k); th = 30 * k; break; }
+    case 'card': { const k = sm(tp - 1.1, tp - 0.05, t); z = lerp(6, 40, k); th = 22 * k; break; }
+    case 'step': { const o = (i - 1) * 0.13; const k = sm(tp - 1.15 + o, tp - 0.05 + o, t); z = lerp(8, 74, k); th = 40 * k; break; }
+    case 'hero3d': { const k = sm(tp - 1.05, tp - 0.15, t); z = lerp(22, 140, k); th = 32 * k; edge = 30 * k; break; }
+    case 'photo': { const k = sm(tp - 1.2, tp - 0.05, t); z = lerp(10, 115, k); th = 46 * k; break; }
+    case 'plan': { const o = (i - 1) * 0.1; const k = sm(tp - 1.15 + o, tp - 0.05 + o, t); z = lerp(10, i === 2 ? 150 : 72, k); th = (i === 2 ? 40 : 34) * k; edge = (i === 2 ? 14 : 0) * k; break; }
+    case 'faq': { const o = (i - 1) * 0.06; const k = sm(tp - 0.9 + o, tp + o, t); z = lerp(4, 30, k); th = 26 * k; break; }
+  }
+  if (p.parent) { const k = sm(p.tp - 0.6, p.tp + 0.2, t); if (p.name === 'approve') { const k2 = sm(1.6, 2.5, t); z = lerp(6, 34, k2); th = 26 * k2; } else { z = lerp(6, 40, k); th = 28 * k; } }
+  const settle = 1 - sm(7.8, 9.3, t);
+  const rest = p.kind === 'hero3d' ? 22 : 4;
+  return { z: rest + (z - rest) * settle, th: th * settle, dx: dx * settle, edge: edge * settle };
+}
+function placed(t) {
+  const out = [], st = {};
+  for (const p of PIECES) st[p.name] = pieceState(p, t);
+  for (const p of PIECES) {
+    const s = st[p.name];
+    let C, theta = s.th * D2R, surfZ = 0, shadowC;
+    if (p.parent) {
+      const q = byName[p.parent], qs = st[q.name], qt = qs.th * D2R;
+      const u = p.cx - q.cx, v = p.cy - q.cy, h = s.z * 0.5 + 6;
+      const Q = [q.cx + qs.dx, q.cy, qs.z];
+      C = [Q[0] + u, Q[1] + v * Math.cos(qt) + h * Math.sin(qt), Q[2] - v * Math.sin(qt) + h * Math.cos(qt)];
+      theta = qt + theta * 0.6;
+      surfZ = Q[2] - v * Math.sin(qt);
+      shadowC = [C[0], Q[1] + v * Math.cos(qt), surfZ];
+    } else {
+      C = [p.cx + s.dx, p.cy, s.z];
+      shadowC = [C[0], C[1], 0];
+    }
+    out.push({ p, C, theta, surfZ, shadowC, edge: s.edge, height: C[2] });
+  }
+  out.sort((a, b) => a.height - b.height);
+  return out;
+}
+
+// ───────── monogram tiles: burst from "Start free", hang in the flight ─────────
+const TILE_HANG = [[-840, -760, 300, 200], [-750, -420, 160, 140], [750, -480, 180, 150], [840, -820, 280, 190]];
+function tileStates(t) {
+  const btn = byName.cta1, by = btn.cy;
+  const start = [[btn.x - 60, by], [btn.x - 24, by], [btn.x + btn.w + 24, by], [btn.x + btn.w + 60, by]];
+  const res = [];
+  for (let i = 0; i < 4; i++) {
+    const [ox, hy, hz, hs] = TILE_HANG[i];
+    const hx = focusX(ly(1.2)) + ox * K.hangK;
+    const k = sm(0.1, 1.35, t);
+    let x = lerp(start[i][0], hx, k), z = lerp(4, hz, k), size = lerp(28, hs, k);
+    let y = lerp(start[i][1], ly(t) + hy, k);
+    const w = sm(1.2, 1.7, t);
+    if (w > 0) y = lerp(y, ly(1.2) + hy + 300 * sm(1.2, 2.4, t), w);
+    let vis = t < 3.4 ? 1 : 0;
+    if (i === 1 && t >= 4.4 && t <= 6.4) { // one close, blurred pass at the edge of frame
+      const q = (t - 4.4) / 2.0;
+      x = focusX(ly(t)) - 390 * K.hangK; y = ly(t) - 380 + 1150 * q; z = 470; size = 150; vis = 1;
+    }
+    res.push({ x, y, z, size, th: 58 * D2R * k, vis });
+  }
+  return res;
+}
+
+// ───────── GL ─────────
+const gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, premultipliedAlpha: true, alpha: false });
+gl.getExtension('EXT_color_buffer_float');
+const ANI = gl.getExtension('EXT_texture_filter_anisotropic');
+const VS = `#version 300 es
+in vec2 aPos;
+uniform mat4 uVP; uniform vec3 uC; uniform vec2 uSize; uniform float uTh; uniform vec4 uUV;
+out vec2 vUV; out vec3 vW; out float vD;
+uniform vec3 uCam; uniform vec3 uFwd;
+void main(){
+  vec2 l = aPos * uSize;
+  vec3 w = uC + vec3(l.x, l.y * cos(uTh), -l.y * sin(uTh));
+  vW = w; vUV = mix(uUV.xy, uUV.zw, aPos + 0.5);
+  vD = dot(w - uCam, uFwd);
+  gl_Position = uVP * vec4(w, 1.0);
+}`;
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUV; in vec3 vW; in float vD;
+uniform int uMode; uniform sampler2D uTex; uniform float uAlpha; uniform vec3 uTint; uniform float uLod;
+uniform vec4 uRect; uniform float uRad; uniform float uBlur; uniform float uHeroB; uniform float uFade; uniform float uYCenter;
+uniform bool uDepth; uniform vec2 uRes; uniform vec4 uClipY;
+layout(location=0) out vec4 o;
+float sdRR(vec2 p, vec4 r, float rad){ vec2 c=(r.xy+r.zw)*.5, h=(r.zw-r.xy)*.5; vec2 q=abs(p-c)-h+rad; return length(max(q,0.))+min(max(q.x,q.y),0.)-rad; }
+const vec3 HAZE = vec3(0.980,0.965,0.937);
+void main(){
+  vec4 col; float a;
+  if (uMode == 0) {
+    vec2 s = gl_FragCoord.xy / uRes - .5; float k = clamp(length(s * vec2(1.0,1.0)) / .8, 0., 1.);
+    col = vec4(mix(vec3(0.945,0.929,0.902), vec3(0.906,0.886,0.851), k*k), 1.); a = 1.;
+  } else if (uMode == 1) {
+    float sd = sdRR(vW.xy, uRect, uRad);
+    a = 1. - smoothstep(-0.8, 0.8, sd);
+    if (vW.y < uClipY.x - .5 || vW.y > uClipY.y + .5) a = 0.;
+    col = texture(uTex, vUV);
+    if (vW.y > uHeroB) col.rgb = mix(col.rgb, HAZE, uFade);
+    float cut = vW.y > uHeroB ? 1. - smoothstep(.82, 1., uFade) : 1.;
+    a *= cut; col = vec4(col.rgb * a, a);
+  } else if (uMode == 2) {
+    col = texture(uTex, vUV) * uAlpha;
+    if (uYCenter > uHeroB) { col.rgb = mix(col.rgb, HAZE * col.a, uFade); col *= 1. - smoothstep(.82, 1., uFade); }
+    if (uTint.r >= 0.) col.rgb = uTint * col.a;
+    a = col.a;
+  } else if (uMode == 3) {
+    a = textureLod(uTex, vUV, uLod).a * uAlpha;
+    a *= smoothstep(0., .05, min(min(vUV.x, 1. - vUV.x), min(vUV.y, 1. - vUV.y)));
+    if (uYCenter > uHeroB) a *= 1. - uFade;
+    col = vec4(vec3(0.04,0.10,0.19) * a, a);
+  } else {
+    float sd = sdRR(vW.xy, uRect, uRad);
+    a = (1. - smoothstep(-uBlur, uBlur, sd)) * uAlpha;
+    if (uYCenter > uHeroB) a *= 1. - uFade;
+    col = vec4(vec3(0.04,0.10,0.19) * a, a);
+  }
+  if (uDepth) { if (a < 0.5 || uMode >= 3) discard; o = vec4(vD, 0, 0, 1); }
+  else o = col;
+}`;
+const VS_FS = `#version 300 es
+in vec2 aPos; out vec2 vUV; void main(){ vUV = aPos + .5; gl_Position = vec4(aPos * 2., 0., 1.); }`;
+const FS_COPY = `#version 300 es
+precision highp float; in vec2 vUV; uniform sampler2D uTex; uniform float uK; out vec4 o;
+void main(){ o = texture(uTex, vUV) * uK; }`;
+const FS_DOF = `#version 300 es
+precision highp float; in vec2 vUV; uniform sampler2D uCol; uniform sampler2D uDep; uniform float uFocus; uniform float uNear; out vec4 o;
+void main(){
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  float d = texelFetch(uDep, ip, 0).r;
+  float coc = d < uFocus ? uNear * (uFocus - d) / d : 6. * (d - uFocus) / d;
+  coc = min(coc, 120.);
+  if (coc < 0.6) { o = texelFetch(uCol, ip, 0); return; }
+  vec2 px = 1. / vec2(textureSize(uCol, 0));
+  float lod = log2(max(1., coc * 0.28));
+  vec4 acc = vec4(0.); float wsum = 0.;
+  int n = int(clamp(8. + coc * .4, 8., 32.));
+  for (int i = 0; i < 32; i++) {
+    if (i >= n) break;
+    float r = coc * sqrt((float(i) + .5) / float(n)); float th = float(i) * 2.39996323;
+    vec2 off = vec2(cos(th), sin(th)) * r;
+    vec2 uv = vUV + off * px;
+    float td = texelFetch(uDep, clamp(ivec2(gl_FragCoord.xy + off), ivec2(0), textureSize(uDep,0)-1), 0).r;
+    float tc = td < uFocus ? uNear * (uFocus - td) / td : 6. * (td - uFocus) / td;
+    float w = td >= d ? 1. : clamp((tc - r) * .5 + .5, 0.15, 1.);
+    acc += textureLod(uCol, uv, lod) * w; wsum += w;
+  }
+  o = acc / wsum;
+}`;
+function prog(vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
+  return { p, u };
+}
+const P_SCENE = prog(VS, FS), P_COPY = prog(VS_FS, FS_COPY), P_DOF = prog(VS_FS, FS_DOF);
+const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-.5, -.5, .5, -.5, -.5, .5, .5, .5]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+function tex(img, mip = true) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  if (mip) { gl.generateMipmap(gl.TEXTURE_2D); if (ANI) gl.texParameterf(gl.TEXTURE_2D, ANI.TEXTURE_MAX_ANISOTROPY_EXT, 16); }
+  return t;
+}
+function target(internal, mip) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  const levels = mip ? Math.floor(Math.log2(Math.max(FW, FH))) + 1 : 1;
+  gl.texStorage2D(gl.TEXTURE_2D, levels, internal, FW, FH);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, mip ? gl.LINEAR : gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  return { t, fb };
+}
+const RT_SCENE = target(gl.RGBA8, false), RT_ACC = target(gl.RGBA16F, false), RT_COL = target(gl.RGBA8, true), RT_DEP = target(gl.R32F, false);
+function load(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('load ' + src)); i.src = src; }); }
+let TEX = {}, TILE_TEX;
+function mat4Mul(a, b) { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+function viewProj(cam) {
+  const { r, u, f } = cam.b, C = cam.C;
+  const V = new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0,
+    -(r[0] * C[0] + r[1] * C[1] + r[2] * C[2]), -(u[0] * C[0] + u[1] * C[1] + u[2] * C[2]), (f[0] * C[0] + f[1] * C[1] + f[2] * C[2]), 1]);
+  const n = 5, fa = 400000, sy = F / (FH / 2), sx = F / (FW / 2);
+  const P = new Float32Array([sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, -(fa + n) / (fa - n), -1, 0, 0, -2 * fa * n / (fa - n), 0]);
+  return mat4Mul(P, V);
+}
+function drawQuad(u, o) {
+  gl.uniform3fv(u.uC, o.C); gl.uniform2fv(u.uSize, o.size); gl.uniform1f(u.uTh, o.th || 0);
+  gl.uniform4fv(u.uUV, o.uv || [0, 0, 1, 1]); gl.uniform1i(u.uMode, o.mode);
+  gl.uniform1f(u.uAlpha, o.alpha ?? 1); gl.uniform3fv(u.uTint, o.tint || [-1, -1, -1]);
+  gl.uniform1f(u.uLod, o.lod || 0); gl.uniform1f(u.uYCenter, o.yc ?? -1);
+  gl.uniform4fv(u.uClipY, o.clip || [-1e9, 1e9, 0, 0]);
+  if (o.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.tex); gl.uniform1i(u.uTex, 0); }
+  if (o.rect) { gl.uniform4fv(u.uRect, o.rect); gl.uniform1f(u.uRad, o.rad); gl.uniform1f(u.uBlur, o.blur || 1); }
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function renderScene(t, depthPass) {
+  const cam = camera(t), m = stageMask(t);
+  const { p, u } = P_SCENE; gl.useProgram(p);
+  gl.uniformMatrix4fv(u.uVP, false, viewProj(cam));
+  gl.uniform3fv(u.uCam, cam.C); gl.uniform3fv(u.uFwd, cam.b.f);
+  gl.uniform1i(u.uDepth, depthPass ? 1 : 0); gl.uniform2f(u.uRes, FW, FH);
+  gl.uniform1f(u.uHeroB, HERO_B); gl.uniform1f(u.uFade, m.fade);
+  if (depthPass) gl.disable(gl.BLEND); else { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
+  const rect = [0, 0, 1440, m.bottom];
+  drawQuad(u, { C: [720, PH / 2, -0.5], size: [400000, 400000], mode: 0 });
+  if (!depthPass) drawQuad(u, { C: [720, PH / 2 + 18, -0.2], size: [1440 + 600, PH + 600], mode: 4, rect: [0, 18, 1440, m.bottom + 18], rad: m.radius, blur: lerp(70, 46, sm(9.6, 10.0, t)), alpha: lerp(0.13, 0.22, sm(9.6, 10.0, t)) });
+  for (let i = 0; i < L.tiles; i++) {
+    const y0 = i * L.tileH, y1 = Math.min(PH, y0 + L.tileH);
+    drawQuad(u, { C: [720, (y0 + y1) / 2, 0], size: [1440, y1 - y0], mode: 1, tex: PAGE_TEX[i], rect, rad: m.radius, clip: [y0, y1, 0, 0] });
+  }
+  for (const q of placed(t)) {
+    const p0 = q.p; if (p0.y > m.bottom + 40 && m.fade >= 1) continue;
+    const delta = Math.max(0, q.C[2] - q.surfZ);
+    if (!depthPass) {
+      const blur = 7 + 0.5 * delta, grow = 2 * blur;
+      const sx = q.shadowC[0] + 0.10 * delta, sy = q.shadowC[1] + 4 + 0.36 * delta, hh = p0.h * Math.cos(q.theta);
+      if (p0.rad >= 0 && p0.rad < 900) {
+        drawQuad(u, { C: [sx, sy, q.shadowC[2] + 0.1], size: [p0.w + 2 * grow, hh + 2 * grow], mode: 4,
+          rect: [sx - p0.w / 2, sy - hh / 2, sx + p0.w / 2, sy + hh / 2], rad: Math.min(p0.rad, hh / 2), blur: blur * 0.5, alpha: 0.22, yc: p0.cy });
+      } else {
+        drawQuad(u, { C: [sx, sy, q.shadowC[2] + 0.1], size: [p0.tw + grow, p0.th * Math.cos(q.theta) + grow],
+          uv: [-blur / p0.tw, -blur / p0.th, 1 + blur / p0.tw, 1 + blur / p0.th], mode: 3, tex: TEX[p0.name], lod: Math.log2(Math.max(1, blur * 1.8)), alpha: 0.2, yc: p0.cy });
+      }
+    }
+    if (q.edge > 0.5) {
+      const nrm = [0, Math.sin(q.theta), Math.cos(q.theta)];
+      for (let k = 6; k >= 1; k--) {
+        const e = q.edge * k / 6;
+        drawQuad(u, { C: [q.C[0], q.C[1] - nrm[1] * e, q.C[2] - nrm[2] * e], size: [p0.tw, p0.th], th: q.theta, mode: 2, tex: TEX[p0.name], tint: [0.93, 0.91, 0.88], yc: p0.cy });
+      }
+    }
+    drawQuad(u, { C: q.C, size: [p0.tw, p0.th], th: q.theta, mode: 2, tex: TEX[p0.name], yc: p0.cy });
+  }
+  for (const s of tileStates(t)) {
+    if (!s.vis) continue;
+    drawQuad(u, { C: [s.x, s.y, s.z], size: [s.size * 1.24, s.size * 1.24], th: s.th, mode: 2, tex: TILE_TEX });
+  }
+  return cam;
+}
+function seek(t, subOverride) {
+  const SUBN = subOverride || SUB;
+  gl.viewport(0, 0, FW, FH);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, RT_ACC.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  for (let k = 0; k < SUBN; k++) {
+    const tk = SUBN > 1 ? t + ((k + .5) / SUBN - .5) * 0.7 / 60 : t;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, RT_SCENE.fb); gl.clearColor(0.98, 0.965, 0.937, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    renderScene(tk, false);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, RT_ACC.fb); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.useProgram(P_COPY.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, RT_SCENE.t);
+    gl.uniform1i(P_COPY.u.uTex, 0); gl.uniform1f(P_COPY.u.uK, 1 / SUBN); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  gl.disable(gl.BLEND);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, RT_COL.fb); gl.useProgram(P_COPY.p);
+  gl.bindTexture(gl.TEXTURE_2D, RT_ACC.t); gl.uniform1f(P_COPY.u.uK, 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.bindTexture(gl.TEXTURE_2D, RT_COL.t); gl.generateMipmap(gl.TEXTURE_2D);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, RT_DEP.fb); gl.clearColor(1e6, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  const cam = renderScene(t, true);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.BLEND); gl.useProgram(P_DOF.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, RT_COL.t); gl.uniform1i(P_DOF.u.uCol, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, RT_DEP.t); gl.uniform1i(P_DOF.u.uDep, 1);
+  gl.uniform1f(P_DOF.u.uFocus, cam.d); gl.uniform1f(P_DOF.u.uNear, K.nearCoc); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.activeTexture(gl.TEXTURE0);
+  overlay(t);
+  return true;
+}
+
+// ───────── end card overlay (DOM, driven only by t) ─────────
+const $ = id => document.getElementById(id);
+function words(el, text) { el.innerHTML = text.split(' ').map(w => `<span class="w">${w}</span>`).join(' '); return [...el.querySelectorAll('.w')]; }
+let W1, W2;
+function wordAnim(ws, t0, step, t) {
+  ws.forEach((w, i) => {
+    const k = clamp((t - (t0 + i * step)) / 0.34, 0, 1), e = 1 - Math.pow(1 - k, 3);
+    w.style.opacity = e; w.style.transform = `translateY(${16 * (1 - e)}px)`; w.style.filter = `blur(${12 * (1 - e)}px)`;
+  });
+}
+function placeTile(el, x, y, size, blur, op, rot) {
+  el.style.width = el.style.height = size + 'px';
+  el.style.left = (x - size / 2) + 'px'; el.style.top = (y - size / 2) + 'px';
+  el.style.filter = blur > 0.2 ? `blur(${blur}px)` : 'none'; el.style.opacity = op;
+  el.style.transform = `rotate(${rot}deg)`;
+}
+function overlay(t) {
+  $('badge').style.opacity = sm(10.02, 10.32, t);
+  $('badge').style.transform = `translateX(-50%) translateY(${8 * (1 - sm(10.02, 10.32, t))}px)`;
+  wordAnim(W1, 10.12, 0.07, t); wordAnim(W2, 10.42, 0.05, t);
+  const cam = camera(t); const tl = project(cam, [0, 0, 0]), tr = project(cam, [1440, 0, 0]), bl = project(cam, [0, HERO_B, 0]), br = project(cam, [1440, HERO_B, 0]);
+  const k = sm(9.72, 10.1, t), drift = t - 10.0, show = t > 9.6;
+  const s = K.tileK;
+  placeTile($('ta'), tl[0] + 10 + 2 * Math.sin(drift * .9), tl[1] + 6 + 3 * Math.cos(drift * .7), 84 * s, 1.2, show ? k : 0, -6);
+  placeTile($('tb'), tr[0] - 6 + 2 * Math.cos(drift * .8), tr[1] + 4 + 3 * Math.sin(drift * .6), 100 * s, 0, show ? k : 0, 7);
+  const kc = sm(9.8, 10.7, t);
+  placeTile($('tc'), lerp(bl[0] - 260 * s, bl[0] + 30 * s, kc) + 4 * Math.sin(drift * .5), lerp(bl[1] + 300 * s, bl[1] + 40 * s, kc), 230 * s, 16, show ? kc : 0, -12);
+  placeTile($('td'), lerp(br[0] + 300 * s, br[0] - 20 * s, kc) - 4 * Math.sin(drift * .45), lerp(br[1] + 320 * s, br[1] + 70 * s, kc), 280 * s, 22, show ? kc : 0, 10);
+}
+
+async function init() {
+  L = await (await fetch('assets/layers.json')).json();
+  PH = L.pageH; HERO_B = L.heroB;
+  Y0 = 380;
+  const yEnd = byNameY('h2g', 5815);
+  DOV = F * PH / (FH - 84); DFIN = F * 1440 / K.cardW;
+  V = (yEnd - Y0) / cum(8.0);
+  const pages = []; for (let i = 0; i < L.tiles; i++) pages.push(load(`assets/page${i}.png`));
+  const imgs = await Promise.all([...pages, ...L.layers.map(l => load(`assets/${l.name}.png`)), load('assets/mark.svg')]);
+  for (let i = 0; i < L.tiles; i++) PAGE_TEX.push(tex(imgs[i]));
+  L.layers.forEach((l, i) => TEX[l.name] = tex(imgs[L.tiles + i]));
+  const c2 = document.createElement('canvas'); c2.width = c2.height = 320; const x = c2.getContext('2d');
+  x.shadowColor = 'rgba(10,25,49,0.18)'; x.shadowBlur = 18; x.shadowOffsetY = 6;
+  x.drawImage(imgs[imgs.length - 1], 40, 36, 240, 240);
+  TILE_TEX = tex(c2);
+  setupPieces();
+  W1 = words($('l1'), LINE1); W2 = words($('l2'), LINE2);
+  $('badge').style.top = K.badgeY + 'px';
+  Object.assign($('l1').style, { top: K.l1Y + 'px', fontSize: K.l1S + 'px', lineHeight: 1 });
+  Object.assign($('l2').style, { top: K.l2Y + 'px', fontSize: K.l2S + 'px', lineHeight: 1 });
+  await document.fonts.ready;
+  window.INFO = { FMT, FW, FH, V, DOV, DFIN, PH, tp: Object.fromEntries(PIECES.map(p => [p.name, +p.tp.toFixed(2)])) };
+  window.ready = true;
+}
+function byNameY(name, fallback) { const l = L.layers.find(l => l.name === name); return l ? l.y + l.h / 2 : fallback; }
+window.seek = seek;
+init().catch(e => { window.initError = String(e && e.stack || e); });
+</script></body></html>

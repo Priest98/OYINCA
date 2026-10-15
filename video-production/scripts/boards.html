@@ -1,0 +1,93 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Oyinca boards</title>
+<style>
+@font-face{font-family:Inter;src:url(../brand/fonts/inter-latin-wght-normal.woff2) format('woff2');font-weight:100 900}
+@font-face{font-family:Playfair;src:url(../brand/fonts/playfair-display-latin-wght-normal.woff2) format('woff2');font-weight:400 900}
+@font-face{font-family:Playfair;src:url(../brand/fonts/playfair-display-latin-wght-italic.woff2) format('woff2');font-weight:400 900;font-style:italic}
+:root{--ink:#0A1931;--ivory:#F6F3EE;--muted:#6B6B74;--violet:#6C4CF1;--teal:#2FE6D8;--navy:#1B1330}
+html,body{margin:0}
+.f{position:relative;width:1080px;height:1920px;background:var(--ivory);overflow:hidden;font-family:Inter;color:var(--ink)}
+.f.dark{background:#0B0B0F;color:#fff}
+.step{position:absolute;left:80px;top:250px;font:600 34px/1 Inter;letter-spacing:.02em;color:var(--violet)}
+.title{position:absolute;left:80px;right:80px;top:300px;font:500 72px/1.08 Playfair;letter-spacing:-.02em}
+.title i{font-style:italic;color:var(--violet)}
+.card{position:absolute;left:40px;right:40px;top:560px;border-radius:28px;overflow:hidden;background:#fff;box-shadow:0 30px 80px rgba(10,25,49,.16),0 2px 6px rgba(10,25,49,.08)}
+.card img{display:block;width:100%}
+.ring{position:absolute;border:3px solid var(--violet);border-radius:14px;box-shadow:0 0 0 9999px rgba(246,243,238,.0)}
+.chip{position:absolute;left:80px;bottom:470px;display:inline-flex;gap:10px;align-items:center;font:600 26px/1 Inter;padding:14px 20px;border-radius:999px;background:#fff;box-shadow:0 4px 14px rgba(10,25,49,.08)}
+.chip b{width:12px;height:12px;border-radius:50%;background:#0F9D64}
+.chip.demo b{background:#D97706}
+.safe{position:absolute;inset:0;pointer-events:none}
+.safe::before{content:'';position:absolute;left:0;right:0;top:0;height:220px;background:repeating-linear-gradient(45deg,rgba(220,38,38,.07) 0 12px,transparent 12px 24px)}
+.safe::after{content:'';position:absolute;left:0;right:0;bottom:0;height:420px;background:repeating-linear-gradient(45deg,rgba(220,38,38,.07) 0 12px,transparent 12px 24px)}
+.end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px}
+.badge{display:flex;align-items:center;gap:14px;background:#fff;border-radius:999px;padding:12px 26px 12px 12px;font:800 28px/1 Inter;letter-spacing:.2em;box-shadow:0 6px 22px rgba(10,25,49,.08)}
+.badge img{width:46px;height:46px}
+.big{font:500 96px/1.05 Playfair;letter-spacing:-.02em;text-align:center}
+.url{font:italic 400 84px/1 Playfair;color:var(--violet)}
+.aroll{position:absolute;inset:0;background:linear-gradient(160deg,#2a2f3a,#14161c)}
+.aroll .sil{position:absolute;left:50%;top:560px;width:640px;height:1360px;transform:translateX(-50%)}.aroll .sil::before{content:'';position:absolute;left:50%;top:0;width:340px;height:400px;margin-left:-170px;border-radius:50%;background:#4a505d}.aroll .sil::after{content:'';position:absolute;left:0;right:0;top:440px;bottom:0;border-radius:320px 320px 0 0;background:#4a505d}
+.aroll .tag{position:absolute;left:80px;top:250px;font:700 30px/1 Inter;letter-spacing:.12em;color:#9aa0ab}
+.l3{position:absolute;left:80px;bottom:520px;background:rgba(255,255,255,.96);color:var(--ink);border-radius:18px;padding:22px 28px}
+.l3 .n{font:600 40px/1.1 Inter}.l3 .r{font:500 28px/1.3 Inter;color:var(--muted);margin-top:6px}
+.cap{position:absolute;left:80px;right:80px;bottom:440px;text-align:center;font:700 50px/1.2 Inter;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.cap.ink{color:var(--ink);text-shadow:none}
+.code{position:absolute;left:40px;right:40px;top:520px;bottom:620px;border-radius:24px;background:#0F1117;color:#C9D1D9;font:500 25px/1.5 ui-monospace,Menlo,monospace;padding:40px;white-space:pre;overflow:hidden}
+.code .k{color:#FF7B72}.code .s{color:#A5D6FF}.code .c{color:#8B949E}.code .g{color:#3FB950}
+</style></head><body><div id="root"></div>
+<script>
+const P = new URLSearchParams(location.search), BOARD = P.get('board'), I = +P.get('i'), SAFE = P.has('safe');
+const live = (f) => `../captures/app/live/${f}`;
+const crop = (src, x, y, w, h, ring) => `<div class="card" style="aspect-ratio:${w}/${h}"><div style="position:relative;width:100%;height:100%;overflow:hidden">
+  <img src="${src}" style="position:absolute;width:${1366 / w * 100}%;left:${-x / w * 100}%;top:${-y / h * 100}%">
+  ${ring ? `<div class="ring" style="left:${(ring[0] - x) / w * 100}%;top:${(ring[1] - y) / h * 100}%;width:${ring[2] / w * 100}%;height:${ring[3] / h * 100}%"></div>` : ''}</div></div>`;
+const chipLive = '<div class="chip"><b></b>Recorded on oyinca.com</div>';
+const chipDemo = '<div class="chip demo"><b></b>Demo brand · illustration</div>';
+const endCard = `<div class="end"><div class="badge"><img src="../brand/logo/oyinca-monogram.svg">OYINCA</div><div class="big">Start with<br>one video.</div><div class="url">oyinca.com</div></div>`;
+const BOARDS = {
+  demo: [
+    { t: '0.0–2.5', html: `<div class="end"><div class="badge"><img src="../brand/logo/oyinca-monogram.svg">OYINCA</div><div class="big">From upload<br>to TikTok.</div><div class="url" style="font-size:72px">You stay in control.</div></div>` },
+    { t: '2.5–8.0', html: `<div class="step">1 · UPLOAD</div><div class="title">Add a photo<br>or video.</div>${crop(live('01-create-empty.jpg'), 305, 90, 1040, 420, [681, 437, 129, 44])}${chipLive}` },
+    { t: '5.0–8.0', html: `<div class="step">1 · UPLOAD</div><div class="title">Oyinca gets<br>to work.</div>${crop(live('03-upload-done.jpg'), 305, 300, 1040, 323, [330, 522, 980, 100])}${chipLive}` },
+    { t: '8.0–15.0', html: `<div class="step">2 · CAPTION</div><div class="title">It writes the caption<br>and <i>hashtags.</i></div>${crop(live('04-approval-caption.jpg'), 305, 190, 1040, 330, [318, 400, 994, 112])}${chipLive}` },
+    { t: '15.0–21.0', html: `<div class="step">3 · REVIEW</div><div class="title">Change anything<br><i>first.</i></div>${crop(live('05-edit-caption.jpg'), 305, 385, 1040, 238, [325, 412, 990, 112])}${chipLive}` },
+    { t: '21.0–27.0', html: `<div class="step">4 · APPROVE</div><div class="title">Nothing goes out<br>until you <i>approve it.</i></div>${crop(live('04-approval-caption.jpg'), 650, 400, 690, 210, [1138, 545, 178, 44])}${chipLive}` },
+    { t: '27.0–35.0', html: `<div class="step">5 · TIKTOK</div><div class="title">Share to TikTok<br>when you're <i>ready.</i></div><div class="card" style="left:200px;right:200px"><img src="../captures/app/demo/approve.png"></div>${chipDemo}<div class="cap ink" style="bottom:380px;font:500 30px/1.3 Inter;color:#6B6B74">Live Direct Post replaces this shot once TikTok<br>is connected and the post is confirmed.</div>` },
+    { t: '35.0–40.0', html: endCard },
+  ],
+  founder: [
+    { t: '0–4', html: `<div class="aroll"><div class="sil"></div><div class="tag">A-ROLL · TO CAMERA</div></div><div class="l3"><div class="n">Abdulrasaq Adam Olayinka</div><div class="r">Founder, Oyinca</div></div><div class="cap">"I'm building Oyinca."</div>` },
+    { t: '4–12', html: `<div class="aroll"><div class="sil"></div><div class="tag">A-ROLL → B-ROLL</div></div><div class="cap">"…more organised, and less difficult…"</div>` },
+    { t: '8–12', html: `<div class="step">B-ROLL · REAL PRODUCT</div>${crop(live('01-create-empty.jpg'), 305, 90, 1040, 420)}<div class="cap ink">"…for creators, entrepreneurs<br>and businesses."</div>` },
+    { t: '12–18', html: `<div class="step">B-ROLL · THE REPO</div><div class="code"><span class="c">// apps/api/src/engine/engine.service.ts</span>
+<span class="k">const</span> moved = <span class="k">await this</span>.prisma.post.updateMany({
+  where: { id: postId, brandId,
+           status: PostStatus.NEEDS_APPROVAL },
+  data: { …, status: PostStatus.SCHEDULED },
+});
+<span class="k">if</span> (moved.count !== <span class="g">1</span>) {
+  <span class="k">await this</span>.entitlementsService
+    .releasePostSlot(brandId);
+  <span class="k">throw new</span> BadRequestException(
+    <span class="s">'This post was already approved.'</span>);
+}</div><div class="cap ink">"I build with AI coding tools…"</div>` },
+    { t: '18–22', html: `<div class="step">B-ROLL · TESTS</div><div class="code"><span class="c">$ npm test</span>
+
+<span class="g">✔</span> approve-race
+<span class="g">✔</span> media-status-sync
+<span class="g">✔</span> publish-outcome-unknown
+<span class="g">✔</span> env-check
+  …
+<span class="g">ℹ tests 175</span>
+<span class="g">ℹ pass 175</span>
+ℹ fail 0</div><div class="cap ink">"…development, debugging,<br>testing, improving."</div>` },
+    { t: '22–31', html: `<div class="step">B-ROLL · HOW IT WORKS</div>${crop(live('04-approval-caption.jpg'), 305, 190, 1040, 410, [1138, 545, 178, 44])}<div class="cap ink">Upload · Caption · Approve</div>` },
+    { t: '31–37', html: `<div class="aroll"><div class="sil" style="transform:translateX(-50%) scale(1.25);transform-origin:50% 20%"></div><div class="tag">A-ROLL · CLOSER</div></div><div class="cap">"A product you can rely on."</div>` },
+    { t: '37–40', html: endCard },
+  ],
+};
+const fr = BOARDS[BOARD][I];
+document.getElementById('root').innerHTML = `<div class="f">${fr.html}${SAFE ? '<div class="safe"></div>' : ''}</div>`;
+window.COUNT = BOARDS[BOARD].length; window.TIME = fr.t;
+Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))]).then(() => { window.ready = true; });
+</script></body></html>

@@ -3,3 +3,10 @@ captures/
 footage/
 audio/voice/
 node_modules/
+# regenerable outputs
+films/01-flythrough/assets/*.png
+films/01-flythrough/assets/*.woff2
+films/01-flythrough/assets/layers.json
+films/01-flythrough/frames-*/
+films/*/boards/*.png
+films/*/boards/*.json
