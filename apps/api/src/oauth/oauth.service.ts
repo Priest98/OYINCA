@@ -664,7 +664,12 @@ export class OAuthService {
       `&scope=${scope}` +
       `&response_type=code` +
       `&redirect_uri=${redirectUri}` +
-      `&state=${encodeURIComponent(state)}`
+      `&state=${encodeURIComponent(state)}` +
+      // Connecting an account always shows TikTok's permission screen, even
+      // for a creator who approved Oyinca before, so they see and re-confirm
+      // every scope listed above. Sign-in keeps TikTok's default (skip when
+      // already authorised) so returning users are not asked again.
+      (options.intent === 'LOGIN' ? '' : `&disable_auto_auth=1`)
     );
     return { url, state };
   }
