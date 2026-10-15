@@ -130,3 +130,29 @@ W, H = 2880, 1800
 c = wall(W, H, hexc('#2A3430'), lines=4, relief=0.4, seed=9, xr=(0.86, 1.2), sway=0.05)
 c = composite(c, [(l[0], b, l[2]) for l, b in zip(layers, [hexc('#33403A'), hexc('#2F3A35'), hexc('#2F3A35')])], W, H)
 save(c, 'app-dark')
+
+# ---- section bands (landing, below the hero) ----
+# Bright wall so body text holds 4.5:1; forms gather on one side, the copy side stays calm.
+W, H = 2880, 1500
+P = lambda pts: smooth_path(pts, W, H)
+c = wall(W, H, SAGE_WALL, lines=5, relief=0.5, seed=21, xr=(0.80, 1.2), sway=0.05, bright=1.3)
+c = composite(c, [
+    (P([(0.86, -0.06), (0.93, 0.18), (0.90, 0.40), (1.08, 0.52), (1.08, -0.06)]), FORM_MID, dict(dome=0.10)),
+    (P([(0.70, 1.08), (0.80, 0.86), (0.94, 0.80), (1.08, 0.74), (1.08, 1.08)]), FORM_DEEP, dict(dome=0.08)),
+], W, H)
+save(c, 'band-right')
+
+c = wall(W, H, SAGE_WALL, lines=5, relief=0.5, seed=23, xr=(-0.2, 0.18), sway=0.05, bright=1.3)
+c = composite(c, [
+    (P([(-0.08, 0.10), (0.05, 0.16), (0.08, 0.40), (0.02, 0.62), (-0.08, 0.66)]), FORM_MID, dict(dome=0.09)),
+    (P([(-0.08, 0.86), (0.12, 0.80), (0.30, 0.90), (0.44, 1.08), (-0.08, 1.08)]), FORM_DEEP, dict(dome=0.08)),
+], W, H)
+save(c, 'band-left')
+
+# the closing band: the same room at dusk, light text on it
+c = wall(W, H, hexc('#3A4A43'), lines=6, relief=0.5, seed=25, xr=(0.62, 1.2), sway=0.06)
+c = composite(c, [
+    (P([(0.66, 1.08), (0.74, 0.70), (0.86, 0.56), (0.98, 0.62), (1.08, 0.50), (1.08, 1.08)]), hexc('#4A5C54'), dict(dome=0.10)),
+    (P([(0.84, -0.06), (0.92, 0.20), (1.08, 0.30), (1.08, -0.06)]), hexc('#44564E'), dict(dome=0.08)),
+], W, H)
+save(c, 'band-close')
