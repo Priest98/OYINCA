@@ -244,7 +244,7 @@ export default function CalendarPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
-        title="Publishing Calendar"
+        title="Publishing calendar"
         subtitle="The AI-built 7-day content calendar. Drag a post to another day, or click it to edit."
         action={
           <Badge variant="success">
@@ -395,7 +395,7 @@ export default function CalendarPage() {
             </span>
 
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Caption</label>
+              <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Caption</label>
               <textarea
                 rows={4}
                 aria-label="Caption"
@@ -408,7 +408,7 @@ export default function CalendarPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Hashtags</label>
+              <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Hashtags</label>
               <input
                 type="text"
                 aria-label="Hashtags"
@@ -421,7 +421,7 @@ export default function CalendarPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Time ({timeZone})</label>
+              <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Time ({timeZone})</label>
               <input
                 type="time"
                 aria-label="Publishing time"

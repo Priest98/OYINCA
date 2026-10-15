@@ -11,7 +11,7 @@ import { useEngineEvents } from '@/lib/useEngineEvents';
 import { GoogleDriveLogo } from '@/components/icons/platform-logos';
 import { pickGoogleDriveFolder } from '@/lib/googleDrivePicker';
 import {
-  Trash2, Film, Loader2, Gem, AlertCircle, CheckCircle2, MoreVertical,
+  Trash2, Film, Loader2, AlertCircle, CheckCircle2, MoreVertical,
   RefreshCw, FolderSync, LogOut, X, Upload, Images, Image as ImageIcon,
   ArrowUp, ArrowDown, CheckSquare, Square, Wand2, Search,
 } from 'lucide-react';
@@ -220,7 +220,7 @@ function MediaSourceSection() {
 
   return (
     <div className="exec-card p-5 sm:p-6">
-      <h2 className="text-h3 mb-4" style={{ color: 'var(--text-primary)' }}>Media Source</h2>
+      <h2 className="text-h3 mb-4" style={{ color: 'var(--text-primary)' }}>Import automatically</h2>
 
       <AnimatePresence>
         {message && (
@@ -242,20 +242,7 @@ function MediaSourceSection() {
         )}
       </AnimatePresence>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {/* Upload Directly */}
-        <div className="surface-tile p-4 space-y-3">
-          <div className="flex items-center space-x-2.5">
-            <div className="h-9 w-9 rounded-[var(--radius-md)] flex items-center justify-center" style={{ backgroundColor: 'var(--bg-surface-sunken)' }}>
-              <Upload className="h-4 w-4" style={{ color: 'var(--text-secondary)' }} />
-            </div>
-            <div>
-              <p className="text-body-sm font-bold" style={{ color: 'var(--text-primary)' }}>Upload directly</p>
-              <p className="text-caption" style={{ color: 'var(--text-secondary)' }}>Drop photos or videos in below</p>
-            </div>
-          </div>
-        </div>
-
+      <div className="grid grid-cols-1 gap-4">
         {/* Google Drive */}
         <div className="surface-tile p-4 space-y-3 relative">
           <div className="flex items-center justify-between">
@@ -553,13 +540,8 @@ export default function MediaLibraryPage() {
         </div>
       )}
 
-      {/* Media Source — Upload Directly / Google Drive */}
-      <Suspense fallback={null}>
-        <MediaSourceSection />
-      </Suspense>
-
       {/* Upload Dropzone Component */}
-      <div data-tour="tour-upload-dropzone" className="exec-card card-pad space-y-4 max-w-4xl mx-auto">
+      <div data-tour="tour-upload-dropzone" className="exec-card card-pad space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Upload media</h2>
 
@@ -725,10 +707,15 @@ export default function MediaLibraryPage() {
         )}
       </div>
 
+      {/* Automatic import (Google Drive) — secondary to direct upload */}
+      <Suspense fallback={null}>
+        <MediaSourceSection />
+      </Suspense>
+
       {/* Media Gallery */}
       <div className="exec-card p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Uploaded Assets</h2>
+          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Your media</h2>
           <div className="flex items-center gap-3 w-full sm:w-auto">
             {assets.length > 0 && (
               <label className="relative flex-1 sm:flex-none sm:w-60">
@@ -834,10 +821,17 @@ export default function MediaLibraryPage() {
                       />
                     )
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-emerald-500/10">
-                      <Gem className="h-6 w-6 text-emerald-400 mb-1" />
-                      <span className="text-[10px] font-bold text-emerald-400">PUBLISHED</span>
-                      <span className="text-[9px] text-slate-400 truncate w-full mt-0.5">{asset.filename}</span>
+                    // No stored file: published media is removed once the platform
+                    // has its copy; anything else simply has no preview. Never
+                    // label a failed or pending upload as published.
+                    <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center" style={{ background: 'var(--surface-recessed)' }}>
+                      {asset.status === 'PUBLISHED'
+                        ? <CheckCircle2 className="h-6 w-6 mb-1" style={{ color: 'var(--accent-success)' }} aria-hidden />
+                        : <Film className="h-6 w-6 mb-1" style={{ color: 'var(--text-muted)' }} aria-hidden />}
+                      <span className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                        {asset.status === 'PUBLISHED' ? 'Live on your account' : 'No preview'}
+                      </span>
+                      <span className="text-[11px] truncate w-full mt-0.5" style={{ color: 'var(--text-muted)' }}>{asset.filename}</span>
                     </div>
                   )}
 
@@ -884,7 +878,7 @@ export default function MediaLibraryPage() {
                     <button
                       onClick={(e) => { e.stopPropagation(); handleDeleteAsset(asset.id); }}
                       className="p-2 rounded-xl bg-red-500 text-white shadow-lg hover:scale-105 transition touch-target"
-                      title="Delete File"
+                      title="Delete file"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

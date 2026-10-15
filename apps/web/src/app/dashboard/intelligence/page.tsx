@@ -178,7 +178,7 @@ export default function IntelligencePage() {
             <Reveal className="exec-card p-6 sm:p-7" style={{ background: 'linear-gradient(135deg, var(--accent-secondary-subtle), transparent)' }}>
               <div className="flex items-center gap-2 mb-2">
                 <Gem className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />
-                <span className="text-overline" style={{ color: 'var(--text-muted)' }}>Oyinca's Recommendation</span>
+                <span className="text-overline" style={{ color: 'var(--text-muted)' }}>Oyinca's recommendation</span>
               </div>
               <p className="text-body font-medium leading-relaxed" style={{ color: 'var(--text-primary)' }}>
                 {data.recommendation}

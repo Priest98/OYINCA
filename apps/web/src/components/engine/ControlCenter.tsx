@@ -68,7 +68,7 @@ export default function ControlCenter() {
   useEffect(() => {
     brandFetch<ControlCenterData>('/engine/control-center')
       .then(setData)
-      .catch(() => setError("Couldn't load AutoPilot status. Try again."))
+      .catch(() => setError("Couldn't load Autopilot status. Try again."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -103,7 +103,7 @@ export default function ControlCenter() {
               style={{ backgroundColor: running ? 'var(--accent-success)' : 'var(--text-muted)' }}
             />
             <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>
-              AutoPilot {running ? 'running' : 'paused'}
+              Autopilot {running ? 'is on' : 'is paused'}
             </h2>
           </div>
           <p className="text-body-sm mt-1.5" style={{ color: 'var(--text-secondary)' }}>

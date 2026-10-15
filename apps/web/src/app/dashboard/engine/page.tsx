@@ -58,9 +58,8 @@ function timeZoneOptions(): string[] {
   }
 }
 
-const PERSONAS = [
-  '👗 Fashion Designer', '🛍️ Small Business', '🍽️ Restaurant', '🏡 Real Estate', '💄 Beauty', '💪 Fitness', '🎥 Content Creator',
-];
+// Values are the stored tone strings; the API and caption prompts rely on them.
+const PERSONAS = ['Fashion Designer', 'Small Business', 'Restaurant', 'Real Estate', 'Beauty', 'Fitness', 'Content Creator'];
 
 export default function AmaiEnginePage() {
   const [config, setConfig] = useState<EngineConfig | null>(null);
@@ -337,20 +336,20 @@ export default function AmaiEnginePage() {
       {/* ── Persona / Tone ── */}
       <div className="exec-card p-5 sm:p-6 space-y-4">
         <div>
-          <h3 className="text-sm font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>Brand Persona</h3>
+          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Brand persona</h3>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
             Shapes the tone, vocabulary, and hashtags Oyinca uses when writing your captions.
           </p>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {PERSONAS.map((p) => {
-            const tone = p.replace(/^[^\s]+\s/, '');
+            const tone = p;
             const active = config?.defaultTone === tone;
             return (
               <button
                 key={p}
                 onClick={() => setTone(tone)}
-                className={`p-3 rounded-xl border text-xs font-bold transition text-left touch-target ${active ? 'border-amber-500/60 bg-amber-500/10 text-amber-400' : ''}`}
+                className={`p-3 rounded-xl border text-sm font-semibold transition text-left touch-target ${active ? 'choice-active' : ''}`}
                 style={{ backgroundColor: active ? undefined : 'var(--bg-surface-raised)', borderColor: active ? undefined : 'var(--card-border)', color: active ? undefined : 'var(--text-primary)' }}
               >
                 {p}
@@ -365,7 +364,7 @@ export default function AmaiEnginePage() {
         <div className="flex items-center space-x-2">
           <CalendarClock className="h-4 w-4 text-blue-400" />
           <div>
-            <h3 className="text-sm font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>Posting Schedule</h3>
+            <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Posting schedule</h3>
             <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
               How many posts to publish per day and when. Oyinca builds the full calendar automatically as you upload media.
             </p>
@@ -374,7 +373,7 @@ export default function AmaiEnginePage() {
 
         {/* Posts per day */}
         <div>
-          <label className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>Posts per day</label>
+          <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Posts per day</label>
           <div className="grid grid-cols-5 gap-2 mt-2">
             {[1, 2, 3, 4, 5].map((n) => {
               const active = config?.postsPerDay === n;
@@ -382,7 +381,7 @@ export default function AmaiEnginePage() {
                 <button
                   key={n}
                   onClick={() => savePostingSchedule({ postsPerDay: n })}
-                  className={`py-2.5 rounded-xl border text-sm font-extrabold transition touch-target ${active ? 'border-blue-500/60 bg-blue-500/10 text-blue-400' : ''}`}
+                  className={`py-2.5 rounded-xl border text-sm font-semibold transition touch-target ${active ? 'choice-active' : ''}`}
                   style={{ backgroundColor: active ? undefined : 'var(--bg-surface-raised)', borderColor: active ? undefined : 'var(--card-border)', color: active ? undefined : 'var(--text-primary)' }}
                 >
                   {n}
@@ -395,7 +394,7 @@ export default function AmaiEnginePage() {
 
         {/* Start scheduling from */}
         <div>
-          <label className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>Start scheduling from</label>
+          <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Start scheduling from</label>
           <div className="grid grid-cols-3 gap-2 mt-2">
             {(['TODAY', 'TOMORROW', 'CUSTOM'] as ScheduleStartOption[]).map((opt) => {
               const active = config?.scheduleStartFrom === opt;
@@ -403,7 +402,7 @@ export default function AmaiEnginePage() {
                 <button
                   key={opt}
                   onClick={() => savePostingSchedule({ scheduleStartFrom: opt })}
-                  className={`py-2.5 px-2 rounded-xl border text-xs font-extrabold transition touch-target ${active ? 'border-blue-500/60 bg-blue-500/10 text-blue-400' : ''}`}
+                  className={`py-2.5 px-2 rounded-xl border text-xs font-semibold transition touch-target ${active ? 'choice-active' : ''}`}
                   style={{ backgroundColor: active ? undefined : 'var(--bg-surface-raised)', borderColor: active ? undefined : 'var(--card-border)', color: active ? undefined : 'var(--text-primary)' }}
                 >
                   {opt === 'TODAY' ? 'Today' : opt === 'TOMORROW' ? 'Tomorrow' : 'Custom Date'}
@@ -424,7 +423,7 @@ export default function AmaiEnginePage() {
 
         {/* Time zone */}
         <div>
-          <label className="text-[11px] font-bold uppercase tracking-wide flex items-center gap-1.5" style={{ color: 'var(--text-muted)' }}>
+          <label className="text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
             <Globe2 className="h-3 w-3" /> Time zone
           </label>
           <select
@@ -445,7 +444,7 @@ export default function AmaiEnginePage() {
             flag existed keeps working exactly as configured; this only
             controls what a user can newly pick. */}
         <div>
-          <label className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>Platforms</label>
+          <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Platforms</label>
           {INSTAGRAM_ENABLED ? (
             <>
               <div className="grid grid-cols-3 gap-2 mt-2">
@@ -455,7 +454,7 @@ export default function AmaiEnginePage() {
                     <button
                       key={p}
                       onClick={() => savePostingSchedule({ schedulingPlatform: p })}
-                      className={`py-2.5 px-2 rounded-xl border text-xs font-extrabold transition touch-target ${active ? 'border-blue-500/60 bg-blue-500/10 text-blue-400' : ''}`}
+                      className={`py-2.5 px-2 rounded-xl border text-xs font-semibold transition touch-target ${active ? 'choice-active' : ''}`}
                       style={{ backgroundColor: active ? undefined : 'var(--bg-surface-raised)', borderColor: active ? undefined : 'var(--card-border)', color: active ? undefined : 'var(--text-primary)' }}
                     >
                       {p === 'INSTAGRAM' ? 'Instagram' : p === 'TIKTOK' ? 'TikTok' : 'Both'}
@@ -468,7 +467,7 @@ export default function AmaiEnginePage() {
               </p>
             </>
           ) : (
-            <div className="mt-2 py-2.5 px-3 rounded-xl border text-xs font-extrabold" style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}>
+            <div className="mt-2 py-2.5 px-3 rounded-xl border text-xs font-semibold" style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}>
               TikTok
             </div>
           )}

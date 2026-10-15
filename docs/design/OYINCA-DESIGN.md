@@ -1,6 +1,6 @@
 # Oyinca Design Intelligence System
 
-Status: canonical. Updated 2026-09-09.
+Status: canonical. Updated 2026-10-15.
 
 Oyinca should feel like a calm creative studio with an exceptional operator already at work. The public site earns attention through cinematic media and editorial composition. The product earns trust through clarity, speed, and precise state. Both modes share the same warm ivory, navy, steel, typography, spacing, and interaction rules.
 
@@ -50,3 +50,16 @@ Design mobile by task sequence. At 360–430px, preview precedes controls, table
 ## Accessibility and performance
 
 Normal text targets 4.5:1 contrast; large text and essential boundaries target 3:1. Status always pairs color with text or icon. Inputs remain 16px on mobile. Controls target at least 44px except explicitly dense desktop controls. Content and controls exist without animation. Blur and continuous effects are scarce because they cost compositing time and visual attention.
+
+## Motion
+
+Tokens live in `app/globals.css` and are mirrored for Framer Motion in `lib/motion.ts`: `--duration-fast` 120ms (feedback), `--duration-base` 200ms (component state), `--duration-page` 280ms (page sections), `--duration-slow` 360ms, `--duration-promo` 700ms (acquisition sequences only), `--duration-exit` 160ms; easings `--ease-premium` (entrances), `--ease-standard` (state), `--ease-exit`; `--stagger` 60ms. Product pages animate opacity and small transforms only. The dashboard is wrapped in `MotionConfig reducedMotion="user"`, and CSS motion is disabled under `prefers-reduced-motion`. GSAP, Lottie and Remotion stay out of the product bundle; video work (launch films, fly-overs) is rendered separately.
+
+## Copy and state rules (2026-10-15)
+
+- Labels are sentence case. `text-overline` is a readable sentence-case group label, never tiny tracked capitals.
+- Platform enums are never shown raw: use `platformLabel()` (web) or `platformName()` (API messages) — "TikTok", not "TIKTOK".
+- Status must match the underlying state. A missing file is "No preview", not "Published"; a failed post is listed with its reason and a Retry action (`components/dashboard/FailedPosts.tsx`) on Home and Published.
+- One home per setting. Publishing mode, brand persona and posting schedule live on Autopilot; Settings shows a read-only summary that links there.
+- A selected option in a choice group uses `.choice-active` (token-based), not per-control colour tints.
+- Hide controls that cannot complete their job (e.g. comment replies stay hidden while replies cannot be sent).

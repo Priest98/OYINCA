@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { Logo } from '@/components/logo';
 import {
   LayoutDashboard,
@@ -121,7 +121,7 @@ const NAV_TOUR_IDS: Record<string, string> = {
 
 const mobileTabItems = [
   { label: 'Home', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Oyinca', href: '/dashboard/engine', icon: Zap },
+  { label: 'Autopilot', href: '/dashboard/engine', icon: Zap },
   { label: 'Upload', href: '/dashboard/media', icon: Plus },
   { label: 'Queue', href: '/dashboard/approval-queue', icon: CheckSquare },
   { label: 'Settings', href: '/dashboard/settings', icon: Settings },
@@ -186,7 +186,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     const b = bootstrap.billing;
     setHasAgency(b.entitlements.clientManagement === true);
     setHasCreator(b.entitlements.tier === 'CREATOR');
-    setWorkspaceLabel(`${b.plan.toLowerCase()}_workspace`);
+    setWorkspaceLabel(`${b.plan.charAt(0)}${b.plan.slice(1).toLowerCase()} workspace`);
     setAnalyticsLocked(b.entitlements.analyticsLevel !== 'advanced');
   }, [bootstrap]);
 
@@ -440,7 +440,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                 {visibleNavSections.map((section, sIdx) => (
                   <div key={sIdx} className="space-y-1">
                     {section.title && (
-                      <p className={`text-overline px-3 pb-1.5 pt-1 ${isSidebarCollapsed ? 'sr-only' : ''}`}>
+                      <p className={`text-caption font-semibold px-3 pb-1 pt-2 ${isSidebarCollapsed ? 'sr-only' : ''}`} style={{ color: 'var(--text-muted)' }}>
                         {section.title}
                       </p>
                     )}
@@ -549,8 +549,12 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <DashboardDataProvider>
-      <DashboardShell>{children}</DashboardShell>
-    </DashboardDataProvider>
+    // reducedMotion="user": every Framer Motion animation in the product
+    // follows the visitor's prefers-reduced-motion setting.
+    <MotionConfig reducedMotion="user">
+      <DashboardDataProvider>
+        <DashboardShell>{children}</DashboardShell>
+      </DashboardDataProvider>
+    </MotionConfig>
   );
 }

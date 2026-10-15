@@ -8,6 +8,7 @@ import { Reveal } from '@/components/ui/Reveal';
 import { apiFetch, brandFetch } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
+import { platformLabel } from '@/lib/platform';
 import TikTokPostSettings, { type TikTokPanelState } from '@/components/tiktok/TikTokPostSettings';
 import {
   CheckCircle2,
@@ -356,7 +357,9 @@ export default function ApprovalQueuePage() {
         </div>
       )}
 
-      {/* Tabs Bar */}
+      {/* Comment replies arrive only from Instagram webhooks, and approving one does not
+          send it yet; the tab stays hidden while Instagram is off (V1 is TikTok-first). */}
+      {INSTAGRAM_ENABLED && (
       <div className="flex flex-wrap items-center gap-2 border-b pb-3" style={{ borderColor: 'var(--card-border)' }}>
         <button
           aria-pressed={activeTab === 'posts'}
@@ -367,7 +370,7 @@ export default function ApprovalQueuePage() {
             : { color: 'var(--text-muted)', borderColor: 'transparent' }}
         >
           <Send className="h-3.5 w-3.5" />
-          <span>Pending Posts ({posts.length})</span>
+          <span>Posts ({posts.length})</span>
         </button>
 
         <button
@@ -382,8 +385,9 @@ export default function ApprovalQueuePage() {
           <span>AI Comment Replies</span>
         </button>
       </div>
+      )}
 
-      {activeTab === 'replies' ? (
+      {INSTAGRAM_ENABLED && activeTab === 'replies' ? (
         <PendingRepliesList />
       ) : loadError ? (
         <div role="alert" className="py-8 space-y-4"><p>{loadError}</p><button className="btn-secondary touch-target px-4" onClick={() => { setLoading(true); void loadPosts(); }}>Retry queue</button></div>
@@ -433,14 +437,14 @@ export default function ApprovalQueuePage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2.5">
-                      <span className="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-xs font-bold flex items-center space-x-1">
-                        <Video className="h-3.5 w-3.5" />
-                        <span>TikTok</span>
+                      <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold border" style={{ background: 'var(--surface-recessed)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}>
+                        <Video className="h-3.5 w-3.5" aria-hidden />
+                        <span>{platformLabel(platform)}</span>
                       </span>
 
                       <span className="text-xs font-semibold flex items-center space-x-1" style={{ color: 'var(--text-secondary)' }}>
                         <Calendar className="h-3 w-3" />
-                        <span>Scheduled: {scheduledLabel}</span>
+                        <span>Planned for {scheduledLabel}</span>
                       </span>
                     </div>
 
@@ -448,11 +452,12 @@ export default function ApprovalQueuePage() {
                       {!isEditing && (
                         <button
                           onClick={() => startEdit(post)}
-                          className="p-1.5 rounded-lg border text-xs font-semibold transition hover:border-amber-400"
-                          style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }}
-                          title="Edit Post"
+                          className="touch-target inline-flex items-center gap-1.5 px-3 rounded-[var(--radius-md)] border text-xs font-semibold transition-colors hover:border-[var(--border-interactive)]"
+                          style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}
+                          aria-label="Edit post"
                         >
-                          <Edit3 className="h-3.5 w-3.5 text-amber-400" />
+                          <Edit3 className="h-3.5 w-3.5" aria-hidden />
+                          <span>Edit</span>
                         </button>
                       )}
                     </div>
@@ -471,10 +476,10 @@ export default function ApprovalQueuePage() {
                         .map((m, i) =>
                           m.asset.blobUrl ? (
                             m.asset.mimeType?.startsWith('video') ? (
-                              <video key={i} src={m.asset.blobUrl} muted className="h-16 w-16 rounded-lg object-cover border shrink-0" style={{ borderColor: 'var(--card-border)' }} />
+                              <video key={i} src={m.asset.blobUrl} muted preload="metadata" className="h-32 w-[72px] rounded-[var(--radius-md)] object-cover border shrink-0" style={{ borderColor: 'var(--card-border)' }} />
                             ) : (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img key={i} src={m.asset.blobUrl} alt={`Image ${i + 1}`} className="h-16 w-16 rounded-lg object-cover border shrink-0" style={{ borderColor: 'var(--card-border)' }} />
+                              <img key={i} src={m.asset.blobUrl} alt={`Image ${i + 1}`} className="h-32 w-[72px] rounded-[var(--radius-md)] object-cover border shrink-0" style={{ borderColor: 'var(--card-border)' }} />
                             )
                           ) : null,
                         )}

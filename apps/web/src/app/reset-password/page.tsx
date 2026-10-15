@@ -112,7 +112,7 @@ function ResetPasswordContent() {
             )}
 
             <div className="space-y-1.5">
-              <label className="text-overline block">New Password</label>
+              <label className="text-overline block">New password</label>
               <div className="relative flex items-center">
                 <span className="absolute left-3.5 flex items-center pointer-events-none" style={{ color: 'var(--text-muted)' }}>
                   <Lock className="h-4 w-4" />

@@ -29,21 +29,6 @@ import {
 
 type ApprovalMode = 'MANUAL' | 'AUTO';
 
-/**
- * Emoji is kept separate from the label (it used to be baked into one
- * string) so each persona can render as a real card with its own icon slot
- * and title, and so the selected persona can explain what picking it
- * actually changes. `tone` is the value sent to the API and must not change.
- */
-const PERSONAS = [
-  { emoji: '👗', label: 'Fashion Designer', tone: 'Fashion Designer', effect: 'fashion-focused vocabulary, styling angles and trend-led hashtags' },
-  { emoji: '🛍️', label: 'Small Business Owner', tone: 'Small Business', effect: 'approachable, community-minded language and local discovery hashtags' },
-  { emoji: '🍽️', label: 'Restaurant / Bistro', tone: 'Restaurant', effect: 'appetite-led descriptions, menu framing and food discovery hashtags' },
-  { emoji: '🏡', label: 'Real Estate & Realty', tone: 'Real Estate', effect: 'property-led detail, location framing and buyer-intent hashtags' },
-  { emoji: '💄', label: 'Beauty & Skincare', tone: 'Beauty', effect: 'results-led language, routine framing and beauty discovery hashtags' },
-  { emoji: '💪', label: 'Fitness & Health', tone: 'Fitness', effect: 'motivational language, progress framing and fitness community hashtags' },
-];
-
 interface BusinessBrain {
   businessDescription: string | null;
   targetAudience: string | null;
@@ -187,7 +172,7 @@ function postLimitReachedMessage(billing: BillingSummary): string {
 
 type SettingsTabId = 'publishing' | 'brain' | 'billing' | 'profile' | 'help';
 const SETTINGS_TABS: { id: SettingsTabId; label: string; icon: React.ElementType }[] = [
-  { id: 'publishing', label: 'Approval & Persona', icon: Zap },
+  { id: 'publishing', label: 'Publishing', icon: Zap },
   { id: 'brain', label: 'Business Brain', icon: Brain },
   { id: 'billing', label: 'Billing & Plan', icon: CreditCard },
   { id: 'profile', label: 'Profile', icon: User },
@@ -452,26 +437,6 @@ export default function SettingsPage() {
     }
   };
 
-  const handleTogglePublishingMode = async (mode: ApprovalMode) => {
-    setApprovalModeState(mode);
-    try {
-      await brandFetch('/engine/approval-mode', { method: 'PATCH', body: JSON.stringify({ approvalMode: mode }) });
-      flash(`Approval mode updated to ${mode === 'AUTO' ? 'Auto Approval' : 'Manual Approval'}.`);
-    } catch (e: any) {
-      flash(e.message || 'Could not update approval mode.');
-    }
-  };
-
-  const handlePersonaSelect = async (tone: string) => {
-    setGlobalPersona(tone);
-    try {
-      await brandFetch('/engine/config', { method: 'PATCH', body: JSON.stringify({ defaultTone: tone }) });
-      flash('Persona updated.');
-    } catch (e: any) {
-      flash(e.message || 'Could not update persona.');
-    }
-  };
-
   if (loadError) return <section className="p-6 space-y-4"><h1 className="text-h1">Settings</h1><p role="alert">Your settings could not be loaded. No saved brand details have been changed.</p><button className="btn-secondary touch-target px-4" onClick={() => setRetrySettings((value) => value + 1)}>Retry settings</button></section>;
 
   if (loading) {
@@ -487,7 +452,7 @@ export default function SettingsPage() {
     <div className="page-shell space-y-6">
       <div>
         <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Settings</h1>
-        <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>Approval mode, brand persona, and your account.</p>
+        <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>Your brand knowledge, plan, profile and help.</p>
       </div>
 
       <AnimatePresence>
@@ -585,127 +550,31 @@ export default function SettingsPage() {
       </div>
 
       {activeTab === 'publishing' && (
-        <div className="space-y-6">
-          <div className="exec-card card-pad space-y-5">
-            <div>
-              <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Approval Mode</h3>
-              <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>Control whether Oyinca-prepared posts require your review before publishing.</p>
-            </div>
-
-            {/* Two real choice cards rather than compressed rows: the title
-                gets its own line at a readable weight, the description sits
-                a clear step below it, and the selected state is a ring plus
-                a labelled dot instead of a bare 8px pip. Stacks on mobile. */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" role="radiogroup" aria-label="Approval mode">
-              {([
-                {
-                  mode: 'MANUAL' as const,
-                  title: 'Manual Approval',
-                  hint: 'Default',
-                  desc: 'Review every post before it goes live. Posts wait in your Approval Queue.',
-                  accent: 'var(--accent-success)',
-                  subtle: 'var(--accent-success-subtle)',
-                },
-                {
-                  mode: 'AUTO' as const,
-                  title: 'Auto Approval',
-                  hint: null,
-                  desc: 'Oyinca publishes automatically during AI-selected peak engagement windows. TikTok posts still need your one-tap OK, which TikTok requires.',
-                  accent: 'var(--accent-warning)',
-                  subtle: 'var(--accent-warning-subtle)',
-                },
-              ]).map((opt) => {
-                const active = approvalMode === opt.mode;
-                return (
-                  <button
-                    key={opt.mode}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => handleTogglePublishingMode(opt.mode)}
-                    className="text-left p-5 rounded-[var(--radius-lg)] border transition-all duration-200 h-full flex flex-col"
-                    style={active
-                      ? { borderColor: opt.accent, backgroundColor: opt.subtle, boxShadow: `0 0 0 1px ${opt.accent}` }
-                      : { borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)' }}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="text-body font-bold" style={{ color: 'var(--text-primary)' }}>
-                        {opt.title}
-                      </span>
-                      <span
-                        className="h-4 w-4 shrink-0 mt-0.5 rounded-full border-2 flex items-center justify-center"
-                        style={{ borderColor: active ? opt.accent : 'var(--card-border)' }}
-                      >
-                        {active && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: opt.accent }} />}
-                      </span>
-                    </div>
-                    {opt.hint && (
-                      <span className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>{opt.hint}</span>
-                    )}
-                    <p className="text-body-sm leading-relaxed mt-2.5" style={{ color: 'var(--text-secondary)' }}>
-                      {opt.desc}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+        // Publishing mode, brand persona and posting schedule have one home:
+        // the Autopilot page. Two editable copies of the same settings (with
+        // different names and option lists) confused which one applied.
+        <div className="exec-card card-pad space-y-4">
+          <div>
+            <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Publishing</h3>
+            <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+              Approval mode, brand persona and posting schedule are set on the Autopilot page.
+            </p>
           </div>
-
-          <div className="exec-card card-pad space-y-5">
-            <div>
-              <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Brand Persona</h3>
-              <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>Sets the tone, vocabulary, and hashtags Oyinca uses when writing captions.</p>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="surface-tile p-4">
+              <dt className="text-caption" style={{ color: 'var(--text-muted)' }}>Approval</dt>
+              <dd className="text-body-sm font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>
+                {approvalMode === 'AUTO' ? 'Autopilot (TikTok posts still need your OK)' : 'You approve every post'}
+              </dd>
             </div>
-
-            {/* 1 col mobile / 2 tablet / 3 desktop, each a comfortably
-                tappable card with a dedicated icon slot rather than a
-                compact text pill. */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" role="radiogroup" aria-label="Brand persona">
-              {PERSONAS.map((persona) => {
-                const active = globalPersona === persona.tone;
-                return (
-                  <button
-                    key={persona.tone}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => handlePersonaSelect(persona.tone)}
-                    className="flex items-center gap-3 p-4 rounded-[var(--radius-lg)] border transition-all duration-200 text-left touch-target"
-                    style={active
-                      ? { borderColor: 'var(--accent-secondary)', backgroundColor: 'var(--accent-secondary-subtle)', boxShadow: '0 0 0 1px var(--accent-secondary)' }
-                      : { borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)' }}
-                  >
-                    <span className="text-lg leading-none shrink-0" aria-hidden="true">{persona.emoji}</span>
-                    <span
-                      className="text-body-sm font-bold leading-snug"
-                      style={{ color: active ? 'var(--accent-secondary)' : 'var(--text-primary)' }}
-                    >
-                      {persona.label}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="surface-tile p-4">
+              <dt className="text-caption" style={{ color: 'var(--text-muted)' }}>Brand persona</dt>
+              <dd className="text-body-sm font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>{globalPersona || 'Not set'}</dd>
             </div>
-
-            {/* Tells the user what the choice actually does, so the persona
-                reads as a real AI configuration rather than a cosmetic tag. */}
-            {(() => {
-              const selected = PERSONAS.find((p) => p.tone === globalPersona);
-              if (!selected) return null;
-              return (
-                <div
-                  className="flex items-start gap-2.5 p-3.5 rounded-[var(--radius-md)] border"
-                  style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)' }}
-                >
-                  <Wand2 className="h-4 w-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-secondary)' }} />
-                  <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{selected.label}</span>{' '}
-                    selected. Oyinca will use {selected.effect} when generating your posts.
-                  </p>
-                </div>
-              );
-            })()}
-          </div>
+          </dl>
+          <Link href="/dashboard/engine" className="btn-secondary touch-target inline-flex items-center gap-2 px-4 font-semibold">
+            Open Autopilot settings
+          </Link>
         </div>
       )}
 
@@ -1269,9 +1138,9 @@ export default function SettingsPage() {
         <div className="space-y-6">
         <div className="exec-card card-pad space-y-5">
           <div className="space-y-4">
-            <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Your Account</h3>
+            <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Your account</h3>
             <div>
-              <label className="block text-overline mb-2" style={{ color: 'var(--text-muted)' }}>Email Address</label>
+              <label className="block text-overline mb-2" style={{ color: 'var(--text-muted)' }}>Email address</label>
               <input
                 type="email"
                 value={userEmail}

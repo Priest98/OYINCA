@@ -42,7 +42,7 @@ export default function ScheduledPostsPage() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
-        title="Scheduled Posts"
+        title="Scheduled posts"
         subtitle="Everything Oyinca will publish automatically, in order."
         action={
           <Badge variant="purple">

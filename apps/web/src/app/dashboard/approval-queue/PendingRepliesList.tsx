@@ -135,7 +135,7 @@ export default function PendingRepliesList() {
             </div>
 
             <div className="mb-4">
-              <p className="text-overline mb-1">User Comment</p>
+              <p className="text-overline mb-1">User comment</p>
               <p className="text-body-sm italic border-l-2 pl-3 py-1" style={{ color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}>
                 &ldquo;{reply.originalCommentText}&rdquo;
               </p>

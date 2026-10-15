@@ -44,11 +44,13 @@ export default function CalendarInsights() {
 
   const categories = Object.entries(data.categoryCounts).sort((a, b) => b[1] - a[1]);
   const hasFlags = data.uncoveredPillars.length > 0 || data.backToBackRepeats.length > 0;
+  // Nothing to say: don't render an empty titled panel.
+  if (categories.length === 0 && !hasFlags) return null;
 
   return (
     <div className="exec-card card-pad space-y-3">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h3 className="text-overline" style={{ color: 'var(--text-muted)' }}>Content balance (next {data.windowDays} days)</h3>
+        <h3 className="text-body-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Content balance, next {data.windowDays} days</h3>
         <div className="flex flex-wrap gap-1.5">
           {categories.map(([cat, count]) => (
             <span
