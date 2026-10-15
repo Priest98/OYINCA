@@ -1,0 +1,36 @@
+name: CI
+# Unit/regression tests and type checks on every push and pull request.
+# Production deploys from a feature branch (not main), so this must not be
+# limited to main/master the way the Playwright workflow is.
+on:
+  push:
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        # Same install as playwright.yml (npm ci fails on the hosted runner).
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Generate Prisma client
+        run: npx prisma generate --schema apps/api/prisma/schema.prisma
+      - name: Validate Prisma schema
+        run: npx prisma validate --schema apps/api/prisma/schema.prisma
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+      - name: Regression tests
+        run: npm test
+      - name: API type check
+        run: npx tsc --noEmit -p apps/api/tsconfig.build.json
+      - name: Web type check
+        run: npx tsc --noEmit -p apps/web/tsconfig.json
