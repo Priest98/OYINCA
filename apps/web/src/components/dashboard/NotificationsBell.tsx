@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Modal from "@/components/ui/Modal";
 import {
-  Bell,
+  Inbox,
   CheckCircle2,
   XCircle,
   Clock,
@@ -135,20 +135,17 @@ export default function NotificationsBell() {
 
   return (
     <div className="relative" ref={containerRef}>
+      {/* In the island: an inbox, not a bell. The unread count rides on it. */}
       <button
         onClick={toggleOpen}
-        className="btn-icon-glass relative h-8 w-8 flex items-center justify-center touch-target"
-        style={{ color: "var(--text-primary)" }}
+        className="oy-island-btn relative"
         aria-label="Notifications"
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <Bell className="h-3.5 w-3.5" />
+        <Inbox className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span
-            className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[11px] font-bold flex items-center justify-center"
-            style={{ backgroundColor: "var(--accent-error)", color: "#fff" }}
-          >
+          <span className="oy-island-badge" aria-hidden="true">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}

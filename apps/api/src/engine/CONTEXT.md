@@ -20,6 +20,7 @@ Media upload/Drive sync → persisted `MediaAsset` → Brain analysis and bounde
 - Preserve originals while any sibling target is pending/failed or TikTok processing is asynchronous.
 - Media failures are classified (`media/media-failure.ts`, `ai-layer/util/classify-ai-error.ts`). Transient causes (provider overload, rate limit, timeout, unusable output) back off 2 then 10 minutes, up to three attempts; credential, quota, model, unsupported-media and configuration causes do not retry automatically. `MediaAsset.lastErrorMessage` stores the user message plus a credential-free provider reference, so failures stay diagnosable beyond the one-hour log retention.
 - Automatic retries also resume from the browser (`POST …/process?mode=auto`, from the upload list and Media Library) so recovery does not depend on the queue or schedules being available. The server checks due time, attempt limit, tenant and link state and never resets attempts; an explicit person's retry (no mode) does reset them.
+- A failed post can be retried (`POST …/posts/:id/retry`) or deleted (`DELETE …/posts/:id`, `EngineService.deleteFailedPost`). Delete accepts only FAILED posts with no target that published or is publishing. It checks and deletes in one transaction, guarded on status so a concurrent retry wins. Targets and logs cascade; the media stays in the library, unlinked, marked failed with no automatic resume, so the creator can prepare it again.
 
 ## Dangerous changes and tests
 

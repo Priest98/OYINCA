@@ -1286,6 +1286,43 @@ export class EngineService {
   }
 
   /**
+   * Deletes a post that failed to publish, at the creator's request.
+   * Only a FAILED post with no target that published or is publishing can be
+   * deleted, so nothing that may be live is ever removed from the record. The
+   * check and the delete share one transaction, and the delete is guarded on
+   * status, so a retry that started meanwhile wins. The post's targets and
+   * publishing logs go with it (cascade); its media stays in the library,
+   * unlinked and marked so the creator can prepare it again.
+   */
+  async deleteFailedPost(brandId: string, postId: string) {
+    const post = await this.getBrandPostOrThrow(brandId, postId);
+    if (post.status !== PostStatus.FAILED) {
+      throw new BadRequestException('Only posts that failed to publish can be deleted.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const live = await tx.postTarget.count({
+        where: { postId, status: { in: [TargetStatus.PUBLISHED, TargetStatus.PUBLISHING] } },
+      });
+      if (live > 0) {
+        throw new BadRequestException('Part of this post published or is publishing, so it cannot be deleted. Check your account first.');
+      }
+      const media = await tx.postMedia.findMany({ where: { postId }, select: { assetId: true } });
+      const deleted = await tx.post.deleteMany({ where: { id: postId, brandId, status: PostStatus.FAILED } });
+      if (deleted.count === 0) {
+        throw new BadRequestException('This post changed while deleting. Refresh and try again.');
+      }
+      if (media.length > 0) {
+        await tx.mediaAsset.updateMany({
+          where: { id: { in: media.map((m) => m.assetId) }, brandId, linkedPostId: postId },
+          data: { linkedPostId: null, status: MediaStatus.FAILED, processingNextAttemptAt: null, lastErrorMessage: 'Its post was deleted. Retry to prepare a new post.' },
+        });
+      }
+    });
+    await this.logEvent(brandId, EngineEventType.POST_REJECTED, { postId, message: 'Failed post deleted.' });
+    return { deleted: true, id: postId };
+  }
+
+  /**
    * Manually retries a permanently FAILED post: resets its failed targets
    * back to PENDING and republishes immediately, rather than waiting for
    * the next /api/cron/publish-due pass.

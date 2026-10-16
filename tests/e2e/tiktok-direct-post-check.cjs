@@ -108,6 +108,8 @@ const bootstrap = {
           throw new Error(`Unexpected approve body: ${JSON.stringify(approveBody)}`);
         }
         // The approved choices are kept for "Same as last time" (privacy + interactions only).
+        // written once the approve response returns
+        await expect.poll(() => page.evaluate(() => localStorage.getItem('oy:tiktok-last:acc-1'))).not.toBeNull();
         const stored = await page.evaluate(() => localStorage.getItem('oy:tiktok-last:acc-1'));
         if (!stored || JSON.parse(stored).privacyLevel !== 'PUBLIC_TO_EVERYONE') throw new Error(`Last choices not stored: ${stored}`);
         if (errors.length) throw new Error(`Page errors: ${errors.join(' | ')}`);

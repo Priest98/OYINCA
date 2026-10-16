@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, RotateCcw } from "lucide-react";
+import { AlertTriangle, RotateCcw, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { listItemExit } from "@/lib/motion";
 import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
 import { brandFetch } from "@/lib/api";
 import { platformLabel } from "@/lib/platform";
 
@@ -21,13 +22,16 @@ interface FailedPost {
 const RECENT_MS = 14 * 24 * 3600 * 1000;
 
 /**
- * Posts that did not publish, with the reason and a Retry action. Retrying
- * calls the existing POST /posts/:id/retry (preflight, then publish now).
+ * Posts that did not publish, with the reason and two actions: Retry calls
+ * POST /posts/:id/retry (preflight, then publish now); Delete asks first, then
+ * calls DELETE /posts/:id, which the server allows only for failed posts with
+ * nothing published. The media stays in the library.
  */
 export default function FailedPosts({ variant = "section", onChange }: { variant?: "section" | "compact"; onChange?: () => void }) {
   const [posts, setPosts] = useState<FailedPost[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [messages, setMessages] = useState<Record<string, { tone: "ok" | "error"; text: string }>>({});
+  const [confirming, setConfirming] = useState<FailedPost | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -60,6 +64,22 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
     }
   };
 
+  const remove = async (post: FailedPost) => {
+    setConfirming(null);
+    setBusy(post.id);
+    setMessages((m) => ({ ...m, [post.id]: undefined as never }));
+    try {
+      await brandFetch(`/posts/${post.id}`, { method: "DELETE" });
+      // leaves only after the server confirmed the delete
+      setPosts((p) => p?.filter((x) => x.id !== post.id) ?? null);
+      onChange?.();
+    } catch (e) {
+      setMessages((m) => ({ ...m, [post.id]: { tone: "error", text: e instanceof Error ? e.message : "Delete failed. Try again in a moment." } }));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (!posts || posts.length === 0) return null;
 
   return (
@@ -71,7 +91,7 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
             {posts.length === 1 ? "1 post didn't publish" : `${posts.length} posts didn't publish`}
           </h2>
           <p className="text-body-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-            Fix the reason shown, then retry. If a post may already be live, check your account first.
+            Fix the reason shown, then retry, or delete the post. If a post may already be live, check your account first.
           </p>
         </div>
       </div>
@@ -102,14 +122,45 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
                   )}
                 </div>
               </div>
-              <Button variant="secondary" size="sm" loading={busy === post.id} disabled={!!busy} icon={<RotateCcw className="h-4 w-4" />} onClick={() => void retry(post.id)} className="shrink-0 self-start sm:self-center">
-                Retry
-              </Button>
+              <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                <Button variant="secondary" size="sm" loading={busy === post.id} disabled={!!busy} icon={<RotateCcw className="h-4 w-4" />} onClick={() => void retry(post.id)}>
+                  Retry
+                </Button>
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  onClick={() => setConfirming(post)}
+                  aria-label={`Delete post: ${post.caption || "Untitled post"}`}
+                  className="touch-target inline-flex items-center justify-center gap-1.5 px-3 rounded-[var(--radius-md)] text-body-sm font-semibold disabled:opacity-50"
+                  style={{ color: "var(--accent-error)" }}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  <span>Delete</span>
+                </button>
+              </div>
             </motion.li>
           );
         })}
         </AnimatePresence>
       </ul>
+
+      <Modal open={!!confirming} onClose={() => setConfirming(null)} title="Delete this post?" maxWidth="440px">
+        <p className="text-body-sm" style={{ color: "var(--text-secondary)" }}>
+          &ldquo;{confirming?.caption || "Untitled post"}&rdquo; will be removed from Oyinca. Its media stays in your library. This can&rsquo;t be undone.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <Button variant="secondary" size="sm" onClick={() => setConfirming(null)}>Cancel</Button>
+          <button
+            type="button"
+            onClick={() => confirming && void remove(confirming)}
+            className="touch-target inline-flex items-center justify-center gap-1.5 px-4 rounded-[var(--radius-md)] text-body-sm font-semibold"
+            style={{ background: "var(--accent-error)", color: "var(--text-on-accent)" }}
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            Delete post
+          </button>
+        </div>
+      </Modal>
     </section>
   );
 }

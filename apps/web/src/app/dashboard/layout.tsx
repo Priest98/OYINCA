@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { Logo } from '@/components/logo';
+import { Logo, Monogram } from '@/components/logo';
 import {
   LayoutDashboard,
   Zap,
@@ -251,67 +251,38 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
     >
       <ProActivationModal />
-      <NotificationIsland />
       {/* the sculpted sage wall the panels rest on (static image, see scripts/sculpture) */}
       <div className="oy-wall" aria-hidden="true" />
 
-      {/* ── 1. Floating "Dynamic Island" Top Navigation ──
-          Same floating glass-pill language as the landing page's Nav.tsx:
-          rounded-full, inset margins, blur/border/shadow, and a tightened
-          shadow/padding once the page scrolls. */}
-      <header
-        className="h-16 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40 border-b"
-        style={{
-          backgroundColor: 'var(--surface-panel)',
-          backgroundImage: 'var(--panel-fill)',
-          borderColor: 'var(--border-subtle)',
-          boxShadow: 'var(--panel-sheen), var(--elevation-1)',
-        }}
-      >
-        {/* Left: Logo & Mobile Toggle */}
-        <div className="flex items-center space-x-3 sm:space-x-4">
-          {/* lg:hidden, not md:hidden. The sidebar below is `hidden lg:block`,
-              so anything hidden at md left tablets (768-1023px, e.g. iPad
-              portrait) with no navigation at all: no sidebar, no drawer
-              trigger, no bottom bar. Every mobile nav affordance now shares
-              the sidebar's lg breakpoint so exactly one of the two is always
-              present. */}
-          <button
-            onClick={() => setIsMobileOpen(true)}
-            className="btn-icon-glass lg:hidden h-11 w-11 items-center justify-center"
-            style={{ color: 'var(--text-secondary)' }}
-            aria-label="Open navigation menu"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-
-          <Link href="/dashboard" onPointerEnter={() => prefetchRoute('/dashboard')} onFocus={() => prefetchRoute('/dashboard')} className="flex items-center space-x-2">
-            <Logo variant="full" className="h-7" />
-          </Link>
-
-          {/* Renders only when the workspace has more than one client, so
-              the current client is never ambiguous on Agency and never
-              clutters Free/Pro. */}
-          <ClientSwitcher />
-        </div>
-
-        {/* Right Utility Actions */}
-        <div className="flex items-center space-x-2">
-          {/* Notifications */}
-          <NotificationsBell />
-
-          {/* Theme Toggle Button */}
-          <button
-            onClick={toggleTheme}
-            className="btn-icon-glass h-9 w-9 flex items-center justify-center touch-target"
-            style={{ color: 'var(--text-primary)' }}
-            title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          >
-            {isDarkMode ? <Sun className="h-3.5 w-3.5" style={{ color: 'var(--accent-warning)' }} /> : <Moon className="h-3.5 w-3.5" style={{ color: 'var(--accent-secondary)' }} />}
-          </button>
-
-        </div>
-      </header>
+      {/* ── 1. The header is a Dynamic Island ──
+          One black pill at the top centre holds the brand, the menu,
+          notifications and the theme switch, and morphs open in place the
+          moment a real engine event arrives (NotificationIsland). */}
+      <NotificationIsland aside={<ClientSwitcher />}>
+        {/* lg:hidden matches the sidebar's breakpoint, so exactly one of the
+            drawer trigger and the sidebar is always present. */}
+        <button
+          onClick={() => setIsMobileOpen(true)}
+          className="oy-island-btn lg:hidden"
+          aria-label="Open navigation menu"
+        >
+          <Menu className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <Link href="/dashboard" onPointerEnter={() => prefetchRoute('/dashboard')} onFocus={() => prefetchRoute('/dashboard')} className="oy-island-brand" aria-label="Oyinca home">
+          <Monogram className="h-7 w-7" aria-hidden="true" />
+          <span translate="no">OYINCA</span>
+        </Link>
+        <span className="oy-island-spacer" aria-hidden="true" />
+        <NotificationsBell />
+        <button
+          onClick={toggleTheme}
+          className="oy-island-btn"
+          aria-label={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+        >
+          {isDarkMode ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+        </button>
+      </NotificationIsland>
 
       {/* ── Native Mobile Drawer ── */}
       <AnimatePresence>

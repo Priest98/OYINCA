@@ -1,4 +1,4 @@
-import { Controller, Post, Patch, Get, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Post, Patch, Get, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
 import { PostsService } from './posts.service';
@@ -113,6 +113,12 @@ export class PostsController {
   @Post(':postId/retry')
   async retryPost(@Param('brandId') brandId: string, @Param('postId') postId: string) {
     return this.engineService.retryPost(brandId, postId);
+  }
+
+  /** Deletes a post that failed to publish (FAILED only; see EngineService.deleteFailedPost). */
+  @Delete(':postId')
+  async deleteFailedPost(@Param('brandId') brandId: string, @Param('postId') postId: string) {
+    return this.engineService.deleteFailedPost(brandId, postId);
   }
 
   @Patch(':postId')

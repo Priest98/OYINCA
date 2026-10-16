@@ -537,42 +537,57 @@ input, select, textarea {
   --color-teal-300: var(--accent-secondary); --color-teal-400: var(--accent-secondary); --color-teal-500: var(--accent-secondary); --color-teal-600: var(--accent-secondary); --color-teal-700: var(--accent-secondary);
 }
 
-/* ============================ Notification island ============================
-   Live activity drops from the top centre as a black Dynamic Island: a small
-   pill first, then it springs open with the news (iOS sheet curve), holds,
-   and settles away. Black in both themes, as on the device. */
-.oy-island-host {
-  position: fixed; left: 50%; top: max(8px, env(safe-area-inset-top)); z-index: 70;
-  transform: translateX(-50%); pointer-events: none;
+/* ============================ Dynamic Island header ============================
+   The dashboard header is one black pill at the top centre (NotificationIsland).
+   At rest it holds the brand, menu, notifications and theme; when a real event
+   arrives it morphs open in place (Framer layout spring), then settles back. */
+.oy-island-row {
+  position: sticky; top: 0; z-index: 40; display: flex; justify-content: center; align-items: center; gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) 12px 6px; pointer-events: none;
 }
+.oy-island-row > * { pointer-events: auto; }
+.oy-island-host { display: flex; justify-content: center; min-width: 0; max-width: 100%; }
 .oy-island {
-  --island-ease: cubic-bezier(0.32, 0.72, 0, 1);
-  display: flex; align-items: center; gap: 12px; overflow: hidden; text-align: left;
-  width: 124px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 22px;
-  background: #000; color: #fff; cursor: pointer; pointer-events: auto;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 14px 34px -12px rgba(0, 0, 0, 0.6);
-  transform: translateY(-160%) scale(0.7); opacity: 0;
-  transition: transform 420ms var(--island-ease), opacity 260ms ease, width 480ms var(--island-ease), min-height 480ms var(--island-ease), border-radius 480ms var(--island-ease), padding 480ms var(--island-ease);
+  display: flex; align-items: center; overflow: hidden; min-height: 52px; max-width: calc(100vw - 24px);
+  background: #000; color: #fff;
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06) inset;
 }
-.oy-island-host[data-phase="pill"] .oy-island, .oy-island-host[data-phase="open"] .oy-island { transform: none; opacity: 1; }
-.oy-island-host[data-phase="open"] .oy-island { width: min(calc(100vw - 24px), 400px); min-height: 62px; padding: 10px 14px 10px 12px; border-radius: 31px; }
-.oy-island > * { opacity: 0; transition: opacity 180ms ease; }
-.oy-island-host[data-phase="open"] .oy-island > * { opacity: 1; transition-delay: 160ms; }
-.oy-island:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.oy-island-rest { display: flex; align-items: center; gap: 4px; padding: 4px 6px; min-width: min(300px, calc(100vw - 24px)); }
+.oy-island-spacer { flex: 1; min-width: 12px; }
+.oy-island-brand {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px 0 4px; border-radius: 999px;
+  color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; letter-spacing: 0.18em;
+}
+.oy-island-btn {
+  position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0;
+  border-radius: 50%; color: rgba(255, 255, 255, 0.86); background: transparent; border: 0; cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.oy-island-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+/* the drawer trigger shares the sidebar's breakpoint (unlayered CSS outranks the lg:hidden utility) */
+@media (min-width: 1024px) { .oy-island-btn.lg\:hidden { display: none; } }
+.oy-island-badge {
+  position: absolute; top: 6px; right: 5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+  display: grid; place-items: center; font-size: 11px; font-weight: 700; line-height: 1;
+  background: var(--accent-warm, #C98552); color: #000; box-shadow: 0 0 0 2px #000;
+}
+.oy-island :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.oy-island-news {
+  display: flex; align-items: center; gap: 12px; width: min(calc(100vw - 24px), 420px); min-height: 64px;
+  padding: 10px 12px 10px 10px; border: 0; background: transparent; color: #fff; text-align: left; cursor: pointer;
+}
 .oy-island-icon {
-  flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: #fff;
+  flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff;
   background: radial-gradient(circle at 35% 30%, #EBC29A, var(--accent-warm, #C98552) 55%, var(--accent-warm-deep, #9C5634));
 }
 .oy-island[data-tone="live"] .oy-island-icon { background: radial-gradient(circle at 35% 30%, #8FE0B8, #2F8A5F 70%); }
 .oy-island[data-tone="failed"] .oy-island-icon { background: radial-gradient(circle at 35% 30%, #F5A79C, #B42318 70%); }
 .oy-island[data-tone="scheduled"] .oy-island-icon { background: radial-gradient(circle at 35% 30%, #B9D3C9, #4F7468 70%); }
 .oy-island-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.oy-island-title { font-size: 14px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.oy-island-detail { font-size: 12.5px; line-height: 1.35; color: rgba(255, 255, 255, 0.66); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.oy-island-open { flex-shrink: 0; font-size: 12.5px; font-weight: 600; color: #000; background: #fff; border-radius: 999px; padding: 6px 12px; }
-@media (prefers-reduced-motion: reduce) {
-  .oy-island, .oy-island > * { transition: opacity 120ms linear; transform: none; }
-}
+.oy-island-title { font-size: 14.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oy-island-detail { font-size: 12.5px; line-height: 1.35; color: rgba(255, 255, 255, 0.68); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.oy-island-open { flex-shrink: 0; font-size: 12.5px; font-weight: 600; color: #000; background: #fff; border-radius: 999px; padding: 7px 13px; }
+@media (max-width: 380px) { .oy-island-brand span { display: none; } }
 
 /* ============================ Feedback motion ============================
    Press: a small, immediate settle on every primary/secondary control so a
