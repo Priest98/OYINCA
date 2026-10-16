@@ -18,6 +18,10 @@ The synthesis weights the references as requested: Runway 35%, Apple 20%, Superh
 
 Acquisition uses full-bleed art, strong crops, the display serif, broad section rhythm, and restrained staged motion. Product surfaces use the sans face, opaque panels, compact rhythm, tabular numerals, and immediate feedback. Auth and onboarding bridge the modes: one branded visual field beside a simple, focused form.
 
+## Brand mark
+
+The mark is the Latch (`apps/web/src/components/logo.tsx`): an open cream ring on a slate tile (#2E3D37) with a terracotta dot (#C98552) sitting in the ring's gap. It means the loop only closes when the creator approves. Use the tile as the app icon and favicon; on light ground the ring is slate, on dark it is cream; the one-colour version drops the terracotta. Wordmark: OYINCA in the sans face, extra bold, tracked 0.18em. Rasters: `public/icon.svg`, `public/apple-icon.png`, `public/app-icon.jpg`, `src/app/favicon.ico`.
+
 ## Tokens
 
 The implementation source is `apps/web/src/styles/tokens.css` and the shared motion/spacing block in `apps/web/src/app/globals.css`.
