@@ -78,7 +78,7 @@ export default function ProActivationModal() {
       <div className="space-y-6">
             <div className="space-y-2">
               <span
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
                 style={{ backgroundColor: 'var(--accent-secondary-subtle)', color: 'var(--accent-secondary)' }}
               >
                 <Gem className="h-3 w-3" />

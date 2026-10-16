@@ -34,7 +34,7 @@ export default function LockedFeature({ title, description, requiredPlan = 'PRO'
           <p className="text-body-sm mt-1.5 max-w-md" style={{ color: 'var(--text-secondary)' }}>{description}</p>
         </div>
         <span
-          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider"
+          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
           style={{ backgroundColor: 'var(--accent-warning-subtle)', color: 'var(--accent-warning)' }}
         >
           <Lock className="h-3 w-3" />

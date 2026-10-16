@@ -587,7 +587,7 @@ export default function ApprovalQueuePage() {
                           ) : null,
                         )}
                       {post.postType === 'CAROUSEL' && (
-                        <span className="text-[10px] font-bold px-2 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">
+                        <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">
                           Carousel · {post.media.length} items
                         </span>
                       )}
@@ -600,7 +600,7 @@ export default function ApprovalQueuePage() {
                   {isEditing ? (
                     <div className="space-y-4 pt-2">
                       <div className="space-y-1.5">
-                        <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Caption</label>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Caption</label>
                         <textarea
                           rows={4}
                           aria-label="Caption" value={editCaption}
@@ -612,7 +612,7 @@ export default function ApprovalQueuePage() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Hashtags</label>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Hashtags</label>
                           <input
                             type="text"
                             aria-label="Hashtags" value={editHashtags}
@@ -623,7 +623,7 @@ export default function ApprovalQueuePage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Call To Action</label>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Call To Action</label>
                           <input
                             type="text"
                             aria-label="Call to action" value={editCta}
@@ -636,7 +636,7 @@ export default function ApprovalQueuePage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Target Platform(s)</label>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Target Platform(s)</label>
                         <div className="flex items-center gap-2">
                           {EDITABLE_PLATFORMS.map(({ platform: p, label, icon: Icon }) => {
                             const connected = !!accountFor(p);
@@ -655,7 +655,7 @@ export default function ApprovalQueuePage() {
                               >
                                 <Icon className="h-3.5 w-3.5" />
                                 <span>{label}</span>
-                                {!connected && <span className="text-[9px] opacity-70">(not connected)</span>}
+                                {!connected && <span className="text-[11px] opacity-70">(not connected)</span>}
                               </button>
                             );
                           })}
@@ -664,7 +664,7 @@ export default function ApprovalQueuePage() {
 
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Publish Date</label>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Publish Date</label>
                           <input
                             type="date"
                             aria-label="Publish date" value={editDate}
@@ -674,7 +674,7 @@ export default function ApprovalQueuePage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Publish Time</label>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Publish Time</label>
                           <input
                             type="time"
                             aria-label="Publish time" value={editTime}

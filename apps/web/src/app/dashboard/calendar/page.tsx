@@ -318,7 +318,7 @@ export default function CalendarPage() {
                 }}
               >
                 <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wide" style={{ color: isToday ? 'var(--accent-secondary)' : 'var(--text-muted)' }}>
+                  <span className="text-[11px] font-bold uppercase tracking-wide" style={{ color: isToday ? 'var(--accent-secondary)' : 'var(--text-muted)' }}>
                     {day.toLocaleDateString(undefined, { weekday: 'short' })}
                   </span>
                   <span className="text-xs font-extrabold" style={{ color: isToday ? 'var(--accent-secondary)' : 'var(--text-primary)' }}>
@@ -327,7 +327,7 @@ export default function CalendarPage() {
                 </div>
 
                 {dayPosts.length === 0 ? (
-                  <div className="py-6 text-center text-[10px]" style={{ color: 'var(--text-muted)' }}>No posts</div>
+                  <div className="py-6 text-center text-[11px]" style={{ color: 'var(--text-muted)' }}>No posts</div>
                 ) : (
                   dayPosts.map((post) => {
                     const draggable = post.status === 'SCHEDULED' || post.status === 'NEEDS_APPROVAL';
@@ -349,7 +349,7 @@ export default function CalendarPage() {
                         onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--card-border)'; e.currentTarget.style.boxShadow = 'var(--elevation-1)'; }}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${STATUS_COLOR[post.status]}`}>
+                          <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded border ${STATUS_COLOR[post.status]}`}>
                             {STATUS_LABEL[post.status]}
                           </span>
                           {draggable && <GripVertical className="h-3 w-3 shrink-0" style={{ color: 'var(--text-muted)' }} />}
@@ -364,7 +364,7 @@ export default function CalendarPage() {
                               {isVideo ? <Video className="h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} /> : <ImageIcon className="h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} />}
                             </div>
                           )}
-                          <p className="text-[10px] leading-snug line-clamp-2" style={{ color: 'var(--text-primary)' }}>{post.caption}</p>
+                          <p className="text-[11px] leading-snug line-clamp-2" style={{ color: 'var(--text-primary)' }}>{post.caption}</p>
                         </div>
 
                         <div className="flex items-center justify-between">
@@ -373,7 +373,7 @@ export default function CalendarPage() {
                               <Video key={t.platform} className="h-3 w-3 text-cyan-400" />
                             ))}
                           </div>
-                          <span className="text-[9px] font-mono" style={{ color: 'var(--text-muted)' }}>{timeLabel}</span>
+                          <span className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>{timeLabel}</span>
                         </div>
                       </button>
                     );
@@ -390,7 +390,7 @@ export default function CalendarPage() {
         <Modal open={!!editPost} onClose={() => { if (!saving) closeEdit(); }} title="Review post" maxWidth="560px">
           <div className="space-y-4">
             {message && <p role="status" className="text-sm">{message}</p>}
-            <span className={`inline-block text-[10px] font-bold px-2 py-1 rounded border ${STATUS_COLOR[editPost.status]}`}>
+            <span className={`inline-block text-[11px] font-bold px-2 py-1 rounded border ${STATUS_COLOR[editPost.status]}`}>
               {STATUS_LABEL[editPost.status]}
             </span>
 

@@ -151,7 +151,7 @@ export default function TourOverlay({ step, stepIndex, totalSteps, onNext, onPre
 
           {/* Progress indicator */}
           <div className="space-y-1.5 pr-6">
-            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
               <span>Step {stepIndex + 1} of {totalSteps}</span>
             </div>
             <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--hover-surface)' }}>

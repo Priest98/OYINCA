@@ -207,7 +207,7 @@ function StageChecklist({ item }: { item: UploadItem }) {
         const reached = i <= currentIndex;
         const isCurrent = i === currentIndex && item.status === "processing";
         return (
-          <li key={stage} className="flex items-center space-x-1.5 text-[10px]">
+          <li key={stage} className="flex items-center space-x-1.5 text-[11px]">
             {reached && !isCurrent ? (
               <CheckCircle2 className="oy-stage-tick h-2.5 w-2.5 text-emerald-500 shrink-0" />
             ) : isCurrent ? (
@@ -560,7 +560,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
                     <button
                       onClick={() => retryProcessing(item)}
                       disabled={item.retrying}
-                      className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-[10px] flex items-center space-x-1 shrink-0 disabled:opacity-50"
+                      className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-[11px] flex items-center space-x-1 shrink-0 disabled:opacity-50"
                       title={item.assetId ? "Retry caption generation" : "Retry upload"}
                     >
                       <RotateCcw className="h-3 w-3" />

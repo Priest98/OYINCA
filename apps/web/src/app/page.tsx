@@ -127,6 +127,8 @@ export default function Home() {
       <Nav />
       <main id="main-content">
         <HomeHero />
+        {/* One continuous sheet rises over the hero and carries every section to the close. */}
+        <div className="ls-sheet">
         <Ledger />
         <Steps />
         <Control />
@@ -141,6 +143,7 @@ export default function Home() {
           <PricingSection />
         </Suspense>
         <FAQ />
+        </div>
         <Close />
       </main>
       <Footer />

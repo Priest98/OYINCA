@@ -77,7 +77,7 @@ function LockedIntelligencePreview() {
 
       <div className="relative space-y-4 max-w-lg">
         <span
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
           style={{ backgroundColor: 'var(--accent-warning-subtle)', color: 'var(--accent-warning)' }}
         >
           <Lock className="h-3 w-3" />
@@ -150,7 +150,7 @@ export default function IntelligencePage() {
   useEffect(() => { load(); }, [load]);
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-24 sm:pb-12">
+    <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
         title="Oyinca Intelligence"
         subtitle="Real patterns from your own published content -- what's working, what isn't, and what to do next."

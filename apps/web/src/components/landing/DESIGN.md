@@ -16,3 +16,11 @@ Do not import landing treatments into dashboard components. Glass, glow, oversiz
 - `faq-items.ts` feeds both the FAQ and its FAQPage structured data; `public/llms.txt` summarises the product for AI search.
 
 - Auth (login, register, forgot/reset password, verify email) share `styles/auth.css`: a matte panel with the warm orb on its heading, recessed 16px inputs and a pill submit, on the same sculpted wall as the landing page.
+
+## Continuous sheet and phone flow (2026-10-16)
+
+- Every section between the hero and the close sits on one matte sheet (`.ls-sheet` in `app/page.tsx`). It rises over the hero with 28px (24px on phones) rounded shoulders and settles onto the dark close band, so the page reads as one surface rather than stacked blocks.
+- The sculpted forms stay as each section's backdrop, drawn by `.ls-band::before` and masked to fade at its top and bottom: there are no seams between sections.
+- Wide screens: Learning and FAQ use the two-column reading layout (heading left, content right; the FAQ heading is sticky).
+- Phones: sections are 56px apart. The steps are one panel with four aligned rows, the plans are a snap carousel showing the next plan's edge, and the footer link groups sit side by side.
+- The hero copy, fonts, sizes and weights are unchanged.

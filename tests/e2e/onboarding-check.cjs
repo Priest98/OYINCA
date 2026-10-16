@@ -26,7 +26,7 @@ const {chromium,expect}=require('@playwright/test');
  await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeVisible();await expect(page.getByText('Oyinca Active',{exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Try again',exact:true}).click();await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
- onboarding=true;success=true;await page.reload();await expect(page.getByRole('heading',{name:'Give Oyinca something to work with'})).toBeVisible({timeout:30000});await expect(page.getByRole('link',{name:'Upload content',exact:true}).first()).toHaveAttribute('href','/dashboard/media');
+ onboarding=true;success=true;await page.reload();await expect(page.getByText('Upload a photo or video to begin.',{exact:true})).toBeVisible({timeout:30000});await expect(page.getByRole('link',{name:'Upload content',exact:true}).first()).toHaveAttribute('href','/dashboard/media');
  for(const width of [1440,1280,1024,768,430,390,360]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false)}
  await page.screenshot({path:'tests/e2e/dashboard-360.png'});
  console.log('PASS onboarding failed save retains answers, retry persists only filled fields, completion ordering, focus containment, and dashboard unavailable/retry state');

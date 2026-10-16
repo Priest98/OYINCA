@@ -107,7 +107,7 @@ export function Control() {
 
 export function Learning() {
   return (
-    <section className="ls-band ls-band-sand" aria-labelledby="learning-title">
+    <section className="ls-band ls-band-sand ls-learning" aria-labelledby="learning-title">
       <div className="ls-container">
         <h2 id="learning-title" className="ls-heading">It learns from the edits you make.</h2>
         <div className="ls-edit">

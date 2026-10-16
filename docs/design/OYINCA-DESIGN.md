@@ -22,6 +22,14 @@ Acquisition uses full-bleed art, strong crops, the display serif, broad section 
 
 The mark is the Latch (`apps/web/src/components/logo.tsx`): an open cream ring on a slate tile (#2E3D37) with a terracotta dot (#C98552) sitting in the ring's gap. It means the loop only closes when the creator approves. Use the tile as the app icon and favicon; on light ground the ring is slate, on dark it is cream; the one-colour version drops the terracotta. Wordmark: OYINCA in the sans face, extra bold, tracked 0.18em. Rasters: `public/icon.svg`, `public/apple-icon.png`, `public/app-icon.jpg`, `src/app/favicon.ico`.
 
+## Surfaces and depth (2026-10-16)
+
+- Depth comes from layering, not from repeating one shadow everywhere. The landing page puts its sections on one sheet that rises over the hero. The product sits on the fixed sculpted wall.
+- Don't nest a card inside a card. For related values inside a panel (counts, health), use `.oy-strip`: one inset surface split by hairlines.
+- The overview has a single header holding the greeting, the status and the one next action. Today's briefing is one hairline-split surface (`.oy-briefing`) whose cells open their pages. The review list comes before secondary insight, and the publishing workflow sits at the end.
+- Product pages share one content width (`max-w-6xl`); only the calendar is wider. Settings keeps its narrower reading measure.
+- No product text is set below 11px. Animated counts show the real value until they are seen, and screen readers always get the real value.
+
 ## Tokens
 
 The implementation source is `apps/web/src/styles/tokens.css` and the shared motion/spacing block in `apps/web/src/app/globals.css`.

@@ -122,7 +122,7 @@ export default function ControlCenter() {
         )}
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="oy-strip grid grid-cols-2 lg:grid-cols-5">
         <Metric label="Prepared" value={data.pipeline.prepared} />
         <Metric label="Scheduled" value={data.pipeline.scheduled} />
         <Metric label="Awaiting approval" value={data.pipeline.awaitingApproval} tone="warn" />
@@ -136,7 +136,7 @@ export default function ControlCenter() {
           <h3 className="text-overline" style={{ color: 'var(--text-muted)' }}>System health</h3>
         </div>
 
-        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className="mt-3 oy-strip grid grid-cols-1 sm:grid-cols-2">
           {SUBSYSTEMS.map(({ key, label }) => {
             const h = data.health[key];
             const meta = STATUS_META[h.status];

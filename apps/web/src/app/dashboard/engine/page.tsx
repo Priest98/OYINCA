@@ -200,12 +200,12 @@ export default function AmaiEnginePage() {
     }
   };
 
-  if (loading || loadError || !config) return <section className="max-w-4xl mx-auto p-6 space-y-4" aria-busy={loading}><h1 className="text-h1">Oyinca Autopilot</h1><p role={loadError ? 'alert' : 'status'}>{loadError ? 'Publishing status could not be loaded. No settings have been changed.' : 'Loading publishing controls…'}</p>{loadError && <button className="btn-secondary touch-target px-4" onClick={() => void load()}>Retry status</button>}</section>;
+  if (loading || loadError || !config) return <section className="max-w-6xl mx-auto p-6 space-y-4" aria-busy={loading}><h1 className="text-h1">Oyinca Autopilot</h1><p role={loadError ? 'alert' : 'status'}>{loadError ? 'Publishing status could not be loaded. No settings have been changed.' : 'Loading publishing controls…'}</p>{loadError && <button className="btn-secondary touch-target px-4" onClick={() => void load()}>Retry status</button>}</section>;
 
   const isActive = config?.state === 'ACTIVE';
 
   return (
-    <div className="oy-engine-console space-y-6 max-w-5xl mx-auto pb-24 sm:pb-12">
+    <div className="oy-engine-console space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <div>
         <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Oyinca Autopilot</h1>
         <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
@@ -288,7 +288,7 @@ export default function AmaiEnginePage() {
               <span className="text-sm font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>Assistant mode</span>
               {config?.approvalMode === 'MANUAL' && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-success)' }} />}
             </div>
-            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               I prepare your content. You approve it before publishing.
             </p>
           </button>
@@ -306,7 +306,7 @@ export default function AmaiEnginePage() {
               <span className="text-sm font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>Autopilot</span>
               {autopilotLocked ? (
                 <span
-                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider"
+                  className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider"
                   style={{ backgroundColor: 'var(--accent-warning-subtle)', color: 'var(--accent-warning)' }}
                 >
                   <Lock className="h-2.5 w-2.5" />
@@ -316,7 +316,7 @@ export default function AmaiEnginePage() {
                 config?.approvalMode === 'AUTO' && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-warning)' }} />
               )}
             </div>
-            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               {autopilotLocked
                 ? 'Hands-off scheduling and publishing. Upgrade to Pro to unlock.'
                 : 'I create, schedule and publish according to your rules. TikTok posts wait for your one-tap OK.'}
@@ -325,7 +325,7 @@ export default function AmaiEnginePage() {
         </div>
 
         {autopilotLocked && (
-          <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
             Your Free plan uses Assistant mode.{' '}
             <Link href="/dashboard/settings?tab=billing" className="underline font-semibold">Upgrade to Pro</Link>{' '}
             to let Oyinca publish automatically.
@@ -389,7 +389,7 @@ export default function AmaiEnginePage() {
               );
             })}
           </div>
-          <p className="text-[10px] mt-1.5" style={{ color: 'var(--text-muted)' }}>Maximum 5 posts per day.</p>
+          <p className="text-[11px] mt-1.5" style={{ color: 'var(--text-muted)' }}>Maximum 5 posts per day.</p>
         </div>
 
         {/* Start scheduling from */}
@@ -462,7 +462,7 @@ export default function AmaiEnginePage() {
                   );
                 })}
               </div>
-              <p className="text-[10px] mt-1.5 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                 "Both" alternates between Instagram's and TikTok's best-time tables across your calendar.
               </p>
             </>

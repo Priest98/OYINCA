@@ -124,7 +124,7 @@ function BrainField({
         )}
         {locked && (
           <span
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider"
             style={{ backgroundColor: 'var(--accent-warning-subtle)', color: 'var(--accent-warning)' }}
           >
             <Lock className="h-2.5 w-2.5" />
@@ -954,7 +954,7 @@ export default function SettingsPage() {
                     <div className="flex items-center gap-2">
                       <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>{billing.entitlements.displayName} Plan</h3>
                       <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+                        className="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider"
                         style={{
                           backgroundColor: billing.status === 'ACTIVE' ? 'var(--accent-success-subtle)' : 'var(--accent-warning-subtle)',
                           color: billing.status === 'ACTIVE' ? 'var(--accent-success)' : 'var(--accent-warning)',

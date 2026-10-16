@@ -26,15 +26,14 @@ export function CountUp({
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: '-20px 0px' });
-  const [display, setDisplay] = useState(0);
+  // Until it is seen, the real value is shown (screen readers, print, an
+  // off-screen card); the count-up only plays as it scrolls into view.
+  const [display, setDisplay] = useState<number | null>(null);
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!inView) return;
-    if (reduceMotion) {
-      setDisplay(value);
-      return;
-    }
+    if (reduceMotion) return;
     let raf: number;
     const start = performance.now();
     const tick = (now: number) => {
@@ -47,11 +46,11 @@ export function CountUp({
     return () => cancelAnimationFrame(raf);
   }, [inView, value, duration, reduceMotion]);
 
+  const shown = display ?? value;
   return (
     <span ref={ref}>
-      {prefix}
-      {display.toFixed(decimals)}
-      {suffix}
+      <span className="sr-only">{prefix}{value.toFixed(decimals)}{suffix}</span>
+      <span aria-hidden="true">{prefix}{shown.toFixed(decimals)}{suffix}</span>
     </span>
   );
 }

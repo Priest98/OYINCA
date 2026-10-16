@@ -63,10 +63,10 @@ export default function AnalyticsPage() {
     if (['POST_APPROVED', 'POST_REJECTED', 'APPROVAL_QUEUED', 'AUTO_SCHEDULED', 'PUBLISH_SUCCEEDED', 'PUBLISH_FAILED'].includes(event.type)) void load();
   });
 
-  if (loading || loadError) return <section className="max-w-5xl mx-auto p-6 space-y-4" aria-busy={loading}><h1 className="text-h1">Analytics</h1><p role={loadError ? 'alert' : 'status'}>{loadError ? 'Analytics could not be loaded. Try again to see current figures.' : 'Loading publishing activity…'}</p>{loadError && <button className="btn-secondary touch-target px-4" onClick={() => { setLoading(true); void load(); }}>Retry analytics</button>}</section>;
+  if (loading || loadError) return <section className="max-w-6xl mx-auto p-6 space-y-4" aria-busy={loading}><h1 className="text-h1">Analytics</h1><p role={loadError ? 'alert' : 'status'}>{loadError ? 'Analytics could not be loaded. Try again to see current figures.' : 'Loading publishing activity…'}</p>{loadError && <button className="btn-secondary touch-target px-4" onClick={() => { setLoading(true); void load(); }}>Retry analytics</button>}</section>;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-24 sm:pb-12">
+    <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <div>
         <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Analytics</h1>
       </div>

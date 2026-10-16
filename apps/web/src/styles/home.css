@@ -488,3 +488,91 @@
 @keyframes oy-reveal-failsafe { to { visibility: visible; } }
 /* SplitText line masks inherit the heading's measure; no extra spacing. */
 .ls-hero h1 .oy-line { display: block; }
+
+/* ---- One continuous sheet (Apple-style layering) ----
+   Every section after the hero lives on a single matte sheet that rises over
+   the hero with rounded shoulders and settles onto the dark close band. The
+   sculpted forms stay, but fade out at each section's top and bottom so the
+   wall reads as one room instead of stacked blocks with seams. */
+.ls-sheet {
+  position: relative; z-index: 1; isolation: isolate; overflow: clip;
+  margin-top: -28px; border-radius: 28px;
+  background: linear-gradient(180deg, #E6EDE9 0%, #DEE6E1 18%, #E1E8E4 50%, #DCE4DF 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 -22px 48px -30px rgba(17, 25, 22, 0.55),
+    0 26px 48px -30px rgba(17, 25, 22, 0.55);
+}
+.ls-sheet > .ls-band, .ls-sheet > #faq { position: relative; isolation: isolate; background: none; box-shadow: none; }
+.ls-sheet > .ls-band::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: url('/sculpture/band-right.webp') center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+}
+.ls-sheet > .ls-band-sand::before, .ls-sheet > #faq::before { background-image: url('/sculpture/band-left.webp'); }
+.ls-sheet > .ls-band:first-child { padding-top: clamp(80px, 10vw, 136px); }
+.ls-sheet + .ls-close { margin-top: -28px; padding-top: calc(clamp(64px, 9vw, 112px) + 28px); }
+
+/* Two-column reading on wide screens: the heading holds the left, the
+   content the right, so no section leaves half the page empty. */
+@media (min-width: 1000px) {
+  .ls-learning .ls-container, #faq .ls-container {
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 72px; align-items: start;
+  }
+  .ls-learning .ls-edit, #faq .ls-faq { margin-top: 0; max-width: none; }
+  #faq .ls-heading { position: sticky; top: 112px; }
+}
+
+/* ---- Phones and small tablets: flow and breathing room ---- */
+@media (max-width: 899px) {
+  /* the sheet reads as a card lifted over the full-bleed clip */
+  .ls-sheet { margin-top: -24px; border-radius: 24px; }
+  .ls-sheet + .ls-close { margin-top: -24px; padding-top: calc(64px + 24px); }
+  .ls-band { padding: 56px 0; }
+  .ls-sheet > .ls-band:first-child { padding-top: 64px; }
+  /* sculpted forms are kept small and calm behind phone text */
+  .ls-sheet > .ls-band::before { opacity: 0.6; background-size: cover; background-position: 85% 50%; }
+  .ls-sheet > .ls-band-sand::before, .ls-sheet > #faq::before { background-position: 15% 50%; }
+  .ls-heading { text-wrap: balance; }
+  .ls-ledger, .ls-steps { margin-top: 32px; }
+  .ls-ledger { gap: 14px; }
+
+  /* steps: one panel with four aligned rows instead of four half-empty cards */
+  .ls-steps {
+    gap: 0; padding: 4px 20px; border-radius: 18px;
+    background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: var(--panel-sheen), var(--elevation-3);
+  }
+  .ls-steps li {
+    grid-template-columns: 48px 1fr; align-items: center; gap: 16px; padding: 14px 0;
+    background: none; border: 0; border-radius: 0; box-shadow: none;
+  }
+  .ls-steps li + li { border-top: 1px solid var(--ls-line); }
+  .ls-steps li::before { grid-row: auto; width: 48px; height: 48px; font-size: 21px; }
+  .ls-steps h3 { font-size: 17px; }
+
+  .ls-split { gap: 32px; }
+  .ls-edit, .ls-faq { margin-top: 32px; }
+  .ls-faq { padding: 4px 20px; }
+  .ls-close .ls-btn { margin-top: 24px; }
+
+  /* footer: link groups side by side, not three tall stacks */
+  .ls-footer { padding: 44px 0 32px; }
+  .ls-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; }
+  .ls-footer-grid > :first-child { grid-column: 1 / -1; }
+  .ls-footer-bottom { margin-top: 28px; }
+}
+
+/* Plans on phones: a snap carousel, one plan and the edge of the next in view */
+@media (max-width: 699px) {
+  .ls-pricing-grid {
+    grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 84%; gap: 12px;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+    margin-inline: calc(-1 * var(--ls-gutter)); padding: 18px var(--ls-gutter) 22px;
+    scroll-padding-inline: var(--ls-gutter); scrollbar-width: none;
+  }
+  .ls-pricing-grid::-webkit-scrollbar { display: none; }
+  .ls-plan { scroll-snap-align: start; }
+  .ls-plan-for { min-height: 0; }
+}

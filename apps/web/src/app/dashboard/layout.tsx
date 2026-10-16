@@ -556,7 +556,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
               <Icon className="h-[18px] w-[18px]" />
               {/* 9px was effectively unreadable; 10px with normal tracking
                   still fits five tabs at 320px. */}
-              <span className="text-[10px] leading-none font-semibold">{tab.label}</span>
+              <span className="text-[11px] leading-none font-semibold">{tab.label}</span>
             </Link>
           );
         })}

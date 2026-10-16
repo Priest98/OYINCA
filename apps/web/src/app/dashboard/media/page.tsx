@@ -597,7 +597,7 @@ export default function MediaLibraryPage() {
                 <span>Carousel ({carouselItems.length}/{MAX_CAROUSEL_ITEMS})</span>
               </h3>
               {carouselItems.length > 0 && (
-                <button onClick={() => setCarouselItems([])} className="text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                <button onClick={() => setCarouselItems([])} className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
                   Clear all
                 </button>
               )}
@@ -638,7 +638,7 @@ export default function MediaLibraryPage() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={item.blobUrl} alt={item.filename} className="w-full h-full object-cover" />
                     )}
-                    <span className="absolute top-1 left-1 h-4 w-4 rounded-full bg-black/70 text-white text-[9px] font-bold flex items-center justify-center">{i + 1}</span>
+                    <span className="absolute top-1 left-1 h-4 w-4 rounded-full bg-black/70 text-white text-[11px] font-bold flex items-center justify-center">{i + 1}</span>
                     <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center gap-1">
                       <div className="flex space-x-1">
                         <button onClick={() => moveCarouselItem(i, -1)} disabled={i === 0} className="p-1 rounded bg-white/20 disabled:opacity-30 text-white">
@@ -691,7 +691,7 @@ export default function MediaLibraryPage() {
             })()}
 
             <div className="flex items-center justify-between pt-1">
-              <p className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                 {carouselItems.length < 2 ? 'Add at least 2 items to create a carousel post.' : 'Items publish in this order. TikTok requires all-photo carousels or a single video.'}
               </p>
               <button
@@ -807,7 +807,7 @@ export default function MediaLibraryPage() {
                         />
                         <div className="absolute bottom-1 left-1 right-1 flex items-center space-x-1 bg-black/60 rounded px-1.5 py-0.5">
                           <Film className="h-3 w-3 text-amber-400 shrink-0" />
-                          <span className="text-[9px] font-mono truncate text-white">{asset.filename}</span>
+                          <span className="text-[11px] font-mono truncate text-white">{asset.filename}</span>
                         </div>
                       </div>
                     ) : (
@@ -836,7 +836,7 @@ export default function MediaLibraryPage() {
                   )}
 
                   <div className="absolute top-2 left-2 right-2">
-                    <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold border ${statusInfo.className}`}>
+                    <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border ${statusInfo.className}`}>
                       {asset.status === 'PROCESSING' && <Loader2 className="inline h-2.5 w-2.5 mr-1 animate-spin" />}
                       {statusInfo.label}
                     </span>
@@ -844,7 +844,7 @@ export default function MediaLibraryPage() {
 
                   {asset.status === 'FAILED' && asset.lastErrorMessage && (
                     <div className="absolute bottom-0 inset-x-0 bg-black/70 px-2 py-1">
-                      <p className="text-[9px] text-red-300 truncate">{asset.lastErrorMessage}</p>
+                      <p className="text-[11px] text-red-300 truncate">{asset.lastErrorMessage}</p>
                     </div>
                   )}
 

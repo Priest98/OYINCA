@@ -632,3 +632,30 @@ input, select, textarea {
 .tt-switch:checked { background: var(--accent-primary); }
 .tt-switch:checked::after { transform: translateX(18px); }
 @media (prefers-reduced-motion: reduce) { .tt-chip, .tt-switch, .tt-switch::after { transition: none; } }
+
+/* Today's briefing: four counts on one surface, split by hairlines, each a link
+   to its page. Replaces four separate stat cards with captions that repeated
+   their labels. */
+.oy-briefing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+@media (min-width: 1024px) { .oy-briefing { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.oy-briefing-cell {
+  display: flex; flex-direction: column; gap: 10px; min-height: 96px; padding: 18px 20px;
+  color: var(--text-primary); text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+.oy-briefing-cell:hover { background: color-mix(in srgb, var(--text-primary) 4%, transparent); }
+.oy-briefing-cell:focus-visible { outline-offset: -3px; }
+.oy-briefing-cell + .oy-briefing-cell { border-left: 1px solid var(--card-border); }
+@media (max-width: 1023px) {
+  .oy-briefing-cell:nth-child(3) { border-left: 0; }
+  .oy-briefing-cell:nth-child(n + 3) { border-top: 1px solid var(--card-border); }
+}
+.oy-briefing-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.oy-briefing-label svg { color: var(--text-muted); }
+.oy-briefing-value { font-size: clamp(26px, 3vw, 32px); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+
+/* A strip of related values inside a panel: one inset surface split by
+   hairlines, instead of a card nested in a card for every value. */
+.oy-strip { gap: 1px; background: var(--card-border); border: 1px solid var(--card-border); border-radius: var(--radius-md); overflow: hidden; }
+.oy-strip > * { background: var(--bg-surface-raised) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+@media (max-width: 1023px) { .oy-strip.grid-cols-2 > :last-child:nth-child(odd) { grid-column: 1 / -1; } }

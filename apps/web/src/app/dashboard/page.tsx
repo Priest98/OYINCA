@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import StatCard from "@/components/ui/StatCard";
+import { CountUp } from "@/components/ui/CountUp";
 import Badge from "@/components/ui/Badge";
 import EmptyState from "@/components/ui/EmptyState";
 import EngineWorkflowVisualization from "@/components/engine/EngineWorkflowVisualization";
@@ -164,7 +165,7 @@ export default function DashboardPage() {
       variants={containerVariants}
       initial={false}
       animate="show"
-      className="oy-product-dashboard space-y-6 max-w-7xl mx-auto pb-24 sm:pb-12"
+      className="oy-product-dashboard space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12"
       aria-busy={bootstrapLoading}
     >
       {bootstrapError && (
@@ -175,189 +176,53 @@ export default function DashboardPage() {
           <button className="btn-primary-gradient touch-target px-5" onClick={() => void refreshBootstrap()}>Try again</button>
         </div>
       )}
-      <div>
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 py-2">
-          <div>
-            <h1
-              className="text-3xl sm:text-4xl font-bold tracking-tight"
-              style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', letterSpacing: '-0.02em' }}
-            >
-              {greeting}{firstName ? `, ${firstName}` : ''}.
-            </h1>
-            <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-              {bootstrapLoading ? 'Loading your latest publishing status…' : pendingCount > 0 ? `${pendingCount} posts need your review.` : scheduledCount > 0 ? `${scheduledCount} posts are scheduled.` : 'Add your content to get started.'}
-            </p>
-          </div>
-
+      {/* One header: who and what's next, with the single next action beside it. */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-2">
+        <div className="min-w-0">
+          <h1
+            className="text-3xl sm:text-4xl font-bold tracking-tight"
+            style={{ color: 'var(--text-primary)', fontFamily: 'var(--font-heading)', letterSpacing: '-0.02em' }}
+          >
+            {greeting}{firstName ? `, ${firstName}` : ''}.
+          </h1>
+          <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
+            {bootstrapLoading ? 'Loading your latest publishing status…' : pendingCount > 0 ? `${pendingCount} ${pendingCount === 1 ? 'post needs' : 'posts need'} your review.` : scheduledCount > 0 ? `${scheduledCount} ${scheduledCount === 1 ? 'post is' : 'posts are'} scheduled.` : mediaCount === 0 ? 'Upload a photo or video to begin.' : 'Choose content from your library to prepare a post.'}
+          </p>
         </div>
-      </div>
-
-      <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-y py-6" style={{ borderColor: 'var(--card-border)' }} aria-labelledby="next-action-title">
-        <div>
-          <h2 id="next-action-title" className="text-h3">{pendingCount > 0 ? 'Your review comes next' : scheduledCount > 0 ? 'Your publishing plan is ready' : mediaCount === 0 ? 'Give Oyinca something to work with' : 'Prepare your next post'}</h2>
-          <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>{pendingCount > 0 ? 'Check the prepared captions and timing before approving.' : scheduledCount > 0 ? 'Review upcoming posts and make changes to the schedule.' : mediaCount === 0 ? 'Upload a photo or video to begin preparing content.' : 'Choose content from your library and prepare it for review.'}</p>
-        </div>
-        <Link className="btn-primary-gradient touch-target px-5 py-3 shrink-0" href={pendingCount > 0 ? '/dashboard/approval-queue' : scheduledCount > 0 ? '/dashboard/calendar' : '/dashboard/media'}>
+        <Link className="btn-primary-gradient touch-target px-5 py-3 shrink-0 self-start sm:self-auto" href={pendingCount > 0 ? '/dashboard/approval-queue' : scheduledCount > 0 ? '/dashboard/calendar' : '/dashboard/media'}>
           {pendingCount > 0 ? 'Review posts' : scheduledCount > 0 ? 'View calendar' : mediaCount === 0 ? 'Upload content' : 'Create content'}
         </Link>
-      </section>
+      </header>
 
       <FailedPosts onChange={() => void refreshStats()} />
 
-      {/* "Today's Briefing" -- the Oyinca-spec framing for what used to be a
-          bare KPI grid: same real numbers (approval queue, scheduled,
-          published, media), presented as the manager's status report rather
-          than an analytics widget. */}
-      <div className="flex items-center justify-between px-1">
-        <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Today&rsquo;s briefing</h2>
-      </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard
-          icon={<Clock className="h-4 w-4 text-amber-400" />}
-          label="Awaiting review"
-          value={bootstrapLoading ? '—' : String(pendingCount)}
-          helperText={bootstrapLoading ? 'Loading…' : pendingCount === 0 ? 'All caught up' : 'Posts awaiting review'}
-        />
-        <StatCard
-          icon={<CalendarClock className="h-4 w-4 text-blue-400" />}
-          label="Scheduled"
-          value={bootstrapLoading ? '—' : String(scheduledCount)}
-          helperText={bootstrapLoading ? 'Loading…' : 'Queued to publish'}
-        />
-        <StatCard
-          icon={<CheckCircle2 className="h-4 w-4 text-emerald-400" />}
-          label="Published"
-          value={bootstrapLoading ? '—' : String(publishedCount)}
-          helperText={bootstrapLoading ? 'Loading…' : 'Live on your accounts'}
-        />
-        <StatCard
-          icon={<Folder className="h-4 w-4 text-sky-400" />}
-          label="Media library"
-          value={bootstrapLoading ? '—' : String(mediaCount)}
-          helperText={bootstrapLoading ? 'Loading…' : 'In your library'}
-        />
-      </div>
-
-      <CollapsibleSection title="Publishing workflow">
-        <EngineWorkflowVisualization />
-      </CollapsibleSection>
-
-      {/* "Performance This Week" -- real week-over-week engagement growth
-          computed from PostPerformance snapshots (see
-          PostsService.getPerformanceSummary), not per-post static totals
-          (Published Posts already shows those). Absent rather than zeroed
-          until there's at least one real snapshot to compare against.
-          Pro/Agency only (analyticsLevel: 'advanced') -- Free sees a
-          LockedFeature preview instead of the real numbers, per spec #18. */}
-      {performance && 'locked' in performance ? (
-        <motion.div variants={itemVariants}>
-          <LockedFeature
-            title="Performance this week"
-            description="Real week-over-week views, likes, comments and shares growth, plus your top-performing post. See what's actually landing with your audience, not just what you posted."
-            requiredPlan={performance.requiredPlan}
-          />
-        </motion.div>
-      ) : (
-        <motion.div variants={itemVariants} className="exec-card p-5 sm:p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />
-            <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Performance this week</h2>
-          </div>
-
-          {!performance || !performance.hasData ? (
-            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-              {performanceError ? 'Performance could not be loaded. Refresh the page to try again.' : 'Performance appears after published posts have synced their results.'}
-            </p>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <StatCard icon={<Eye className="h-4 w-4 text-sky-400" />} label="Views" value={formatCount(performance.views)} helperText={`Last ${performance.sinceDays} days`} />
-                <StatCard icon={<Heart className="h-4 w-4 text-rose-400" />} label="Likes" value={formatCount(performance.likes)} helperText={`Last ${performance.sinceDays} days`} />
-                <StatCard icon={<MessageCircle className="h-4 w-4 text-amber-400" />} label="Comments" value={formatCount(performance.comments)} helperText={`Last ${performance.sinceDays} days`} />
-                <StatCard icon={<Share2 className="h-4 w-4 text-emerald-400" />} label="Shares" value={formatCount(performance.shares)} helperText={`Last ${performance.sinceDays} days`} />
-              </div>
-              {performance.topPost && (
-                <div className="surface-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-1.5 max-w-xl">
-                    <Badge variant="purple">{platformLabel(performance.topPost.platform)}</Badge>
-                    <p className="text-body-sm line-clamp-2 font-medium" style={{ color: 'var(--text-primary)' }}>
-                      Top performer: {performance.topPost.caption}
-                    </p>
-                  </div>
-                  <Link href="/dashboard/published" className="link-neutral text-body-sm font-semibold flex items-center gap-1 hover:underline shrink-0">
-                    <span>{formatCount(performance.topPost.viewsDelta)} views</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              )}
-            </>
-          )}
-        </motion.div>
-      )}
-
-      {/* "Oyinca recommends" -- built entirely on top of the real,
-          already-existing GET /engine/calendar-insights data (content
-          pillar coverage + back-to-back category repeats over what's
-          actually scheduled). No score, ranking or suggestion is invented:
-          when there isn't enough scheduled content to say anything
-          meaningful, Oyinca says so instead of guessing. */}
-      <motion.div variants={itemVariants} className="exec-card p-5 sm:p-6 space-y-3">
-        <div className="flex items-center gap-2">
-          <Gem className="h-4 w-4" style={{ color: 'var(--accent-warning)' }} />
-          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Oyinca recommends</h2>
-        </div>
-
-        {!insights || insights.totalScheduled === 0 ? (
-          <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-            I need a little more data before I can make a reliable recommendation. Schedule a few posts
-            and I&rsquo;ll start flagging gaps and repeats in your content calendar.
-          </p>
-        ) : insights.uncoveredPillars.length === 0 && insights.backToBackRepeats.length === 0 ? (
-          <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-            Your content calendar looks balanced for the next 30 days &mdash; nothing to flag right now.
-          </p>
-        ) : (
-          <div className="space-y-2.5">
-            {insights.uncoveredPillars.length > 0 && (
-              <div className="surface-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="text-body-sm" style={{ color: 'var(--text-primary)' }}>
-                  No posts scheduled about: {insights.uncoveredPillars.join(', ')}.
-                </p>
-                <Link href="/dashboard/calendar" className="link-neutral text-body-sm font-semibold flex items-center gap-1 hover:underline shrink-0">
-                  <span>Review calendar</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            )}
-            {insights.backToBackRepeats.length > 0 && (
-              <div className="surface-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="text-body-sm" style={{ color: 'var(--text-primary)' }}>
-                  {insights.backToBackRepeats.length} pair{insights.backToBackRepeats.length === 1 ? '' : 's'} of consecutive posts share the same category
-                  ({Array.from(new Set(insights.backToBackRepeats.map((r) => CATEGORY_LABEL[r.category] || r.category))).join(', ')}).
-                </p>
-                <Link href="/dashboard/calendar" className="link-neutral text-body-sm font-semibold flex items-center gap-1 hover:underline shrink-0">
-                  <span>Review calendar</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
-      </motion.div>
+      {/* Today's briefing: the four real counts on one surface, each opening its page. */}
+      <section aria-labelledby="briefing-title" className="exec-card oy-briefing">
+        <h2 id="briefing-title" className="sr-only">Today&rsquo;s briefing</h2>
+        {[
+          { label: 'Awaiting review', value: pendingCount, href: '/dashboard/approval-queue', icon: <Clock className="h-4 w-4" aria-hidden /> },
+          { label: 'Scheduled', value: scheduledCount, href: '/dashboard/scheduled', icon: <CalendarClock className="h-4 w-4" aria-hidden /> },
+          { label: 'Published', value: publishedCount, href: '/dashboard/published', icon: <CheckCircle2 className="h-4 w-4" aria-hidden /> },
+          { label: 'Media library', value: mediaCount, href: '/dashboard/media', icon: <Folder className="h-4 w-4" aria-hidden /> },
+        ].map((stat) => (
+          <Link key={stat.label} href={stat.href} className="oy-briefing-cell">
+            <span className="oy-briefing-label">{stat.icon}{stat.label}</span>
+            <span className="oy-briefing-value text-numeric">{bootstrapLoading ? '—' : <CountUp value={stat.value} />}</span>
+          </Link>
+        ))}
+      </section>
 
       {/* ── 3-Column Middle Dashboard Layout ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-6">
           <motion.div variants={itemVariants} className="exec-card p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>
-                  Waiting for your review ({pendingCount})
-                </h2>
-                <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-                  AI-prepared posts waiting for your review.
-                </p>
-              </div>
+              <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>
+                Waiting for your review ({pendingCount})
+              </h2>
+              {pendingCount > 3 && (
+                <Link href="/dashboard/approval-queue" className="link-neutral text-body-sm font-semibold hover:underline">See all</Link>
+              )}
             </div>
 
             {pendingCount === 0 ? (
@@ -373,6 +238,107 @@ export default function DashboardPage() {
                 {pendingPosts.slice(0, 3).map((post) => (
                   <PostPreviewRow key={post.id} post={post} href="/dashboard/approval-queue" />
                 ))}
+              </div>
+            )}
+          </motion.div>
+          {/* "Performance This Week" -- real week-over-week engagement growth
+              computed from PostPerformance snapshots (see
+              PostsService.getPerformanceSummary), not per-post static totals
+              (Published Posts already shows those). Absent rather than zeroed
+              until there's at least one real snapshot to compare against.
+              Pro/Agency only (analyticsLevel: 'advanced') -- Free sees a
+              LockedFeature preview instead of the real numbers, per spec #18. */}
+          {performance && 'locked' in performance ? (
+            <motion.div variants={itemVariants}>
+              <LockedFeature
+                title="Performance this week"
+                description="Real week-over-week views, likes, comments and shares growth, plus your top-performing post. See what's actually landing with your audience, not just what you posted."
+                requiredPlan={performance.requiredPlan}
+              />
+            </motion.div>
+          ) : (
+            <motion.div variants={itemVariants} className="exec-card p-5 sm:p-6 space-y-4">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />
+                <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Performance this week</h2>
+              </div>
+
+              {!performance || !performance.hasData ? (
+                <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+                  {performanceError ? 'Performance could not be loaded. Refresh the page to try again.' : 'Performance appears after published posts have synced their results.'}
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <StatCard icon={<Eye className="h-4 w-4 text-sky-400" />} label="Views" value={formatCount(performance.views)} helperText={`Last ${performance.sinceDays} days`} />
+                    <StatCard icon={<Heart className="h-4 w-4 text-rose-400" />} label="Likes" value={formatCount(performance.likes)} helperText={`Last ${performance.sinceDays} days`} />
+                    <StatCard icon={<MessageCircle className="h-4 w-4 text-amber-400" />} label="Comments" value={formatCount(performance.comments)} helperText={`Last ${performance.sinceDays} days`} />
+                    <StatCard icon={<Share2 className="h-4 w-4 text-emerald-400" />} label="Shares" value={formatCount(performance.shares)} helperText={`Last ${performance.sinceDays} days`} />
+                  </div>
+                  {performance.topPost && (
+                    <div className="surface-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1.5 max-w-xl">
+                        <Badge variant="purple">{platformLabel(performance.topPost.platform)}</Badge>
+                        <p className="text-body-sm line-clamp-2 font-medium" style={{ color: 'var(--text-primary)' }}>
+                          Top performer: {performance.topPost.caption}
+                        </p>
+                      </div>
+                      <Link href="/dashboard/published" className="link-neutral text-body-sm font-semibold flex items-center gap-1 hover:underline shrink-0">
+                        <span>{formatCount(performance.topPost.viewsDelta)} views</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  )}
+                </>
+              )}
+            </motion.div>
+          )}
+          {/* "Oyinca recommends" -- built entirely on top of the real,
+              already-existing GET /engine/calendar-insights data (content
+              pillar coverage + back-to-back category repeats over what's
+              actually scheduled). No score, ranking or suggestion is invented:
+              when there isn't enough scheduled content to say anything
+              meaningful, Oyinca says so instead of guessing. */}
+          <motion.div variants={itemVariants} className="exec-card p-5 sm:p-6 space-y-3">
+            <div className="flex items-center gap-2">
+              <Gem className="h-4 w-4" style={{ color: 'var(--accent-warning)' }} />
+              <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Oyinca recommends</h2>
+            </div>
+
+            {!insights || insights.totalScheduled === 0 ? (
+              <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+                I need a little more data before I can make a reliable recommendation. Schedule a few posts
+                and I&rsquo;ll start flagging gaps and repeats in your content calendar.
+              </p>
+            ) : insights.uncoveredPillars.length === 0 && insights.backToBackRepeats.length === 0 ? (
+              <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+                Your content calendar looks balanced for the next 30 days &mdash; nothing to flag right now.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {insights.uncoveredPillars.length > 0 && (
+                  <div className="surface-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-body-sm" style={{ color: 'var(--text-primary)' }}>
+                      No posts scheduled about: {insights.uncoveredPillars.join(', ')}.
+                    </p>
+                    <Link href="/dashboard/calendar" className="link-neutral text-body-sm font-semibold flex items-center gap-1 hover:underline shrink-0">
+                      <span>Review calendar</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                )}
+                {insights.backToBackRepeats.length > 0 && (
+                  <div className="surface-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-body-sm" style={{ color: 'var(--text-primary)' }}>
+                      {insights.backToBackRepeats.length} pair{insights.backToBackRepeats.length === 1 ? '' : 's'} of consecutive posts share the same category
+                      ({Array.from(new Set(insights.backToBackRepeats.map((r) => CATEGORY_LABEL[r.category] || r.category))).join(', ')}).
+                    </p>
+                    <Link href="/dashboard/calendar" className="link-neutral text-body-sm font-semibold flex items-center gap-1 hover:underline shrink-0">
+                      <span>Review calendar</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
           </motion.div>
@@ -484,6 +450,10 @@ export default function DashboardPage() {
           )}
         </motion.aside>
       </div>
+
+      <CollapsibleSection title="Publishing workflow">
+        <EngineWorkflowVisualization />
+      </CollapsibleSection>
     </motion.div>
   );
 }

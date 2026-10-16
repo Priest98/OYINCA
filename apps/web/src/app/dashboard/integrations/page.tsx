@@ -286,7 +286,7 @@ export default function ConnectedAccountsPage() {
   if (loading || loadError) return <section className="p-6 space-y-4" aria-busy={loading}><h1 className="text-h1">Connected accounts</h1><p role={loadError ? 'alert' : 'status'}>{loadError ? 'Account status could not be checked. Your connections have not been changed.' : 'Checking your connected accounts…'}</p>{loadError && <button className="btn-secondary touch-target px-4" onClick={fetchAccounts}>Retry connections</button>}</section>;
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6 max-w-6xl mx-auto">
       {/* Header */}
       <SectionHeader
         title="Accounts"
@@ -653,7 +653,7 @@ export default function ConnectedAccountsPage() {
                               <p className="text-[11px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
                                 {v.title || 'Untitled video'}
                               </p>
-                              <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                              <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                                 {v.viewCount.toLocaleString()} views • {v.likeCount.toLocaleString()} likes
                               </p>
                             </div>
