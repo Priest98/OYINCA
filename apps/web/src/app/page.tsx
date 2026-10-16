@@ -9,6 +9,7 @@ import Pricing from '@/components/landing/Pricing';
 import FAQ from '@/components/landing/FAQ';
 import { FAQ_ITEMS } from '@/components/landing/faq-items';
 import Footer from '@/components/landing/Footer';
+import LandingMotion from '@/components/landing/LandingMotion';
 import { headers } from 'next/headers';
 import { currencyForCountry } from '@/lib/currency';
 
@@ -116,6 +117,12 @@ export default function Home() {
         // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
+      {/* Before first paint: mark the page for the hero entrance (skipped for reduced motion). */}
+      <script
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: "try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('oy-motion')}catch(e){}" }}
+      />
+      <LandingMotion />
       <a href="#main-content" className="ls-skip">Skip to main content</a>
       <Nav />
       <main id="main-content">

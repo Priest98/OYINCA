@@ -209,7 +209,7 @@ function StageChecklist({ item }: { item: UploadItem }) {
         return (
           <li key={stage} className="flex items-center space-x-1.5 text-[10px]">
             {reached && !isCurrent ? (
-              <CheckCircle2 className="h-2.5 w-2.5 text-emerald-500 shrink-0" />
+              <CheckCircle2 className="oy-stage-tick h-2.5 w-2.5 text-emerald-500 shrink-0" />
             ) : isCurrent ? (
               <Loader2 className="h-2.5 w-2.5 text-amber-500 animate-spin shrink-0" />
             ) : (

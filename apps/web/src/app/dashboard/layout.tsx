@@ -28,6 +28,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
+import { routeEnter, spring } from '@/lib/motion';
 import { getCurrentUser, logout } from '@/lib/api';
 import { DashboardDataProvider, useDashboardData } from '@/lib/DashboardDataContext';
 import { EngineEventsProvider } from '@/lib/EngineEventsContext';
@@ -459,10 +460,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                           key={item.label}
                           href={item.href}
                           data-tour={NAV_TOUR_IDS[item.href]}
-                          className={`flex items-center px-3 py-2.5 rounded-[var(--radius-md)] text-body-sm font-semibold transition-colors duration-200 ${isSidebarCollapsed ? 'justify-center' : 'justify-between'}`}
+                          className={`relative flex items-center px-3 py-2.5 rounded-[var(--radius-md)] text-body-sm font-semibold transition-colors duration-200 ${isSidebarCollapsed ? 'justify-center' : 'justify-between'}`}
                           title={isSidebarCollapsed ? item.label : undefined}
                           style={{
-                            backgroundColor: isActive ? 'var(--accent-secondary-subtle)' : 'transparent',
+                            backgroundColor: 'transparent',
                             color: isActive ? 'var(--accent-secondary)' : 'var(--text-secondary)',
                           }}
                           onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = 'var(--hover-surface)'; }}
@@ -470,11 +471,21 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                           onFocus={() => prefetchRoute(item.href)}
                           onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.backgroundColor = 'transparent'; }}
                         >
-                          <span className={`flex items-center min-w-0 ${isSidebarCollapsed ? '' : 'space-x-2.5'}`}>
+                          {/* the active pill slides between items, keeping your place in the nav */}
+                          {isActive && (
+                            <motion.span
+                              layoutId="oy-nav-active"
+                              aria-hidden="true"
+                              className="absolute inset-0 rounded-[var(--radius-md)]"
+                              style={{ backgroundColor: 'var(--accent-secondary-subtle)' }}
+                              transition={spring.snappy}
+                            />
+                          )}
+                          <span className={`relative flex items-center min-w-0 ${isSidebarCollapsed ? '' : 'space-x-2.5'}`}>
                             <Icon className="h-4 w-4 flex-shrink-0" style={{ color: isActive ? 'var(--accent-secondary)' : 'var(--text-muted)' }} />
                             <span className={`truncate tracking-tight ${isSidebarCollapsed ? 'sr-only' : ''}`}>{item.label}</span>
                           </span>
-                          {isLocked && !isSidebarCollapsed && <Lock className="h-3 w-3 flex-shrink-0" style={{ color: 'var(--text-muted)' }} />}
+                          {isLocked && !isSidebarCollapsed && <Lock className="relative h-3 w-3 flex-shrink-0" style={{ color: 'var(--text-muted)' }} />}
                         </Link>
                       );
                     })}
@@ -505,7 +516,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           {/* Column 2 & 3 Workspace Content */}
           <main className="min-w-0 flex-1">
             <PlanSelectionNotice dashboard />
-            {children}
+            {/* each route settles in place (opacity + 6px); no exit wait, so navigation stays instant */}
+            <motion.div key={pathname} initial={routeEnter.initial} animate={routeEnter.animate}>
+              {children}
+            </motion.div>
           </main>
 
         </div>

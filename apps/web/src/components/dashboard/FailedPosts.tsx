@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { listItemExit } from "@/lib/motion";
 import Button from "@/components/ui/Button";
 import { brandFetch } from "@/lib/api";
 import { platformLabel } from "@/lib/platform";
@@ -74,13 +76,15 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
         </div>
       </div>
       <ul className="mt-4 divide-y" style={{ borderColor: "var(--card-border)" }}>
+        {/* a post leaves only after the retry call has returned without an error */}
+        <AnimatePresence initial={false}>
         {posts.map((post) => {
           const target = post.targets?.find((t) => t.status === "FAILED") ?? post.targets?.[0];
           const reason = target?.publishingLogs?.[0]?.errorMessage || "Publishing failed.";
           const thumb = post.media?.[0]?.asset;
           const msg = messages[post.id];
           return (
-            <li key={post.id} className="py-3 flex flex-col sm:flex-row sm:items-center gap-3" style={{ borderColor: "var(--card-border)" }}>
+            <motion.li key={post.id} layout="position" exit={listItemExit.exit} className="py-3 flex flex-col sm:flex-row sm:items-center gap-3" style={{ borderColor: "var(--card-border)" }}>
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div className="h-12 w-12 shrink-0 overflow-hidden rounded-[var(--radius-sm)]" style={{ background: "var(--surface-recessed)" }}>
                   {thumb?.blobUrl && thumb.mimeType.startsWith("image/") && (
@@ -101,9 +105,10 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
               <Button variant="secondary" size="sm" loading={busy === post.id} disabled={!!busy} icon={<RotateCcw className="h-4 w-4" />} onClick={() => void retry(post.id)} className="shrink-0 self-start sm:self-center">
                 Retry
               </Button>
-            </li>
+            </motion.li>
           );
         })}
+        </AnimatePresence>
       </ul>
     </section>
   );

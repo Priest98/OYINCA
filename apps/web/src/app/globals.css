@@ -57,6 +57,7 @@
   --duration-promo: 700ms;
   --duration-exit: 160ms;
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --stagger: 60ms;
 
   --radius-sm: 8px;
@@ -572,3 +573,28 @@ input, select, textarea {
 @media (prefers-reduced-motion: reduce) {
   .oy-island, .oy-island > * { transition: opacity 120ms linear; transform: none; }
 }
+
+/* ============================ Feedback motion ============================
+   Press: a small, immediate settle on every primary/secondary control so a
+   tap always answers. Dialogs: scale/fade in and out with Radix data-state.
+   Pipeline checklist: a reached stage's tick pops once (driven by the real
+   processing stage). All of it is disabled by the reduced-motion block above. */
+.btn-primary-gradient, .btn-secondary, .btn-emerald-cta, .btn-ghost, .btn-icon-glass, .ls-btn, .oy-auth-submit-btn {
+  transition-property: background-color, border-color, color, opacity, box-shadow, transform;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-standard);
+}
+.btn-primary-gradient:active:not(:disabled), .btn-secondary:active:not(:disabled), .btn-emerald-cta:active:not(:disabled),
+.btn-ghost:active:not(:disabled), .ls-btn:active, .oy-auth-submit-btn:active:not(:disabled) { transform: scale(0.97); }
+
+.oy-dialog-overlay[data-state="open"] { animation: oy-fade-in var(--duration-base) var(--ease-standard); }
+.oy-dialog-overlay[data-state="closed"] { animation: oy-fade-out var(--duration-exit) var(--ease-exit) forwards; }
+.oy-dialog[data-state="open"] { animation: oy-dialog-in var(--duration-slow) var(--ease-sheet); }
+.oy-dialog[data-state="closed"] { animation: oy-dialog-out var(--duration-exit) var(--ease-exit) forwards; }
+@keyframes oy-fade-in { from { opacity: 0; } }
+@keyframes oy-fade-out { to { opacity: 0; } }
+@keyframes oy-dialog-in { from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); } }
+@keyframes oy-dialog-out { to { opacity: 0; transform: translate(-50%, -49%) scale(0.98); } }
+
+.oy-stage-tick { animation: oy-tick-pop 320ms var(--ease-sheet); }
+@keyframes oy-tick-pop { from { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } }

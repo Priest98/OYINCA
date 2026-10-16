@@ -73,3 +73,11 @@ Reference: a set of matte panels arranged one wide and one small, then three, se
 - Forms frame content and may overlap a panel's empty lower edge, never its text.
 - Chart and diagram slices use the muted hues stepped to pass colour-blind separation (`--pie-*` in `home.css`) and always carry labels.
 - Landing hero: copy unchanged on the wall; panels show real Oyinca surfaces (draft with Oyinca's notes, TikTok privacy choice, the four steps, the suggested time, comment/duet/stitch). Product dashboard: the same wall behind the shell, every card in the panel material.
+
+## Motion system (16 Oct 2026)
+
+- Tokens: `--duration-*`, `--ease-premium|standard|exit|sheet` in `globals.css`, mirrored in `lib/motion.ts` (Motion) with `gsapEase` equivalents for GSAP.
+- Runtime by job: CSS for press feedback, dialogs (Radix `data-state`), checklist ticks; Motion (framer-motion) for React presence/layout (route settle, sliding nav pill, approval and failed-post exits, notices, the notification island); GSAP for the landing's authored timeline and scroll reveals. One engine per element and property.
+- Product rules: animations follow real state only (an approved card leaves after the API returns; a failed retry keeps the post; pipeline ticks follow `processingStage`/engine events). No fake progress. Route content settles in 280 ms with no exit wait.
+- Reduced motion: `MotionConfig reducedMotion="user"` in the dashboard, the global CSS kill-switch, and GSAP never loaded on the landing page.
+- Checks: `tests/e2e/landing-motion-check.cjs`, `tests/e2e/dashboard-motion-check.cjs`, `tests/e2e/notification-island-check.cjs`.

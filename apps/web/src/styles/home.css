@@ -476,3 +476,15 @@
   .ls-hero .ls-btn-quiet:hover { background: transparent; text-decoration: underline; text-underline-offset: 4px; }
   .ls-hero :focus-visible { outline-color: #fff; }
 }
+
+/* ---- Hero entrance hand-off ----
+   An inline script adds .oy-motion before first paint (motion allowed only);
+   the hero's animated parts wait hidden for GSAP, which reveals them and then
+   drops the class. If GSAP never arrives, the failsafe shows them anyway. */
+.oy-motion .ls-hero h1, .oy-motion .ls-hero-actions, .oy-motion .ls-board > .ls-tile,
+.oy-motion .ls-hero-form, .oy-motion .ls-island {
+  visibility: hidden; animation: oy-reveal-failsafe 0s linear 1.4s forwards;
+}
+@keyframes oy-reveal-failsafe { to { visibility: visible; } }
+/* SplitText line masks inherit the heading's measure; no extra spacing. */
+.ls-hero h1 .oy-line { display: block; }

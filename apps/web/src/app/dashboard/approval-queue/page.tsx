@@ -4,7 +4,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import PendingRepliesList from './PendingRepliesList';
 import SectionHeader from '@/components/ui/SectionHeader';
 import EmptyState from '@/components/ui/EmptyState';
-import { Reveal } from '@/components/ui/Reveal';
+import { motion, AnimatePresence } from 'framer-motion';
+import { listItemExit, notice } from '@/lib/motion';
 import { apiFetch, brandFetch } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
@@ -350,12 +351,14 @@ export default function ApprovalQueuePage() {
         subtitle="Review prepared posts before they move to publishing."
       />
 
+      <AnimatePresence>
       {message && (
-        <div className="p-3.5 rounded-[var(--radius-lg)] border text-xs font-semibold flex justify-between items-center" style={{ backgroundColor: 'var(--accent-success-subtle)', borderColor: 'var(--accent-success)', color: 'var(--accent-success)' }}>
+        <motion.div key="notice" role="status" {...notice} className="p-3.5 rounded-[var(--radius-lg)] border text-xs font-semibold flex justify-between items-center" style={{ backgroundColor: 'var(--accent-success-subtle)', borderColor: 'var(--accent-success)', color: 'var(--accent-success)' }}>
           <span>{message}</span>
           <button aria-label="Dismiss message" onClick={() => setMessage('')} className="hover:opacity-70">✕</button>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       {/* Comment replies arrive only from Instagram webhooks, and approving one does not
           send it yet; the tab stays hidden while Instagram is off (V1 is TikTok-first). */}
@@ -406,7 +409,10 @@ export default function ApprovalQueuePage() {
               />
             </div>
           ) : (
-            posts.map((post) => {
+            // Approve/reject remove a card optimistically; it slides out and the rest close the gap.
+            // initial={false}: cards are simply there at first paint. A failed call restores the card.
+            <AnimatePresence initial={false}>
+            {posts.map((post) => {
               const platform = post.targets?.[0]?.platform || 'TIKTOK';
               const scheduledLabel = post.scheduledAt
                 ? new Date(post.scheduledAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
@@ -430,9 +436,10 @@ export default function ApprovalQueuePage() {
               ) : null;
 
               return (
-                <Reveal
+                <motion.div
                   key={post.id}
-                  y={16}
+                  layout="position"
+                  exit={listItemExit.exit}
                   className="exec-card p-5 space-y-4"
                 >
                   <div className="flex items-center justify-between">
@@ -683,9 +690,10 @@ export default function ApprovalQueuePage() {
                       </button>
                     </div>
                   )}
-                </Reveal>
+                </motion.div>
               );
-            })
+            })}
+            </AnimatePresence>
           )}
         </div>
       )}
