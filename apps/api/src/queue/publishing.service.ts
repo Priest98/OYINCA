@@ -118,6 +118,9 @@ const PUBLISH_CONCURRENCY = 5;
  */
 const STALE_CLAIM_MS = 10 * 60 * 1000;
 
+/** A target may only be claimed while its post is still meant to go out. */
+export const CLAIMABLE_POST_STATUSES: string[] = [PostStatus.SCHEDULED, PostStatus.PUBLISHING];
+
 // TikTok access tokens are short-lived (~24h) but come with a refresh_token
 // that's valid far longer (per TikTok's docs, ~365 days, refreshed forward
 // on use). Previously `refreshTikTokToken()` existed but was only wired to
@@ -566,24 +569,39 @@ export class PublishingService {
     //
     // A claim older than STALE_CLAIM_MS is also eligible, so a function
     // killed mid-publish can't strand a target in PUBLISHING forever.
+    //
+    // The claim also requires the parent post to still be SCHEDULED or
+    // PUBLISHING, under a row lock on the post. rejectPost() (cancel) takes
+    // the same lock, so a cancel and a claim can no longer interleave: a
+    // post cancelled after the cron listed it, or while a Publish Now was
+    // starting, is never sent.
     const staleClaimCutoff = new Date(Date.now() - STALE_CLAIM_MS);
-    const claim = await this.prisma.postTarget.updateMany({
-      where: {
-        id: target.id,
-        OR: [
-          { status: TargetStatus.PENDING },
-          { status: TargetStatus.PUBLISHING, claimedAt: { lt: staleClaimCutoff } },
-        ],
-      },
-      data: {
-        status: TargetStatus.PUBLISHING,
-        claimedAt: new Date(),
-        lastAttemptAt: new Date(),
-        attemptCount: { increment: 1 },
-      },
+    const claimed = await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM "Post" WHERE id = ${target.postId} FOR UPDATE`;
+      if (!rows.length || !CLAIMABLE_POST_STATUSES.includes(rows[0].status)) return 'post-not-claimable' as const;
+      const claim = await tx.postTarget.updateMany({
+        where: {
+          id: target.id,
+          OR: [
+            { status: TargetStatus.PENDING },
+            { status: TargetStatus.PUBLISHING, claimedAt: { lt: staleClaimCutoff } },
+          ],
+        },
+        data: {
+          status: TargetStatus.PUBLISHING,
+          claimedAt: new Date(),
+          lastAttemptAt: new Date(),
+          attemptCount: { increment: 1 },
+        },
+      });
+      return claim.count === 0 ? ('already-claimed' as const) : ('claimed' as const);
     });
 
-    if (claim.count === 0) {
+    if (claimed === 'post-not-claimable') {
+      this.logger.log(`PostTarget ${target.id}: its post is no longer scheduled (cancelled or finished) — not publishing.`);
+      return;
+    }
+    if (claimed === 'already-claimed') {
       // Already claimed by a concurrent run, or already resolved.
       this.logger.log(`PostTarget ${target.id} is already claimed or resolved — skipping to avoid a duplicate publish.`);
       return;

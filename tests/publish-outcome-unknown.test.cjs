@@ -8,7 +8,7 @@ const { PublishingService, PublishOutcomeUnknownError, publishingFetch } = requi
 
 // A publish attempt interrupted before Oyinca heard back may already be live.
 // It must never be sent again automatically.
-function service({ platform = 'TIKTOK', status = 'PUBLISHING', providerPostId = null, afterFailure = null } = {}) {
+function service({ platform = 'TIKTOK', status = 'PUBLISHING', providerPostId = null, afterFailure = null, postStatus = 'PUBLISHING' } = {}) {
   const calls = { targetUpdates: [], events: [], platformCalls: 0 };
   const svc = Object.create(PublishingService.prototype);
   svc.logger = { warn() {}, log() {}, error() {} };
@@ -30,7 +30,8 @@ function service({ platform = 'TIKTOK', status = 'PUBLISHING', providerPostId = 
     publishingLog: { create: (a) => Promise.resolve(a) },
     mediaAsset: { update: async () => ({}), updateMany: async () => ({}), findMany: async () => [] },
     postMedia: { findMany: async () => [] },
-    $transaction: async (ops) => Promise.all(ops),
+    $queryRaw: async () => [{ status: postStatus }],
+    $transaction: async (ops) => (typeof ops === 'function' ? ops(svc.prisma) : Promise.all(ops)),
   };
   svc.publishToPlatform = async () => { calls.platformCalls++; return 'new-id'; };
   svc.finalizeIfComplete = async () => {};

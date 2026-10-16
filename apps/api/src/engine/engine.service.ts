@@ -1261,14 +1261,28 @@ export class EngineService {
       throw new BadRequestException('Only posts awaiting approval or scheduled posts can be rejected.');
     }
 
-    const updated = await this.prisma.post.update({
-      where: { id: postId },
-      data: { status: PostStatus.REJECTED, rejectedAt: new Date() },
-    });
-
-    await this.prisma.mediaAsset.updateMany({
-      where: { linkedPostId: postId },
-      data: { status: MediaStatus.FAILED, lastErrorMessage: 'Rejected/cancelled.' },
+    // Re-check under the same post row lock PublishingService.publishOne()
+    // takes before claiming a target. Without it, a cancel that read
+    // SCHEDULED could land after a publisher had already claimed and sent
+    // the post: it would go live while Oyinca showed it as cancelled.
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM "Post" WHERE id = ${postId} AND "brandId" = ${brandId} FOR UPDATE`;
+      if (!rows.length || (rows[0].status !== PostStatus.NEEDS_APPROVAL && rows[0].status !== PostStatus.SCHEDULED)) {
+        throw new BadRequestException('This post is already publishing or finished, so it can no longer be cancelled.');
+      }
+      const inFlight = await tx.postTarget.count({ where: { postId, status: { in: [TargetStatus.PUBLISHING, TargetStatus.PUBLISHED] } } });
+      if (inFlight > 0) {
+        throw new BadRequestException('This post has already started publishing, so it can no longer be cancelled. Check your account in a minute.');
+      }
+      const rejected = await tx.post.update({
+        where: { id: postId },
+        data: { status: PostStatus.REJECTED, rejectedAt: new Date() },
+      });
+      await tx.mediaAsset.updateMany({
+        where: { linkedPostId: postId },
+        data: { status: MediaStatus.FAILED, lastErrorMessage: 'Rejected/cancelled.' },
+      });
+      return rejected;
     });
 
     await this.logEvent(brandId, EngineEventType.POST_REJECTED, { postId, message: 'Post rejected/cancelled.' });
