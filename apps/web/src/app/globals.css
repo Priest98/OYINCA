@@ -598,3 +598,37 @@ input, select, textarea {
 
 .oy-stage-tick { animation: oy-tick-pop 320ms var(--ease-sheet); }
 @keyframes oy-tick-pop { from { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } }
+
+/* TikTok post choices: one-tap chips and switches (TikTokPostSettings). */
+.tt-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--border-subtle); background: var(--surface-panel);
+  color: var(--text-primary); font-size: 0.875rem; font-weight: 600; line-height: 1.1;
+  cursor: pointer; user-select: none;
+  transition: background-color var(--duration-fast, 120ms) var(--ease-standard, ease), border-color var(--duration-fast, 120ms) var(--ease-standard, ease), color var(--duration-fast, 120ms) var(--ease-standard, ease), transform var(--duration-fast, 120ms) var(--ease-standard, ease);
+}
+.tt-chip:hover:not([data-locked]) { border-color: var(--accent-secondary); }
+.tt-chip:active:not([data-locked]) { transform: scale(0.97); }
+.tt-chip[data-on] { background: var(--accent-primary); border-color: var(--accent-primary); color: var(--text-on-accent); }
+.tt-chip[data-locked] { opacity: 0.5; cursor: not-allowed; }
+.tt-chip:has(input:focus-visible) { outline: 2px solid var(--accent-secondary); outline-offset: 3px; }
+.tt-chip-quiet { background: transparent; color: var(--text-secondary); font-weight: 600; padding: 0 12px; }
+.tt-chip > span { white-space: nowrap; }
+.tt-chip-note { font-size: 0.75rem; font-weight: 500; opacity: 0.8; max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-chip-box { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid currentColor; opacity: 0.55; flex: none; position: relative; }
+.tt-chip[data-on] .tt-chip-box { opacity: 1; background: currentColor; }
+.tt-chip[data-on] .tt-chip-box::after { content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 4px; height: 8px; border: solid var(--accent-primary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tt-switch {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; cursor: pointer;
+  width: 44px; height: 26px; border-radius: 999px; background: var(--border-subtle);
+  transition: background-color var(--duration-base, 200ms) var(--ease-standard, ease);
+}
+.tt-switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--surface-raised, #fff); box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+  transition: transform var(--duration-base, 200ms) var(--ease-sheet, ease);
+}
+.tt-switch:checked { background: var(--accent-primary); }
+.tt-switch:checked::after { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .tt-chip, .tt-switch, .tt-switch::after { transition: none; } }

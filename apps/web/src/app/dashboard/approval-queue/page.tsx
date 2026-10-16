@@ -10,7 +10,8 @@ import { apiFetch, brandFetch } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
 import { platformLabel } from '@/lib/platform';
-import TikTokPostSettings, { type TikTokPanelState } from '@/components/tiktok/TikTokPostSettings';
+import TikTokPostSettings, { TikTokBatchSettings, rememberTikTokChoices, type TikTokPanelState, type TikTokBatchState } from '@/components/tiktok/TikTokPostSettings';
+import Modal from '@/components/ui/Modal';
 import {
   CheckCircle2,
   XCircle,
@@ -24,6 +25,7 @@ import {
   Loader2,
   Zap,
   Save,
+  ListChecks,
 } from 'lucide-react';
 
 interface QueuePost {
@@ -97,6 +99,12 @@ export default function ApprovalQueuePage() {
   const setTikTokState = useCallback((postId: string, state: TikTokPanelState) => {
     setTiktokByPost((prev) => (prev[postId] === state ? prev : { ...prev, [postId]: state }));
   }, []);
+  // Approve several at once: the creator picks the posts, then makes one set
+  // of TikTok choices for all of them in a dialog that previews every post.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchState, setBatchState] = useState<TikTokBatchState | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
 
   const loadPosts = useCallback(async () => {
     setLoadError('');
@@ -175,6 +183,14 @@ export default function ApprovalQueuePage() {
     return state?.mode === 'direct' && state.settings ? { ...body, tiktokSettings: state.settings } : body;
   };
 
+  /** After a successful approve, keep the creator's choices for "Same as last time". */
+  const rememberChoices = (post: QueuePost | undefined, editing: boolean) => {
+    if (!post) return;
+    const accountId = tiktokAccountFor(post, editing);
+    const state = tiktokByPost[post.id];
+    if (accountId && state?.mode === 'direct') rememberTikTokChoices(accountId, state.settings);
+  };
+
   /** Non-null when TikTok settings still block the post's actions. */
   const tiktokBlock = (post: QueuePost, editing: boolean): string | null => {
     if (!tiktokAccountFor(post, editing)) return null;
@@ -216,6 +232,7 @@ export default function ApprovalQueuePage() {
     setBusyId(id); setBusyAction('approve');
     try {
       await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, {})) });
+      rememberChoices(snapshot.find((p) => p.id === id), false);
       flash('Post approved and scheduled for publishing.');
     } catch (e: any) {
       setPosts(snapshot);
@@ -277,6 +294,7 @@ export default function ApprovalQueuePage() {
     setBusyId(id); setBusyAction('schedule');
     try {
       await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, buildEditBody())) });
+      rememberChoices(snapshot.find((p) => p.id === id), true);
       flash('📅 Post scheduled. Check Scheduled Posts.');
     } catch (e: any) {
       setPosts(snapshot);
@@ -315,6 +333,7 @@ export default function ApprovalQueuePage() {
         { method: 'POST', body: JSON.stringify(withTikTok(id, { ...buildEditBody(), publishNow: true })) },
       );
 
+      rememberChoices(snapshot.find((p) => p.id === id), true);
       const reasons = (result.publishErrors || []).map((e) => `${e.platform}: ${e.error}`).join(' · ');
       if (result.status === 'PUBLISHED') {
         flash('✅ Published. Live on the connected platform(s) now.');
@@ -342,6 +361,56 @@ export default function ApprovalQueuePage() {
     } finally {
       setBusyId(null); setBusyAction(null); setLiveProgress(null);
     }
+  };
+
+  const mediaOf = (post: QueuePost) =>
+    [...(post.media || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((m) => ({ url: m.asset.blobUrl, mimeType: m.asset.mimeType }));
+  const captionOf = (post: QueuePost) => post.caption + (post.hashtags?.length ? `\n\n${post.hashtags.join(' ')}` : '');
+
+  // Only posts still in the queue count as selected.
+  const selectedPosts = posts.filter((p) => selected.has(p.id));
+  const batchTikTokPosts = selectedPosts.filter((p) => tiktokAccountFor(p, false));
+  const batchAccounts = Array.from(new Set(batchTikTokPosts.map((p) => tiktokAccountFor(p, false)!)));
+  const batchAccountId = batchAccounts.length === 1 ? batchAccounts[0] : null;
+  const batchBlock = batchAccounts.length > 1
+    ? 'These posts go to different TikTok accounts. Approve one account at a time.'
+    : batchAccountId && !batchState?.ready ? (batchState?.blockReason || 'Loading your TikTok account…') : null;
+
+  const toggleSelected = (id: string) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  /**
+   * Approves the selected posts one after another with the choices made in
+   * the dialog. Each card leaves the queue only when its own approve call
+   * succeeds; the bar counts real completed calls. Failures stay in the queue.
+   */
+  const handleBatchApprove = async () => {
+    const batch = selectedPosts;
+    const settingsByPost = batchState?.mode === 'direct' ? batchState.settingsByPost : null;
+    setBatchOpen(false);
+    setBatchProgress({ done: 0, total: batch.length });
+    const failures: string[] = [];
+    let approved = 0;
+    for (const post of batch) {
+      const settings = settingsByPost?.[post.id];
+      try {
+        await brandFetch(`/posts/${post.id}/approve`, { method: 'POST', body: JSON.stringify(settings ? { tiktokSettings: settings } : {}) });
+        approved += 1;
+        setPosts((prev) => prev.filter((p) => p.id !== post.id));
+      } catch (e: unknown) {
+        failures.push(e instanceof Error && e.message ? e.message : 'Could not approve this post.');
+      }
+      setBatchProgress({ done: approved + failures.length, total: batch.length });
+    }
+    if (batchAccountId && settingsByPost && approved) rememberTikTokChoices(batchAccountId, Object.values(settingsByPost)[0]);
+    setBatchProgress(null);
+    setSelected(new Set());
+    flash(failures.length
+      ? `Approved ${approved} of ${batch.length}. ${failures[0]}`
+      : `${approved} ${approved === 1 ? 'post' : 'posts'} approved and scheduled for publishing.`);
   };
 
   return (
@@ -411,6 +480,21 @@ export default function ApprovalQueuePage() {
           ) : (
             // Approve/reject remove a card optimistically; it slides out and the rest close the gap.
             // initial={false}: cards are simply there at first paint. A failed call restores the card.
+            <>
+            {posts.length > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{posts.length} posts waiting for you</p>
+                <button
+                  type="button"
+                  className="tt-chip tt-chip-quiet"
+                  disabled={!!batchProgress}
+                  onClick={() => setSelected(selectedPosts.length === posts.length ? new Set() : new Set(posts.map((p) => p.id)))}
+                >
+                  <ListChecks className="h-4 w-4" aria-hidden />
+                  {selectedPosts.length === posts.length ? 'Clear selection' : 'Select all'}
+                </button>
+              </div>
+            )}
             <AnimatePresence initial={false}>
             {posts.map((post) => {
               const platform = post.targets?.[0]?.platform || 'TIKTOK';
@@ -444,6 +528,18 @@ export default function ApprovalQueuePage() {
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-2.5">
+                      {posts.length > 1 && !isEditing && (
+                        <label className="touch-target -ml-2 inline-flex items-center justify-center cursor-pointer" title="Select for Approve all">
+                          <input
+                            type="checkbox"
+                            className="h-[18px] w-[18px] accent-[var(--accent-primary)]"
+                            checked={selected.has(post.id)}
+                            disabled={!!batchProgress}
+                            onChange={() => toggleSelected(post.id)}
+                            aria-label={`Select post: ${post.caption.slice(0, 60) || 'untitled'}`}
+                          />
+                        </label>
+                      )}
                       <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold border" style={{ background: 'var(--surface-recessed)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}>
                         <Video className="h-3.5 w-3.5" aria-hidden />
                         <span>{platformLabel(platform)}</span>
@@ -694,9 +790,81 @@ export default function ApprovalQueuePage() {
               );
             })}
             </AnimatePresence>
+
+            {/* Approve all: appears once something is selected */}
+            <AnimatePresence>
+            {(selectedPosts.length > 0 || batchProgress) && (
+              <motion.div
+                key="batch-bar"
+                {...notice}
+                className="sticky bottom-4 z-20 exec-card px-4 py-3 flex flex-wrap items-center gap-3"
+                role="region"
+                aria-label="Approve selected posts"
+              >
+                {batchProgress ? (
+                  <p role="status" className="text-sm font-semibold flex items-center gap-2 mr-auto" style={{ color: 'var(--text-primary)' }}>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    Approving {Math.min(batchProgress.done + 1, batchProgress.total)} of {batchProgress.total}…
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm font-semibold mr-auto" style={{ color: 'var(--text-primary)' }}>{selectedPosts.length} selected</p>
+                    <button type="button" className="tt-chip tt-chip-quiet" onClick={() => setSelected(new Set())}>Clear</button>
+                    <button
+                      type="button"
+                      onClick={() => { setBatchState(null); setBatchOpen(true); }}
+                      className="touch-target px-5 rounded-[var(--radius-md)] text-sm font-semibold text-white transition flex items-center gap-1.5 btn-emerald-cta"
+                    >
+                      <CheckCircle2 className="h-4 w-4" aria-hidden />
+                      Approve {selectedPosts.length}
+                    </button>
+                  </>
+                )}
+              </motion.div>
+            )}
+            </AnimatePresence>
+            </>
           )}
         </div>
       )}
+
+      <Modal open={batchOpen} onClose={() => setBatchOpen(false)} title={`Approve ${selectedPosts.length} ${selectedPosts.length === 1 ? 'post' : 'posts'}`} maxWidth="640px">
+        <div className="space-y-4">
+          {batchAccounts.length > 1 ? (
+            <p role="alert" className="text-sm" style={{ color: 'var(--accent-warning)' }}>{batchBlock}</p>
+          ) : batchAccountId ? (
+            <TikTokBatchSettings
+              key={`${batchAccountId}-${selectedPosts.map((p) => p.id).join(',')}`}
+              accountId={batchAccountId}
+              items={batchTikTokPosts.map((p) => ({ id: p.id, media: mediaOf(p), caption: captionOf(p) }))}
+              onChange={setBatchState}
+            />
+          ) : (
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>These posts will be scheduled for their planned times.</p>
+          )}
+          {batchAccountId && batchTikTokPosts.length < selectedPosts.length && (
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              {selectedPosts.length - batchTikTokPosts.length} of these {selectedPosts.length === 1 ? 'is' : 'are'} not going to TikTok and will be approved as prepared.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-3 border-t" style={{ borderColor: 'var(--card-border)' }}>
+            {batchBlock && batchAccounts.length <= 1 && batchState?.mode === 'direct' && (
+              <p className="text-xs mr-auto" style={{ color: 'var(--text-muted)' }}>{batchBlock}</p>
+            )}
+            <button type="button" className="btn-secondary touch-target px-4 rounded-[var(--radius-md)] text-sm" onClick={() => setBatchOpen(false)}>Cancel</button>
+            <button
+              type="button"
+              onClick={handleBatchApprove}
+              disabled={!!batchBlock || selectedPosts.length === 0}
+              title={batchBlock || undefined}
+              className="touch-target px-5 rounded-[var(--radius-md)] text-sm font-semibold text-white transition flex items-center gap-1.5 btn-emerald-cta disabled:opacity-50"
+            >
+              <CheckCircle2 className="h-4 w-4" aria-hidden />
+              Approve all {selectedPosts.length}
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

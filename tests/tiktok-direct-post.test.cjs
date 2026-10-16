@@ -248,10 +248,18 @@ test('the media proxy only serves plain blob paths', () => {
 
 test('the TikTok panel follows the Direct Post UX requirements', () => {
   const ui = read('apps/web/src/components/tiktok/TikTokPostSettings.tsx');
-  assert.match(ui, /useState<string>\(''\)/, 'privacy has no default');
+  // Every post (and every batch) starts from EMPTY: no privacy, everything off.
+  const empty = /const EMPTY: Choices = \{([^}]*)\}/.exec(ui);
+  assert.ok(empty, 'choices start from a single EMPTY value');
+  assert.match(empty[1], /privacy: ''/, 'privacy has no default');
   for (const flag of ['allowComment', 'allowDuet', 'allowStitch', 'commercial', 'yourBrand', 'brandedContent', 'isAigc', 'autoAddMusic']) {
-    assert.match(ui, new RegExp(`\\[${flag}, set\\w+\\] = useState\\(false\\)`), `${flag} defaults off`);
+    assert.match(empty[1], new RegExp(`${flag}: false`), `${flag} defaults off`);
   }
+  assert.match(ui, /useState<Choices>\(EMPTY\)/);
+  // "Same as last time" is applied only by the creator's tap, and never carries disclosure or the AI label.
+  assert.match(ui, /onClick=\{onSameAsLast\}/);
+  const remembered = /interface LastChoices \{([^}]*)\}/.exec(ui)[1];
+  assert.doesNotMatch(remembered, /commercial|yourBrand|brandedContent|isAigc/);
   assert.match(ui, /You need to indicate if your content promotes yourself, a third party, or both\./);
   assert.match(ui, /Branded content visibility cannot be set to private\./);
   assert.match(ui, /Music Usage Confirmation/);
@@ -264,6 +272,10 @@ test('the TikTok panel follows the Direct Post UX requirements', () => {
   const page = read('apps/web/src/app/dashboard/approval-queue/page.tsx');
   assert.match(page, /tiktokSettings: state\.settings/);
   assert.match(page, /disabled=\{isBusy \|\| !!blockedReason\}/);
+  // Approve all: the dialog previews every post and stays blocked until the choices are valid.
+  assert.match(page, /<TikTokBatchSettings/);
+  assert.match(page, /disabled=\{!!batchBlock \|\| selectedPosts\.length === 0\}/);
+  assert.match(page, /tiktokSettings: settings/);
 });
 
 test('TikTok connect failures show actionable reasons but never provider internals', async () => {
