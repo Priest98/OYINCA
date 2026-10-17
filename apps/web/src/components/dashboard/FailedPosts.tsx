@@ -14,7 +14,7 @@ interface FailedPost {
   caption: string;
   updatedAt?: string;
   createdAt: string;
-  targets?: { platform: string; status: string; publishingLogs?: { errorMessage: string | null }[] }[];
+  targets?: { platform: string; status: string; unresolvedAt?: string | null; publishingLogs?: { errorMessage: string | null }[] }[];
   media?: { asset: { blobUrl: string | null; mimeType: string } }[];
 }
 
@@ -32,6 +32,10 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
   const [busy, setBusy] = useState<string | null>(null);
   const [messages, setMessages] = useState<Record<string, { tone: "ok" | "error"; text: string }>>({});
   const [confirming, setConfirming] = useState<FailedPost | null>(null);
+  // A post whose last attempt may already be live: sending again needs the creator's explicit check.
+  const [checking, setChecking] = useState<FailedPost | null>(null);
+  const checkingTarget = checking?.targets?.find((t) => t.status === "FAILED" && t.unresolvedAt) ?? checking?.targets?.[0];
+  const checkingPlatform = checkingTarget ? platformLabel(checkingTarget.platform) : "the platform";
 
   const load = useCallback(async () => {
     try {
@@ -45,11 +49,14 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
 
   useEffect(() => { void load(); }, [load]);
 
-  const retry = async (id: string) => {
+  const retry = async (id: string, confirmNotPublished = false) => {
     setBusy(id);
     setMessages((m) => ({ ...m, [id]: undefined as never }));
     try {
-      const result = await brandFetch<{ status?: string; publishErrors?: { platform: string; error: string }[] }>(`/posts/${id}/retry`, { method: "POST" });
+      const result = await brandFetch<{ status?: string; publishErrors?: { platform: string; error: string }[] }>(`/posts/${id}/retry`, {
+        method: "POST",
+        body: JSON.stringify(confirmNotPublished ? { confirmNotPublished: true } : {}),
+      });
       const err = result?.publishErrors?.[0];
       if (err) {
         setMessages((m) => ({ ...m, [id]: { tone: "error", text: err.error } }));
@@ -58,7 +65,12 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
         setTimeout(() => { setPosts((p) => p?.filter((x) => x.id !== id) ?? null); onChange?.(); }, 1800);
       }
     } catch (e) {
-      setMessages((m) => ({ ...m, [id]: { tone: "error", text: e instanceof Error ? e.message : "Retry failed. Try again in a moment." } }));
+      if ((e as { status?: number })?.status === 409) {
+        // The server refused a plain retry because the post may already be live.
+        setChecking(posts?.find((p) => p.id === id) ?? null);
+      } else {
+        setMessages((m) => ({ ...m, [id]: { tone: "error", text: e instanceof Error ? e.message : "Retry failed. Try again in a moment." } }));
+      }
     } finally {
       setBusy(null);
     }
@@ -100,6 +112,7 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
         <AnimatePresence initial={false}>
         {posts.map((post) => {
           const target = post.targets?.find((t) => t.status === "FAILED") ?? post.targets?.[0];
+          const mayBeLive = !!post.targets?.some((t) => t.status === "FAILED" && t.unresolvedAt);
           const reason = target?.publishingLogs?.[0]?.errorMessage || "Publishing failed.";
           const thumb = post.media?.[0]?.asset;
           const msg = messages[post.id];
@@ -123,8 +136,8 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
-                <Button variant="secondary" size="sm" loading={busy === post.id} disabled={!!busy} icon={<RotateCcw className="h-4 w-4" />} onClick={() => void retry(post.id)}>
-                  Retry
+                <Button variant="secondary" size="sm" loading={busy === post.id} disabled={!!busy} icon={<RotateCcw className="h-4 w-4" />} onClick={() => (mayBeLive ? setChecking(post) : void retry(post.id))}>
+                  {mayBeLive ? "Check, then retry" : "Retry"}
                 </Button>
                 <button
                   type="button"
@@ -143,6 +156,18 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
         })}
         </AnimatePresence>
       </ul>
+
+      <Modal open={!!checking} onClose={() => setChecking(null)} title={`Is this post already on ${checkingPlatform}?`} maxWidth="460px">
+        <p className="text-body-sm" style={{ color: "var(--text-secondary)" }}>
+          The last attempt to send &ldquo;{checking?.caption || "Untitled post"}&rdquo; was interrupted before {checkingPlatform} answered, so it may already be posted. Open {checkingPlatform} and check your profile. Send it again only if it isn&rsquo;t there, or it will appear twice.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <Button variant="secondary" size="sm" onClick={() => setChecking(null)}>Cancel</Button>
+          <Button size="sm" icon={<RotateCcw className="h-4 w-4" />} onClick={() => { const p = checking; setChecking(null); if (p) void retry(p.id, true); }}>
+            It&rsquo;s not on {checkingPlatform}, send again
+          </Button>
+        </div>
+      </Modal>
 
       <Modal open={!!confirming} onClose={() => setConfirming(null)} title="Delete this post?" maxWidth="440px">
         <p className="text-body-sm" style={{ color: "var(--text-secondary)" }}>

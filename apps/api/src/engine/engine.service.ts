@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { OnEvent, EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
@@ -1341,18 +1341,32 @@ export class EngineService {
    * back to PENDING and republishes immediately, rather than waiting for
    * the next /api/cron/publish-due pass.
    */
-  async retryPost(brandId: string, postId: string) {
+  async retryPost(brandId: string, postId: string, options: { confirmNotPublished?: boolean } = {}) {
     const post = await this.getBrandPostOrThrow(brandId, postId);
     if (post.status !== PostStatus.FAILED) {
       throw new BadRequestException('Only failed posts can be retried.');
+    }
+
+    // A target whose last attempt may have gone live (no publish id to ask
+    // TikTok with) is never re-sent on a plain Retry: that is how a post
+    // gets published twice. The creator must confirm it isn't live first.
+    const unresolved = await this.prisma.postTarget.count({ where: { postId, status: TargetStatus.FAILED, unresolvedAt: { not: null } } });
+    if (unresolved > 0 && options.confirmNotPublished !== true) {
+      throw new ConflictException({
+        code: 'PUBLISH_OUTCOME_UNRESOLVED',
+        message: 'Oyinca could not confirm whether this post went live. Check your profile on the platform first; send it again only if it is not there.',
+      });
     }
 
     await this.runPublishPreflight(brandId, postId, post.caption);
 
     await this.prisma.postTarget.updateMany({
       where: { postId, status: TargetStatus.FAILED },
-      data: { status: TargetStatus.PENDING },
+      data: { status: TargetStatus.PENDING, unresolvedAt: null, submittedAt: null },
     });
+    if (unresolved > 0) {
+      await this.logEvent(brandId, EngineEventType.POST_EDITED, { postId, message: 'You confirmed the post is not live, so Oyinca is sending it again.' });
+    }
 
     const updated = await this.prisma.post.update({
       where: { id: postId },

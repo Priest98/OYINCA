@@ -8,7 +8,7 @@ const { PublishingService, PublishOutcomeUnknownError, publishingFetch } = requi
 
 // A publish attempt interrupted before Oyinca heard back may already be live.
 // It must never be sent again automatically.
-function service({ platform = 'TIKTOK', status = 'PUBLISHING', providerPostId = null, afterFailure = null, postStatus = 'PUBLISHING' } = {}) {
+function service({ platform = 'TIKTOK', status = 'PUBLISHING', providerPostId = null, afterFailure = null, postStatus = 'PUBLISHING', submitted = true } = {}) {
   const calls = { targetUpdates: [], events: [], platformCalls: 0 };
   const svc = Object.create(PublishingService.prototype);
   svc.logger = { warn() {}, log() {}, error() {} };
@@ -21,7 +21,7 @@ function service({ platform = 'TIKTOK', status = 'PUBLISHING', providerPostId = 
   svc.prisma = {
     postTarget: {
       findUnique: async (q) => (q.select ? { attemptCount: 1, providerPostId: afterFailure ?? providerPostId } : target),
-      updateMany: async () => ({ count: 1 }),
+      updateMany: (args) => { calls.targetUpdates.push(args); return Promise.resolve({ count: 1 }); },
       update: (args) => { calls.targetUpdates.push(args); return Promise.resolve(args); },
       count: async () => 0,
     },
@@ -30,21 +30,35 @@ function service({ platform = 'TIKTOK', status = 'PUBLISHING', providerPostId = 
     publishingLog: { create: (a) => Promise.resolve(a) },
     mediaAsset: { update: async () => ({}), updateMany: async () => ({}), findMany: async () => [] },
     postMedia: { findMany: async () => [] },
-    $queryRaw: async () => [{ status: postStatus }],
+    // First raw query locks the post; the second reads the target's previous attempt.
+    $queryRaw: async (strings) => (strings.join('?').includes('"PostTarget"')
+      ? [{ status, submittedAt: submitted ? new Date(0) : null, providerPostId }]
+      : [{ status: postStatus }]),
     $transaction: async (ops) => (typeof ops === 'function' ? ops(svc.prisma) : Promise.all(ops)),
   };
   svc.publishToPlatform = async () => { calls.platformCalls++; return 'new-id'; };
+  svc.ensureFreshAccessToken = async () => 'token';
+  svc.assertCarouselPlatformSupport = () => {};
+  svc.mediaOptimization = { getOptimizedUrl: async () => null };
   svc.finalizeIfComplete = async () => {};
   return { svc, calls };
 }
 
-test('a target reclaimed from a dead run is not sent again; it fails as outcome-unknown', async () => {
-  const { svc, calls } = service({ platform: 'INSTAGRAM' });
+test('a target reclaimed from a run that had started sending is not sent again; it is unresolved', async () => {
+  const { svc, calls } = service({ platform: 'INSTAGRAM', submitted: true });
   await assert.rejects(svc.publishOne('t1'), (e) => e instanceof PublishOutcomeUnknownError);
   assert.equal(calls.platformCalls, 0);
-  const fail = calls.targetUpdates.find((u) => u.data.status === 'FAILED');
+  const fail = calls.targetUpdates.find((u) => u.data?.status === 'FAILED');
   assert.ok(fail, 'target ends FAILED');
+  assert.ok(fail.data.unresolvedAt instanceof Date, 'and is marked unresolved, so Retry needs the creator to confirm');
   assert.ok(calls.events.some((e) => /may already be live/.test(e.message)));
+});
+
+test('a target reclaimed from a run that never reached the platform is simply retried', async () => {
+  const { svc, calls } = service({ platform: 'INSTAGRAM', submitted: false });
+  await svc.publishOne('t1').catch(() => {});
+  assert.equal(calls.platformCalls, 1, 'nothing was sent before, so sending now cannot duplicate');
+  assert.ok(!calls.targetUpdates.some((u) => u.data?.unresolvedAt), 'not marked unresolved');
 });
 
 // a ref'd timer (AbortSignal.timeout is unref'd and lets the test runner exit first)
@@ -61,9 +75,10 @@ test('a timed-out publishing call becomes outcome-unknown, not a retryable error
       publishingFetch('TIKTOK', 'https://open.tiktokapis.com/upload', { signal: timeoutSignal(20) }),
       (e) => e instanceof PublishOutcomeUnknownError,
     );
-    // an ordinary network error is not converted
+    // a dropped or reset connection is just as ambiguous: the request may have
+    // been acted on, so it is never treated as a retryable error either
     global.fetch = async () => { throw new TypeError('fetch failed'); };
-    await assert.rejects(publishingFetch('TIKTOK', 'https://x'), (e) => e instanceof TypeError);
+    await assert.rejects(publishingFetch('TIKTOK', 'https://x'), (e) => e instanceof PublishOutcomeUnknownError);
   } finally {
     global.fetch = original;
   }

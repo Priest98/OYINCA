@@ -111,8 +111,8 @@ export class PostsController {
   }
 
   @Post(':postId/retry')
-  async retryPost(@Param('brandId') brandId: string, @Param('postId') postId: string) {
-    return this.engineService.retryPost(brandId, postId);
+  async retryPost(@Param('brandId') brandId: string, @Param('postId') postId: string, @Body() body?: { confirmNotPublished?: boolean }) {
+    return this.engineService.retryPost(brandId, postId, { confirmNotPublished: body?.confirmNotPublished === true });
   }
 
   /** Deletes a post that failed to publish (FAILED only; see EngineService.deleteFailedPost). */

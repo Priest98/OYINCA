@@ -25,7 +25,8 @@ function publisher({ postStatus }) {
     $transaction: async (ops) => (typeof ops === 'function' ? ops(svc.prisma) : Promise.all(ops)),
     postTarget: {
       findUnique: async (q) => (q.select ? { attemptCount: 1, providerPostId: null } : target),
-      updateMany: async () => { calls.claims++; return { count: 1 }; },
+      // Count only the claim itself (PENDING -> PUBLISHING with a claim time), not fencing or release writes.
+      updateMany: async ({ data }) => { if (data?.status === 'PUBLISHING' && data?.claimedAt) calls.claims++; return { count: 1 }; },
       update: async (a) => a,
       count: async () => 0,
     },

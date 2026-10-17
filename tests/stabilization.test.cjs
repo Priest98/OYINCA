@@ -126,7 +126,8 @@ test('manual processing falls back to the inline pipeline when dispatch fails', 
 
 test('publish sweep finalizes a post whose targets all reached a terminal state', async () => {
   const finalized = [];
-  const prisma = { post: { findMany: async () => [{ id: 'p1', brandId: 'b1', targets: [{ id: 't1', status: 'FAILED', platform: 'TIKTOK', claimedAt: null }] }] } };
+  // The stale-PUBLISHING query (separate from due SCHEDULED posts) returns it.
+  const prisma = { post: { findMany: async (q) => (q.where.status === 'PUBLISHING' ? [{ id: 'p1', brandId: 'b1', status: 'PUBLISHING', targets: [{ id: 't1', status: 'FAILED', platform: 'TIKTOK', claimedAt: null }] }] : []) } };
   const service = new PublishingService(prisma);
   service.finalizeIfComplete = async (postId) => { finalized.push(postId); };
   const result = await service.publishDuePosts();
@@ -144,22 +145,24 @@ test('an undecryptable token fails the target once and marks the connection for 
   const prisma = {
     postTarget: {
       findUnique: async ({ select }) => (select ? { attemptCount: 1 } : target),
-      updateMany: async () => ({ count: 1 }),
+      // claim, fencing and release are all compare-and-set updates now
+      updateMany: async (args) => { if (!args.data.attemptCount) updates.target.push(args.data); return { count: 1 }; },
       update: (args) => { updates.target.push(args.data); return args; },
       count: async () => 0,
     },
     post: { updateMany: async () => ({ count: 1 }) },
     engineEvent: { create: async ({ data }) => data },
     socialAccount: { update: async ({ data }) => { updates.account.push(data); } },
-    publishingLog: { create: (args) => { updates.logs.push(args.data); return args; } },
+    publishingLog: { create: async (args) => { updates.logs.push(args.data); return args; } },
     mediaAsset: { update: async () => ({}) },
-    $transaction: async (ops) => ops,
+    $queryRaw: async (strings) => (strings.join('?').includes('"PostTarget"') ? [{ status: 'PENDING', submittedAt: null, providerPostId: null }] : [{ status: 'SCHEDULED' }]),
+    $transaction: async (ops) => (typeof ops === 'function' ? ops(prisma) : ops),
   };
   const encryption = withEnv({ ENCRYPTION_SECRET: 'current' }, () => new EncryptionService());
   const service = new PublishingService(prisma, encryption, {}, { emit() {} });
   service.finalizeIfComplete = async () => {};
   await assert.rejects(service.publishOne('t1'));
-  assert.equal(updates.target[0].status, 'FAILED');
+  assert.equal(updates.target.find((u) => u.status)?.status, 'FAILED');
   assert.deepEqual(updates.account, [{ status: 'EXPIRED' }]);
   assert.match(updates.logs[0].errorMessage, /reconnected/);
   assert.doesNotMatch(updates.logs[0].errorMessage, /authenticate data/);

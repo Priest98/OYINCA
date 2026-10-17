@@ -932,6 +932,15 @@ model PostTarget {
   // MetricsService matches this against TikTok's video.list response to
   // know which returned video belongs to which post.
   providerPostId           String?
+  // Set (under the claim, compare-and-set on claimedAt) immediately before
+  // the first platform call of an attempt that can make the post live. A
+  // stale claim with no submittedAt never reached the platform, so it is
+  // safe to retry; one with submittedAt and no publish id is unresolved.
+  submittedAt              DateTime?       @db.Timestamptz(6)
+  // The platform may or may not have published this target and there is no
+  // publish id to ask it with (TikTok documents no lookup without one).
+  // Retry is refused until the creator confirms the post is not live.
+  unresolvedAt             DateTime?       @db.Timestamptz(6)
   post                     Post              @relation(fields: [postId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   socialAccount            SocialAccount     @relation(fields: [socialAccountId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   publishingLogs           PublishingLog[]

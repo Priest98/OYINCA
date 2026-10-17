@@ -214,7 +214,8 @@ test('AutoPilot and edited captions never Direct Post without fresh creator conf
 test('reclaimed TikTok targets with a publish id are reconciled, not re-posted', () => {
   const source = read('apps/api/src/queue/publishing.service.ts');
   assert.match(source, /already has a TikTok publish id; reconciling status instead of publishing again/);
-  assert.match(source, /await onInitiated\(initData\.data\.publish_id\);\n\n    const uploadRes/);
+  // the publish id is saved, then ownership re-checked, before the upload that makes the video live
+  assert.match(source, /await hooks\.onInitiated\(initData\.data\.publish_id\);\n    await hooks\.beforeUpload\(\);\n\n    const uploadRes/);
   assert.match(source, /reconcileTikTokDirectPosts\(passStart \+ PUBLISH_PASS_DEADLINE_MS\)/);
   assert.match(source, /NOT: \{ providerPostId: \{ startsWith: 'inbox:' \} \}/);
 });

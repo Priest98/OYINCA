@@ -33,6 +33,10 @@ type TikTokPublishOptions = {
   settings: StoredTikTokPostSettings | null;
   /** Called with the encoded provider id as soon as TikTok accepts init. */
   onInitiated?: (providerPostId: string) => Promise<void>;
+  /** Called immediately before init; `makesLive` is true when that call itself publishes (photo). Throws ClaimLostError if this run no longer owns the claim. */
+  beforeSubmit?: (makesLive: boolean) => Promise<void>;
+  /** Called immediately before the video upload (the call that makes a video live). */
+  beforeUpload?: () => Promise<void>;
 };
 
 /** A TikTok publish failure that retrying cannot fix without the creator. */
@@ -70,11 +74,30 @@ function boundedFetch(url: string | URL, init: RequestInit = {}, ms = PLATFORM_C
 export async function publishingFetch(platform: string, url: string | URL, init: RequestInit = {}) {
   try {
     return await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(MEDIA_TRANSFER_MS) });
-  } catch (error: any) {
-    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') throw new PublishOutcomeUnknownError(platform);
-    throw error;
+  } catch {
+    // Timeout, reset or dropped connection: the request may have reached the
+    // platform and been acted on, so the outcome is unknown, never retryable.
+    throw new PublishOutcomeUnknownError(platform);
   }
 }
+
+/** Another runner took over this attempt's claim; this run must not call the platform or write results. */
+export class ClaimLostError extends Error {
+  constructor() {
+    super('This publish attempt was taken over by another run, so this run stopped without sending.');
+    this.name = 'ClaimLostError';
+  }
+}
+
+/** A definite error response from TikTok (it answered and refused). */
+export class TikTokApiError extends Error {
+  constructor(message: string, readonly httpStatus: number, readonly code?: string) {
+    super(message);
+    this.name = 'TikTokApiError';
+  }
+}
+
+const TIKTOK_AUTH_ERROR_CODES = new Set(['access_token_invalid', 'token_expired', 'invalid_access_token']);
 
 class TikTokTerminalPublishError extends Error {
   constructor(message: string) {
@@ -179,21 +202,40 @@ export class PublishingService {
     // the safety net so that scenario self-heals instead of a post sitting
     // forever in a state neither the queue nor the user can see progress on.
     const staleCutoff = new Date(Date.now() - 5 * 60 * 1000);
-    const due = await this.prisma.post.findMany({
-      where: {
-        ...(brandId ? { brandId } : {}),
-        OR: [
-          { status: PostStatus.SCHEDULED, scheduledAt: { lte: new Date() } },
-          { status: PostStatus.PUBLISHING, updatedAt: { lte: staleCutoff } },
-        ],
-      },
-      // Unfiltered here (not `where: { status: PENDING }`) because a post
-      // with literally zero PostTarget rows needs different handling below
-      // than one whose targets are just all already resolved -- filtering
-      // at the query level would make those two cases indistinguishable.
-      include: { targets: true },
-      take: 50,
-    });
+    const staleClaimCutoff = new Date(Date.now() - STALE_CLAIM_MS);
+    // Two bounded, ordered queries instead of one unordered `take: 50`:
+    // posts waiting on TikTok (inbox drafts, processing jobs) stay PUBLISHING
+    // with no work to do, and once 50 of them existed they could crowd every
+    // due post out of the pass. Stale PUBLISHING posts are only selected when
+    // they have work: a pending target, an abandoned claim, no targets, or
+    // nothing left in flight (needs finalizing).
+    const [dueScheduled, stalePublishing] = await Promise.all([
+      this.prisma.post.findMany({
+        where: { ...(brandId ? { brandId } : {}), status: PostStatus.SCHEDULED, scheduledAt: { lte: new Date() } },
+        // Unfiltered targets: a post with zero targets is handled differently
+        // from one whose targets are all already resolved.
+        include: { targets: true },
+        orderBy: { scheduledAt: 'asc' },
+        take: 50,
+      }),
+      this.prisma.post.findMany({
+        where: {
+          ...(brandId ? { brandId } : {}),
+          status: PostStatus.PUBLISHING,
+          updatedAt: { lte: staleCutoff },
+          OR: [
+            { targets: { some: { status: TargetStatus.PENDING } } },
+            { targets: { some: { status: TargetStatus.PUBLISHING, claimedAt: { lt: staleClaimCutoff } } } },
+            { targets: { none: {} } },
+            { targets: { none: { status: { in: [TargetStatus.PENDING, TargetStatus.PUBLISHING] } } } },
+          ],
+        },
+        include: { targets: true },
+        orderBy: { updatedAt: 'asc' },
+        take: 50,
+      }),
+    ]);
+    const due = [...dueScheduled, ...stalePublishing];
 
     // Gather phase: cheap (DB reads/writes only, no platform API calls), so
     // stays sequential -- the concurrency budget below is reserved for the
@@ -210,7 +252,9 @@ export class PublishingService {
       // connected *now*, attach it and try; if still nothing is connected,
       // fail it with a real reason instead of leaving it silently
       // "Scheduled" forever with no way for the user to tell why.
-      const pendingTargets = post.targets.length === 0
+      let pendingTargets;
+      try {
+        pendingTargets = post.targets.length === 0
         ? await this.healTargetlessPost(post.id, post.brandId, post.status)
         : post.targets.filter(
             (t) =>
@@ -221,6 +265,12 @@ export class PublishingService {
               (t.status === TargetStatus.PUBLISHING &&
                 !!t.claimedAt && t.claimedAt.getTime() < Date.now() - STALE_CLAIM_MS),
           );
+      } catch (error: any) {
+        // One post's healing failing (e.g. a concurrent pass already attached
+        // its targets) must not abort publishing for every other due post.
+        this.logger.warn(`Skipping post ${post.id} this pass: ${error?.message || error}`);
+        continue;
+      }
       for (const t of pendingTargets) targetIds.push(t.id);
 
       // A post can be left PUBLISHING/SCHEDULED after every target already
@@ -354,13 +404,13 @@ export class PublishingService {
       return [];
     }
 
-    const created = await Promise.all(
-      connected.map((acc) =>
-        this.prisma.postTarget.create({
-          data: { postId, socialAccountId: acc.id, platform: acc.platform, status: TargetStatus.PENDING },
-        }),
-      ),
-    );
+    // skipDuplicates: two passes healing the same post concurrently must both
+    // succeed; the unique (postId, socialAccountId) index keeps one row each.
+    await this.prisma.postTarget.createMany({
+      data: connected.map((acc) => ({ postId, socialAccountId: acc.id, platform: acc.platform, status: TargetStatus.PENDING })),
+      skipDuplicates: true,
+    });
+    const created = await this.prisma.postTarget.findMany({ where: { postId, status: TargetStatus.PENDING } });
     this.logger.log(`Post ${postId} had no targets -- attached ${created.length} target(s) for now-connected account(s): ${created.map((c) => c.platform).join(', ')}.`);
     return created;
   }
@@ -522,15 +572,10 @@ export class PublishingService {
    * are worth an immediate refresh-and-retry.
    */
   private isTikTokAuthError(error: any): boolean {
-    const message = String(error?.message || '').toLowerCase();
-    return (
-      message.includes('access_token_invalid') ||
-      message.includes('token_expired') ||
-      message.includes('invalid_access_token') ||
-      message.includes('access token') ||
-      message.includes('unauthorized') ||
-      message.includes('401')
-    );
+    // Only a definite TikTok refusal of the token counts. Matching text (the
+    // previous approach) also matched "401" inside a log_id, so an ambiguous
+    // server error triggered an immediate second publish.
+    return error instanceof TikTokApiError && (error.httpStatus === 401 || (!!error.code && TIKTOK_AUTH_ERROR_CODES.has(error.code)));
   }
 
   /**
@@ -576,9 +621,18 @@ export class PublishingService {
     // post cancelled after the cron listed it, or while a Publish Now was
     // starting, is never sent.
     const staleClaimCutoff = new Date(Date.now() - STALE_CLAIM_MS);
+    // The claim time doubles as this run's fencing token: every later write
+    // and every platform call that can publish first re-checks (compare-and-
+    // set on claimedAt) that this run still owns the target. A run that was
+    // frozen past the stale window and resumed after another run took over
+    // therefore stops instead of publishing a second time.
+    const myClaim = new Date();
+    let previous: { status: string; submittedAt: Date | null; providerPostId: string | null } | null = null;
     const claimed = await this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM "Post" WHERE id = ${target.postId} FOR UPDATE`;
       if (!rows.length || !CLAIMABLE_POST_STATUSES.includes(rows[0].status)) return 'post-not-claimable' as const;
+      const prev = await tx.$queryRaw<{ status: string; submittedAt: Date | null; providerPostId: string | null }[]>`
+        SELECT status::text AS status, "submittedAt", "providerPostId" FROM "PostTarget" WHERE id = ${target.id} FOR UPDATE`;
       const claim = await tx.postTarget.updateMany({
         where: {
           id: target.id,
@@ -589,12 +643,15 @@ export class PublishingService {
         },
         data: {
           status: TargetStatus.PUBLISHING,
-          claimedAt: new Date(),
-          lastAttemptAt: new Date(),
+          claimedAt: myClaim,
+          lastAttemptAt: myClaim,
           attemptCount: { increment: 1 },
+          submittedAt: null,
         },
       });
-      return claim.count === 0 ? ('already-claimed' as const) : ('claimed' as const);
+      if (claim.count === 0) return 'already-claimed' as const;
+      previous = prev[0] ?? null;
+      return 'claimed' as const;
     });
 
     if (claimed === 'post-not-claimable') {
@@ -607,19 +664,35 @@ export class PublishingService {
       return;
     }
 
+    const prev = previous as { status: string; submittedAt: Date | null; providerPostId: string | null } | null;
+    const reclaimed = prev?.status === TargetStatus.PUBLISHING;
     // A reclaimed TikTok target that already has a publish id was accepted
     // by TikTok before the previous run died. Initiating again would create a
     // duplicate post, so hand it to status reconciliation instead.
     if (
       target.platform === Platform.TIKTOK &&
-      target.status === TargetStatus.PUBLISHING &&
-      target.providerPostId &&
-      !/^\d+$/.test(target.providerPostId)
+      reclaimed &&
+      prev?.providerPostId &&
+      !/^\d+$/.test(prev.providerPostId)
     ) {
-      await this.prisma.postTarget.update({ where: { id: target.id }, data: { claimedAt: null } });
+      await this.prisma.postTarget.updateMany({ where: { id: target.id, claimedAt: myClaim }, data: { claimedAt: null, submittedAt: prev.submittedAt ?? myClaim } });
       this.logger.warn(`PostTarget ${target.id} already has a TikTok publish id; reconciling status instead of publishing again.`);
       return;
     }
+    // A reclaimed claim whose previous run never reached the platform
+    // (submittedAt unset) is retried normally; only one that did is unknown.
+    const previousRunMayHaveSent = reclaimed && !!prev?.submittedAt;
+
+    /** Compare-and-set on this run's claim; throws ClaimLostError when another run owns the target now. */
+    const fence = async (data: Record<string, unknown> = {}) => {
+      const owned = await this.prisma.postTarget.updateMany({
+        where: { id: target.id, status: TargetStatus.PUBLISHING, claimedAt: myClaim },
+        data: { lastAttemptAt: new Date(), ...data },
+      });
+      if (owned.count === 0) throw new ClaimLostError();
+    };
+    /** Set once the platform call returned an id: from here on the post is live (or accepted), so no failure may release it for another send. */
+    let sentProviderPostId: string | null = null;
 
     const tiktokSettings = target.platform === Platform.TIKTOK
       ? readStoredTikTokSettings(target.platformSpecificMetadata)
@@ -628,9 +701,13 @@ export class PublishingService {
     const tiktokOptions: TikTokPublishOptions | undefined = target.platform === Platform.TIKTOK
       ? {
           settings: useTikTokDirectPost ? tiktokSettings : null,
-          onInitiated: async (providerPostId: string) => {
-            await this.prisma.postTarget.update({ where: { id: target.id }, data: { providerPostId } });
-          },
+          // Fenced: a run that lost its claim must not overwrite the publish
+          // id of the run that owns the target now.
+          onInitiated: (providerPostId: string) => fence({ providerPostId }),
+          // Marks the moment a call that can make the post live is about to
+          // be made: photo init publishes; for video only the upload does.
+          beforeSubmit: (makesLive: boolean) => fence(makesLive ? { submittedAt: new Date() } : {}),
+          beforeUpload: () => fence({ submittedAt: new Date() }),
         }
       : undefined;
 
@@ -653,19 +730,18 @@ export class PublishingService {
     // it's also what makes "stuck in SCHEDULED forever" visibly wrong if a
     // publish attempt ever gets interrupted, instead of silently looking
     // like nothing happened.
+    try {
     await this.prisma.post.updateMany({
       where: { id: target.postId, status: { in: [PostStatus.SCHEDULED, PostStatus.PUBLISHING] } },
       data: { status: PostStatus.PUBLISHING },
     });
-    {
-      const startedEvent = await this.prisma.engineEvent.create({
-        data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_STARTED, postId: target.postId, message: `Publishing to ${platformName(target.platform)}…` },
-      });
-      this.events.emit('engine.activity', startedEvent);
-    }
+    // Activity events are best effort: failing to record one must never
+    // leave the claim held (it would later look like an unknown outcome).
+    await this.prisma.engineEvent.create({
+      data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_STARTED, postId: target.postId, message: `Publishing to ${platformName(target.platform)}…` },
+    }).then((startedEvent) => this.events.emit('engine.activity', startedEvent)).catch((e) => this.logger.warn(`Could not record publish start for ${target.postId}: ${e?.message || e}`));
 
-    try {
-      if (target.status === TargetStatus.PUBLISHING) {
+      if (previousRunMayHaveSent) {
         throw new PublishOutcomeUnknownError(target.platform);
       }
       if (!mediaAsset?.blobUrl) {
@@ -737,12 +813,9 @@ export class PublishingService {
       }
       const accessToken = await this.ensureFreshAccessToken(target.socialAccount);
 
-      {
-        const uploadingEvent = await this.prisma.engineEvent.create({
-          data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_UPLOADING, postId: target.postId, message: `Sending media to ${platformName(target.platform)}…` },
-        });
-        this.events.emit('engine.activity', uploadingEvent);
-      }
+      await this.prisma.engineEvent.create({
+        data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_UPLOADING, postId: target.postId, message: `Sending media to ${platformName(target.platform)}…` },
+      }).then((uploadingEvent) => this.events.emit('engine.activity', uploadingEvent)).catch(() => {});
 
       // Prefer the Media Optimization Engine's platform-specific version
       // (correct aspect ratio, size, and format for `target.platform`,
@@ -763,6 +836,7 @@ export class PublishingService {
       const anyOptimized = resolvedMediaUrls.some((m) => m.wasOptimized);
       const caption = composeTikTokCaption(target.post.caption, target.post.hashtags);
 
+      if (target.platform !== Platform.TIKTOK) await fence({ submittedAt: new Date() });
       let providerPostId: string;
       try {
         providerPostId = await this.publishToPlatform(
@@ -805,6 +879,8 @@ export class PublishingService {
         }
       }
 
+      sentProviderPostId = providerPostId;
+
       // TikTok returns a publish job id before its asynchronous processing
       // has completed. Keep that target in PUBLISHING with no active claim;
       // MetricsService will resolve the job to a public video id and call
@@ -815,9 +891,13 @@ export class PublishingService {
         target.platform === Platform.TIKTOK && decodeTikTokProviderId(providerPostId).method === 'MEDIA_UPLOAD';
       const persistedStatus = awaitingTikTokConfirmation ? TargetStatus.PUBLISHING : TargetStatus.PUBLISHED;
 
-      await this.prisma.$transaction([
-        this.prisma.postTarget.update({ where: { id: target.id }, data: { status: persistedStatus, claimedAt: null, providerPostId } }),
-        this.prisma.publishingLog.create({
+      const recorded = await this.prisma.$transaction(async (tx) => {
+        const owned = await tx.postTarget.updateMany({
+          where: { id: target.id, claimedAt: myClaim },
+          data: { status: persistedStatus, claimedAt: null, providerPostId },
+        });
+        if (owned.count === 0) return false;
+        await tx.publishingLog.create({
           data: {
             postTargetId: target.id,
             status: persistedStatus,
@@ -826,8 +906,16 @@ export class PublishingService {
               publishingMethod: awaitingTikTokCompletion ? 'MEDIA_UPLOAD' : 'DIRECT_POST',
             }),
           },
-        }),
-      ]);
+        });
+        return true;
+      });
+      if (!recorded) {
+        // Sent, but another run reclaimed the target meanwhile. Keep the
+        // platform id so that run (or status reconciliation) can resolve it.
+        await this.prisma.postTarget.updateMany({ where: { id: target.id, providerPostId: null }, data: { providerPostId } }).catch(() => {});
+        this.logger.warn(`PostTarget ${target.id}: sent, but the claim was taken over meanwhile; leaving resolution to the current owner.`);
+        return;
+      }
 
       const event = await this.prisma.engineEvent.create({
         data: awaitingTikTokConfirmation
@@ -847,10 +935,36 @@ export class PublishingService {
         await this.finalizeIfComplete(target.postId, target.platform, providerPostId, mediaAsset.id);
       }
     } catch (error: any) {
+      if (error instanceof ClaimLostError) {
+        // Another run owns this target now; it decides the outcome. This run
+        // sent nothing after losing the claim and must write nothing.
+        this.logger.warn(`PostTarget ${target.id}: ${error.message}`);
+        return;
+      }
       const message = isCredentialDecryptionError(error)
         ? `Your ${platformName(target.platform)} connection needs to be reconnected before this post can publish. Reconnect it in Integrations, then retry this post.`
         : error?.message || 'Publish failed for an unknown reason.';
       this.logger.error(`Publish failed for target ${target.id} (${target.platform}): ${message}`);
+
+      // The platform already accepted the post and only recording it failed
+      // (database error, transaction timeout). Releasing the target would
+      // send it again. Keep it PUBLISHING with the provider id and no claim:
+      // a TikTok job id goes to status reconciliation; a final id is recorded
+      // as published. If even that write fails, the claim goes stale and the
+      // reclaim sees submittedAt and treats it as unknown, never a re-send.
+      if (sentProviderPostId) {
+        const id = sentProviderPostId;
+        const awaiting = target.platform === Platform.TIKTOK && !/^\d+$/.test(id);
+        const kept = await this.prisma.postTarget.updateMany({
+          where: { id: target.id, claimedAt: myClaim },
+          data: { status: awaiting ? TargetStatus.PUBLISHING : TargetStatus.PUBLISHED, claimedAt: null, providerPostId: id },
+        }).catch(() => ({ count: 0 }));
+        this.logger.warn(`PostTarget ${target.id}: sent (${awaiting ? 'awaiting confirmation' : 'published'}) but recording failed; ${kept.count ? 'kept without re-sending' : 'left to stale-claim recovery as outcome-unknown'}.`);
+        if (kept.count && !awaiting) {
+          await this.finalizeIfComplete(target.postId, target.platform, id, mediaAsset.id).catch(() => {});
+        }
+        return;
+      }
 
       // TikTok gave us a publish id before the outcome went unknown: TikTok
       // can tell us what happened, so hand it to status reconciliation
@@ -859,7 +973,8 @@ export class PublishingService {
       if (error instanceof PublishOutcomeUnknownError && target.platform === Platform.TIKTOK) {
         const current = await this.prisma.postTarget.findUnique({ where: { id: target.id }, select: { providerPostId: true } });
         if (current?.providerPostId && !/^\d+$/.test(current.providerPostId)) {
-          await this.prisma.postTarget.update({ where: { id: target.id }, data: { status: TargetStatus.PUBLISHING, claimedAt: null } });
+          const handed = await this.prisma.postTarget.updateMany({ where: { id: target.id, claimedAt: myClaim }, data: { status: TargetStatus.PUBLISHING, claimedAt: null } });
+          if (handed.count === 0) return;
           const waiting = await this.prisma.engineEvent.create({
             data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_STARTED, postId: target.postId,
               message: 'TikTok took too long to answer. Oyinca is checking with TikTok whether the post went through and will not send it again.' },
@@ -894,24 +1009,35 @@ export class PublishingService {
         error instanceof PublishOutcomeUnknownError ||
         attemptsSoFar >= MAX_PUBLISH_ATTEMPTS;
 
-      await this.prisma.$transaction([
+      // Unknown outcome with no id to ask the platform with: neither a
+      // failure nor a success. Recorded as an explicit unresolved state so
+      // Retry cannot re-send it without the creator confirming it isn't live.
+      const unresolved = error instanceof PublishOutcomeUnknownError;
+      const released = await this.prisma.$transaction(async (tx) => {
         // Releasing the claim: PENDING makes it eligible for the next cron
         // pass, FAILED stops it permanently. Either way the target leaves
         // PUBLISHING, so it is never left holding a claim it isn't using.
-        this.prisma.postTarget.update({
-          where: { id: target.id },
+        const owned = await tx.postTarget.updateMany({
+          where: { id: target.id, claimedAt: myClaim },
           data: {
             status: isTerminal ? TargetStatus.FAILED : TargetStatus.PENDING,
             claimedAt: null,
+            ...(unresolved ? { unresolvedAt: new Date() } : { submittedAt: null }),
             // A publish id from a failed attempt (e.g. init accepted, upload
             // rejected) is dead; clearing it lets the retry initiate cleanly.
-            ...(target.platform === Platform.TIKTOK && !(error instanceof PublishOutcomeUnknownError) ? { providerPostId: null } : {}),
+            ...(target.platform === Platform.TIKTOK && !unresolved ? { providerPostId: null } : {}),
           },
-        }),
-        this.prisma.publishingLog.create({
+        });
+        if (owned.count === 0) return false;
+        await tx.publishingLog.create({
           data: { postTargetId: target.id, status: TargetStatus.FAILED, errorMessage: message },
-        }),
-      ]);
+        });
+        return true;
+      });
+      if (!released) {
+        this.logger.warn(`PostTarget ${target.id}: claim was taken over before the failure could be recorded; the current owner decides.`);
+        return;
+      }
 
       if (isTerminal) {
         const event = await this.prisma.engineEvent.create({
@@ -1058,15 +1184,20 @@ export class PublishingService {
     if (!target || target.platform !== Platform.TIKTOK) return;
     if (target.status === TargetStatus.PUBLISHED) return;
 
-    await this.prisma.$transaction([
-      this.prisma.postTarget.update({
-        where: { id: postTargetId },
-        data: { status: TargetStatus.PUBLISHED, ...(publicPostId ? { providerPostId: publicPostId } : {}), claimedAt: null },
-      }),
-      this.prisma.publishingLog.create({
+    // Guarded transition: concurrent reconcilers (publish pass, metrics sync)
+    // may confirm the same job; only the one that moves it records success.
+    const moved = await this.prisma.$transaction(async (tx) => {
+      const r = await tx.postTarget.updateMany({
+        where: { id: postTargetId, status: { not: TargetStatus.PUBLISHED } },
+        data: { status: TargetStatus.PUBLISHED, ...(publicPostId ? { providerPostId: publicPostId } : {}), claimedAt: null, unresolvedAt: null },
+      });
+      if (r.count === 0) return false;
+      await tx.publishingLog.create({
         data: { postTargetId, status: TargetStatus.PUBLISHED, apiResponse: JSON.stringify({ providerPostId: publicPostId || null, confirmed: true }) },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!moved) return;
     const event = await this.prisma.engineEvent.create({
       data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_SUCCEEDED, postId: target.postId, message: 'Published to TIKTOK.' },
     });
@@ -1082,15 +1213,18 @@ export class PublishingService {
     if (!target || target.platform !== Platform.TIKTOK || target.status === TargetStatus.FAILED) return;
 
     const message = `TikTok publishing failed: ${reason}`;
-    await this.prisma.$transaction([
-      this.prisma.postTarget.update({
-        where: { id: postTargetId },
+    const moved = await this.prisma.$transaction(async (tx) => {
+      const r = await tx.postTarget.updateMany({
+        where: { id: postTargetId, status: { notIn: [TargetStatus.FAILED, TargetStatus.PUBLISHED] } },
         data: { status: TargetStatus.FAILED, claimedAt: null },
-      }),
-      this.prisma.publishingLog.create({
+      });
+      if (r.count === 0) return false;
+      await tx.publishingLog.create({
         data: { postTargetId, status: TargetStatus.FAILED, errorMessage: message },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!moved) return;
     const event = await this.prisma.engineEvent.create({
       data: { brandId: target.post.brandId, type: EngineEventType.PUBLISH_FAILED, postId: target.postId, message },
     });
@@ -1310,8 +1444,13 @@ export class PublishingService {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ creation_id: containerData.id, access_token: accessToken }),
     });
-    const publishData = await publishRes.json();
-    if (!publishRes.ok || !publishData.id) {
+    // media_publish is the call that makes the post live. A server error,
+    // an unreadable body or a success with no id does not mean Instagram
+    // refused it, so it is an unknown outcome, never an automatic retry.
+    if (publishRes.status >= 500) throw new PublishOutcomeUnknownError('INSTAGRAM');
+    const publishData = await publishRes.json().catch(() => null);
+    if (!publishData || (publishRes.ok && !publishData.id)) throw new PublishOutcomeUnknownError('INSTAGRAM');
+    if (!publishRes.ok) {
       throw new Error(this.formatMetaError(publishData, 'Instagram publish step failed.'));
     }
 
@@ -1382,8 +1521,13 @@ export class PublishingService {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ creation_id: parentData.id, access_token: accessToken }),
     });
-    const publishData = await publishRes.json();
-    if (!publishRes.ok || !publishData.id) {
+    // media_publish is the call that makes the post live. A server error,
+    // an unreadable body or a success with no id does not mean Instagram
+    // refused it, so it is an unknown outcome, never an automatic retry.
+    if (publishRes.status >= 500) throw new PublishOutcomeUnknownError('INSTAGRAM');
+    const publishData = await publishRes.json().catch(() => null);
+    if (!publishData || (publishRes.ok && !publishData.id)) throw new PublishOutcomeUnknownError('INSTAGRAM');
+    if (!publishRes.ok) {
       throw new Error(this.formatMetaError(publishData, 'Instagram carousel publish step failed.'));
     }
 
@@ -1541,12 +1685,22 @@ export class PublishingService {
     }
 
     const method = directPost ? 'DIRECT_POST' : 'MEDIA_UPLOAD';
-    const onInitiated = async (publishId: string) => {
-      await options?.onInitiated?.(encodeTikTokProviderId(publishId, method)).catch(() => {});
+    const hooks = {
+      // Video: the publish id must be saved before the upload, or a lost
+      // answer to the upload could never be reconciled; failing to save it
+      // aborts the attempt while nothing is live (the job needs the upload).
+      onInitiated: async (publishId: string) => { await options?.onInitiated?.(encodeTikTokProviderId(publishId, method)); },
+      beforeSubmit: options?.beforeSubmit ?? (async (_makesLive: boolean) => {}),
+      beforeUpload: options?.beforeUpload ?? (async () => {}),
     };
     const publishId = await (isVideo
-      ? this.publishTikTokVideo(accessToken, mediaUrls[0], postInfo, onInitiated)
-      : this.publishTikTokPhoto(accessToken, mediaUrls, postInfo, caption, onInitiated));
+      ? this.publishTikTokVideo(accessToken, mediaUrls[0], postInfo, hooks)
+      : this.publishTikTokPhoto(accessToken, mediaUrls, postInfo, caption, {
+        ...hooks,
+        // Photo: init itself publishes; the id is saved afterwards on a best-
+        // effort basis (the success write saves it again).
+        onInitiated: (id: string) => hooks.onInitiated(id).catch(() => {}),
+      }));
     return encodeTikTokProviderId(publishId, method);
   }
 
@@ -1560,6 +1714,12 @@ export class PublishingService {
       signal: AbortSignal.timeout(10_000),
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
     });
+    // A TikTok outage or rate limit is not the account refusing to post:
+    // surface it as a retryable error, not as settings that no longer apply
+    // (which would fail the post permanently on a transient blip).
+    if (res.status >= 500 || res.status === 429) {
+      throw new Error(`TikTok account details could not be loaded right now (HTTP ${res.status}). Oyinca will retry.`);
+    }
     const json = await res.json().catch(() => ({}));
     return parseTikTokCreatorInfo(json);
   }
@@ -1590,7 +1750,7 @@ export class PublishingService {
     accessToken: string,
     videoUrl: string,
     postInfo: Record<string, unknown> | undefined,
-    onInitiated: (publishId: string) => Promise<void>,
+    hooks: { onInitiated: (publishId: string) => Promise<void>; beforeSubmit: (makesLive: boolean) => Promise<void>; beforeUpload: () => Promise<void> },
   ): Promise<string> {
     const videoRes = await fetch(videoUrl, { signal: AbortSignal.timeout(MEDIA_TRANSFER_MS) });
     if (!videoRes.ok) {
@@ -1599,6 +1759,7 @@ export class PublishingService {
     const videoBuffer = Buffer.from(await videoRes.arrayBuffer());
     const contentType = videoRes.headers.get('content-type') || 'video/mp4';
 
+    await hooks.beforeSubmit(false);
     const initRes = await boundedFetch(
       postInfo
         ? 'https://open.tiktokapis.com/v2/post/publish/video/init/'
@@ -1616,13 +1777,15 @@ export class PublishingService {
         },
       }),
     });
-    const initData = await initRes.json();
+    const initData = await initRes.json().catch(() => ({}));
     if (!initRes.ok || initData.error?.code !== 'ok' || !initData.data?.publish_id || !initData.data?.upload_url) {
-      throw new Error(this.formatTikTokError(initData, 'TikTok video publish initiation failed.'));
+      // Safe to retry: a FILE_UPLOAD job publishes nothing until the upload.
+      throw new TikTokApiError(this.formatTikTokError(initData, 'TikTok video publish initiation failed.'), initRes.status, initData?.error?.code);
     }
     // Persist the publish id before the upload so a function killed
     // mid-upload is reconciled by status, never re-initiated as a duplicate.
-    await onInitiated(initData.data.publish_id);
+    await hooks.onInitiated(initData.data.publish_id);
+    await hooks.beforeUpload();
 
     const uploadRes = await publishingFetch('TIKTOK', initData.data.upload_url, {
       method: 'PUT',
@@ -1633,6 +1796,11 @@ export class PublishingService {
       },
       body: videoBuffer,
     });
+    if (uploadRes.status >= 500) {
+      // A server error on the final (only) chunk is ambiguous: TikTok may
+      // have the whole file. The publish id is saved, so status decides.
+      throw new PublishOutcomeUnknownError('TIKTOK');
+    }
     if (!uploadRes.ok) {
       throw new Error('TikTok rejected the uploaded video file.');
     }
@@ -1672,7 +1840,7 @@ export class PublishingService {
     imageUrls: string[],
     postInfo: Record<string, unknown> | undefined,
     caption: string,
-    onInitiated: (publishId: string) => Promise<void>,
+    hooks: { onInitiated: (publishId: string) => Promise<void>; beforeSubmit: (makesLive: boolean) => Promise<void> },
   ): Promise<string> {
     // TikTok caps photo titles at 90 runes; the full caption goes in
     // `description` (4000-rune ceiling). Direct Post takes both from the
@@ -1697,6 +1865,7 @@ export class PublishingService {
       return `${getAppUrl()}/api/media/proxy/${pathname}`;
     });
 
+    await hooks.beforeSubmit(true);
     const res = await publishingFetch('TIKTOK', 'https://open.tiktokapis.com/v2/post/publish/content/init/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=UTF-8', Authorization: `Bearer ${accessToken}` },
@@ -1707,7 +1876,12 @@ export class PublishingService {
         source_info: { source: 'PULL_FROM_URL', photo_images: proxiedImageUrls, photo_cover_index: 0 },
       }),
     });
-    const data = await res.json();
+    // This call is the publish. A server error or an unreadable answer does
+    // not mean TikTok refused it, and without a publish id it cannot be
+    // asked later, so both are an unknown outcome, never a retry.
+    if (res.status >= 500) throw new PublishOutcomeUnknownError('TIKTOK');
+    const data = await res.json().catch(() => null);
+    if (!data) throw new PublishOutcomeUnknownError('TIKTOK');
     if (!res.ok || data.error?.code !== 'ok' || !data.data?.publish_id) {
       // url_ownership_unverified is the specific, actionable case: TikTok's
       // photo endpoint only accepts PULL_FROM_URL, which requires the
@@ -1721,13 +1895,14 @@ export class PublishingService {
       // failure.
       if (data?.error?.code === 'url_ownership_unverified') {
         const appHost = new URL(getAppUrl()).hostname;
-        throw new Error(
+        throw new TikTokApiError(
           `TikTok couldn't retrieve the image because ${appHost} isn't verified in the TikTok Developer Portal yet (code: url_ownership_unverified, log_id: ${data?.error?.log_id || 'n/a'}). This needs to be verified once in TikTok's developer settings before photo posts can publish -- reconnecting or retrying won't fix it on its own.`,
+          res.status, 'url_ownership_unverified',
         );
       }
-      throw new Error(this.formatTikTokError(data, 'TikTok photo publish initiation failed.'));
+      throw new TikTokApiError(this.formatTikTokError(data, 'TikTok photo publish initiation failed.'), res.status, data?.error?.code);
     }
-    await onInitiated(data.data.publish_id);
+    await hooks.onInitiated(data.data.publish_id);
 
     return data.data.publish_id;
   }

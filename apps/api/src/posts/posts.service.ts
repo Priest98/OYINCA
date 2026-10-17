@@ -158,6 +158,8 @@ export class PostsService {
             platform: true,
             status: true,
             socialAccountId: true,
+            // Set when the last send's outcome is unknown; the dashboard asks the creator to check before Retry.
+            unresolvedAt: true,
             performanceSnapshots: { orderBy: { capturedAt: 'desc' }, take: 1 },
             // Why a failed post failed, so the dashboard can say so next to Retry.
             ...(status === PostStatus.FAILED

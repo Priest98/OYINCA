@@ -23,7 +23,11 @@ function service({ priorEvent = null, connected = [{ id: 'acc', platform: 'TIKTO
       create: async ({ data }) => { calls.events.push(data); return data; },
     },
     socialAccount: { findMany: async () => connected },
-    postTarget: { create: async ({ data }) => { calls.created.push(data); return { id: 't1', ...data }; } },
+    postTarget: {
+      create: async ({ data }) => { calls.created.push(data); return { id: 't1', ...data }; },
+      createMany: async ({ data }) => { calls.created.push(...data); return { count: data.length }; },
+      findMany: async () => calls.created.map((d, i) => ({ id: `t${i + 1}`, ...d })),
+    },
     post: { update: async (args) => { calls.updated.push(args); return {}; } },
     postMedia: { findMany: async () => [{ assetId: 'a1' }, { assetId: 'a2' }] },
     mediaAsset: { updateMany: async (args) => { calls.media = args; return { count: 2 }; } },

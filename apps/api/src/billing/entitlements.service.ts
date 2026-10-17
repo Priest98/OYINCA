@@ -48,7 +48,15 @@ export class EntitlementsService {
     if (existing) return existing;
 
     this.logger.log(`Backfilling FREE subscription for organization ${organizationId} (created before billing existed)`);
-    return this.prisma.subscription.create({ data: { organizationId, plan: PlanTier.FREE, status: SubscriptionStatus.ACTIVE } });
+    // Upsert, not create: callers read the plan and the subscription in
+    // parallel (reservePostSlot), so two backfills for the same organization
+    // raced and the loser hit the unique index -- a 500 on that org's first
+    // approval. An existing row is returned untouched.
+    return this.prisma.subscription.upsert({
+      where: { organizationId },
+      update: {},
+      create: { organizationId, plan: PlanTier.FREE, status: SubscriptionStatus.ACTIVE },
+    });
   }
 
   /** The plan actually in effect right now -- a lapsed paid subscription (PAST_DUE past its grace window, CANCELLED, EXPIRED) falls back to FREE rather than silently keeping paid access. */
