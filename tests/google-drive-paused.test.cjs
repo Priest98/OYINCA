@@ -7,7 +7,6 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { EngineJobsService } = require('../apps/api/src/engine/engine-jobs.service');
 const { OAuthController } = require('../apps/api/src/oauth/oauth.controller');
-const { GOOGLE_DRIVE_PAUSED_MESSAGE } = require('../apps/api/src/engine/google-drive-flag');
 
 // Google rejects Oyinca's OAuth client (invalid_client), so Drive import is
 // paused behind GOOGLE_DRIVE_ENABLED / NEXT_PUBLIC_GOOGLE_DRIVE_ENABLED.
@@ -60,18 +59,18 @@ function controller() {
   return { c, calls, res };
 }
 
-test('connect sends people back to Media with the paused message and never reaches Google', () => withFlag(undefined, async () => {
+test('connect quietly returns to Media and never reaches Google', () => withFlag(undefined, async () => {
   const { c, calls, res } = controller();
   await c.getGoogleConnect({ user: { id: 'u', brandId: 'b' } }, 'b', res);
   assert.equal(calls.authUrl, 0);
-  assert.ok(res.url.endsWith(`/dashboard/media?error=${encodeURIComponent(GOOGLE_DRIVE_PAUSED_MESSAGE)}`), res.url);
+  assert.ok(res.url.endsWith('/dashboard/media'), res.url);
 }));
 
 test('a stray callback cannot store a connection while paused', () => withFlag(undefined, async () => {
   const { c, calls, res } = controller();
   await c.handleGoogleCallback({}, 'code', 'state', undefined, res);
   assert.equal(calls.callback, 0);
-  assert.match(res.url, /dashboard\/media\?error=/);
+  assert.ok(res.url.endsWith('/dashboard/media'), res.url);
 }));
 
 test('folder listing and selection are refused while paused; disconnect still works', () => withFlag(undefined, async () => {
@@ -91,7 +90,8 @@ test('with the flag on, connect still starts the Google flow', () => withFlag('t
 test('web: Drive entry points and claims are behind NEXT_PUBLIC_GOOGLE_DRIVE_ENABLED', () => {
   assert.match(web('lib/featureFlags.ts'), /GOOGLE_DRIVE_ENABLED = process\.env\.NEXT_PUBLIC_GOOGLE_DRIVE_ENABLED === 'true'/);
   const media = web('app/dashboard/media/page.tsx');
-  assert.match(media, /GOOGLE_DRIVE_ENABLED \? <MediaSourceSection \/> : <DrivePausedNotice \/>/);
+  assert.match(media, /GOOGLE_DRIVE_ENABLED \? <MediaSourceSection \/> : <DrivePausedCleanup \/>/);
+  assert.doesNotMatch(media, /DrivePausedNotice|role="status"[^>]*>\s*<span>\{text\}/, 'no paused notice is rendered');
   assert.match(media, /localStorage\.removeItem\('amai_connected_google'\)/);
   assert.match(media, /<UploadDropzone/, 'direct upload stays on the page');
   assert.match(web('app/dashboard/page.tsx'), /GOOGLE_DRIVE_ENABLED && bootstrap\?\.accounts\.googleDrive/);

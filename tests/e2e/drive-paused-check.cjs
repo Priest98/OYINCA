@@ -1,7 +1,7 @@
 // Browser check: with Google Drive import paused, the Media page has no Drive
-// card, no Connect/Sync/Change Folder controls, still offers direct upload,
-// clears a stale "connected" marker, and shows the API's paused message when
-// sent back from an old connect link. Also checks Home and the landing pricing.
+// card, no Connect/Sync/Change Folder controls and no Drive notice (even when
+// arriving from an old connect link), still offers direct upload, and clears a
+// stale "connected" marker. Also checks Home and the landing pricing.
 // Run against `next start` on :3000 with the API mocked.
 const { chromium, expect } = require('@playwright/test');
 const { responseFor } = require('./dashboard-mocks.cjs');
@@ -39,7 +39,7 @@ const PAUSED = 'Google Drive import is paused for now. Upload photos and videos 
 
       await page.goto(`http://localhost:3000/dashboard/media?error=${encodeURIComponent(PAUSED)}`, { timeout: 120000 });
       await expect(page.getByRole('heading', { name: 'Your media' })).toBeVisible({ timeout: 30000 });
-      await expect(page.getByRole('status').filter({ hasText: PAUSED })).toBeVisible();
+      await expect(page.getByText(/Google Drive|Drive import/)).toHaveCount(0);
       for (const label of ['Import automatically', 'Google Drive', 'Sync Now', 'Change Folder']) {
         await expect(page.getByText(label, { exact: true })).toHaveCount(0);
       }
@@ -58,7 +58,7 @@ const PAUSED = 'Google Drive import is paused for now. Upload photos and videos 
 
       if (driveCalls.length) throw new Error(`Drive endpoints were called: ${driveCalls.join(', ')}`);
       if (errors.length) throw new Error(`console errors: ${errors.join(' | ')}`);
-      console.log(`${theme} ${width}: no Drive UI, upload present, notice shown, marker cleared, no Drive calls, no errors`);
+      console.log(`${theme} ${width}: no Drive UI or notice, upload present, marker cleared, no Drive calls, no errors`);
       await context.close();
     }
 

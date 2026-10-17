@@ -95,28 +95,16 @@ function retryScheduledAt(asset: MediaAsset): number | null {
 }
 
 /**
- * Shown instead of the Drive card while Google Drive import is paused. Only
- * renders when the API sent someone back here with a message (e.g. an old
- * bookmark to the connect link), and clears a stale "connected" marker an
- * earlier session may have left in this browser.
+ * While Google Drive import is paused nothing about Drive is shown. This only
+ * clears a stale "connected" marker an earlier session may have left in the
+ * browser, and drops any leftover ?error/?success params from an old link.
  */
-function DrivePausedNotice() {
-  const searchParams = useSearchParams();
-  const [text, setText] = useState<string | null>(() => searchParams.get('error'));
+function DrivePausedCleanup() {
   useEffect(() => {
     try { localStorage.removeItem('amai_connected_google'); } catch {}
-    if (searchParams.get('error')) window.history.replaceState({}, document.title, window.location.pathname);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (window.location.search) window.history.replaceState({}, document.title, window.location.pathname);
   }, []);
-  if (!text) return null;
-  return (
-    <div role="status" className="exec-card p-4 text-sm flex items-center justify-between gap-3" style={{ color: 'var(--text-secondary)' }}>
-      <span>{text}</span>
-      <button type="button" onClick={() => setText(null)} aria-label="Dismiss" className="touch-target inline-flex items-center justify-center" style={{ color: 'var(--text-secondary)' }}>
-        <X className="h-4 w-4" />
-      </button>
-    </div>
-  );
+  return null;
 }
 
 function MediaSourceSection() {
@@ -735,7 +723,7 @@ export default function MediaLibraryPage() {
 
       {/* Automatic import (Google Drive) — secondary to direct upload. Paused: see GOOGLE_DRIVE_ENABLED. */}
       <Suspense fallback={null}>
-        {GOOGLE_DRIVE_ENABLED ? <MediaSourceSection /> : <DrivePausedNotice />}
+        {GOOGLE_DRIVE_ENABLED ? <MediaSourceSection /> : <DrivePausedCleanup />}
       </Suspense>
 
       {/* Media Gallery */}

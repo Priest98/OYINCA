@@ -110,9 +110,7 @@ export class OAuthController {
   @UseGuards(JwtAuthGuard)
   @Get('google/connect')
   async getGoogleConnect(@Req() req: any, @Query('brandId') brandId: string, @Res() res: any) {
-    if (!isGoogleDriveEnabled()) {
-      return res.redirect(`${this.appUrl}/dashboard/media?error=${encodeURIComponent(GOOGLE_DRIVE_PAUSED_MESSAGE)}`);
-    }
+    if (!isGoogleDriveEnabled()) return res.redirect(`${this.appUrl}/dashboard/media`);
     try {
       const targetBrand = brandId || req.user.brandId;
       await this.assertBrandAccess(req.user.id, targetBrand);
@@ -138,9 +136,7 @@ export class OAuthController {
     @Query('error') error: string,
     @Res() res: any,
   ) {
-    if (!isGoogleDriveEnabled()) {
-      return res.redirect(`${this.appUrl}/dashboard/media?error=${encodeURIComponent(GOOGLE_DRIVE_PAUSED_MESSAGE)}`);
-    }
+    if (!isGoogleDriveEnabled()) return res.redirect(`${this.appUrl}/dashboard/media`);
     if (error) {
       return res.redirect(
         `${this.appUrl}/dashboard/media?error=${encodeURIComponent(`Google OAuth denied: ${error}`)}`,

@@ -50,10 +50,10 @@ A flag, default **off**, on each side:
 - **Web:** `NEXT_PUBLIC_GOOGLE_DRIVE_ENABLED`, read by `apps/web/src/lib/featureFlags.ts`.
 
 With the flags off:
-- **Media page:** the Drive card is not rendered. A small dismissible notice shows only when the API sends someone back with a message, for example from an old Connect link. A stale `amai_connected_google` browser marker is cleared. Direct upload is unchanged.
+- **Media page:** nothing about Drive is shown, not even a notice when arriving from an old Connect link. A stale `amai_connected_google` browser marker is cleared silently. Direct upload is unchanged.
 - **Home:** the "Google Drive: Connected" line is hidden.
 - **Copy:** pricing drops "Google Drive folder sync", and the FAQ and tour describe phone/computer upload only. The meta description no longer claims Drive sourcing.
-- **Connect / callback:** redirect to `/dashboard/media` with "Google Drive import is paused for now. Upload photos and videos from your phone or computer instead." They never reach Google and can't store a connection.
+- **Connect / callback:** quietly redirect to `/dashboard/media`. They never reach Google and can't store a connection.
 - **Folders / select-folder:** respond 503 with the same message.
 - **Disconnect:** still works, so any stored connection can be removed.
 - **Scheduled and manual sync:** return `{ checked: 0, ingested: 0, paused: true }` immediately, with no database scan and no Google call. The daily Vercel cron keeps running and records a clean OK.
