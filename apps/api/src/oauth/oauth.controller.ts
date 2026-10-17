@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Delete, Patch, Query, Body, Param, Req, Res, HttpStatus, UseGuards, ForbiddenException, NotFoundException, Logger } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Patch, Query, Body, Param, Req, Res, HttpStatus, UseGuards, ForbiddenException, NotFoundException, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { isGoogleDriveEnabled, GOOGLE_DRIVE_PAUSED_MESSAGE } from '../engine/google-drive-flag';
 import { OAuthService, UserFacingOAuthError } from './oauth.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
@@ -109,6 +110,9 @@ export class OAuthController {
   @UseGuards(JwtAuthGuard)
   @Get('google/connect')
   async getGoogleConnect(@Req() req: any, @Query('brandId') brandId: string, @Res() res: any) {
+    if (!isGoogleDriveEnabled()) {
+      return res.redirect(`${this.appUrl}/dashboard/media?error=${encodeURIComponent(GOOGLE_DRIVE_PAUSED_MESSAGE)}`);
+    }
     try {
       const targetBrand = brandId || req.user.brandId;
       await this.assertBrandAccess(req.user.id, targetBrand);
@@ -134,6 +138,9 @@ export class OAuthController {
     @Query('error') error: string,
     @Res() res: any,
   ) {
+    if (!isGoogleDriveEnabled()) {
+      return res.redirect(`${this.appUrl}/dashboard/media?error=${encodeURIComponent(GOOGLE_DRIVE_PAUSED_MESSAGE)}`);
+    }
     if (error) {
       return res.redirect(
         `${this.appUrl}/dashboard/media?error=${encodeURIComponent(`Google OAuth denied: ${error}`)}`,
@@ -162,6 +169,7 @@ export class OAuthController {
   @UseGuards(JwtAuthGuard)
   @Get('google/folders')
   async getGoogleFolders(@Req() req: any, @Query('brandId') brandId: string) {
+    if (!isGoogleDriveEnabled()) throw new ServiceUnavailableException(GOOGLE_DRIVE_PAUSED_MESSAGE);
     const targetBrand = brandId || req.user.brandId;
     await this.assertBrandAccess(req.user.id, targetBrand);
     return this.oauthService.getGoogleFolders(targetBrand);
@@ -170,6 +178,7 @@ export class OAuthController {
   @UseGuards(JwtAuthGuard)
   @Post('google/select-folder')
   async updateGoogleFolder(@Req() req: any, @Body() body: UpdateGoogleFolderDto) {
+    if (!isGoogleDriveEnabled()) throw new ServiceUnavailableException(GOOGLE_DRIVE_PAUSED_MESSAGE);
     const targetBrand = body.brandId || req.user.brandId;
     await this.assertBrandAccess(req.user.id, targetBrand);
     return this.oauthService.updateGoogleFolder(targetBrand, body.folderId, body.folderName);

@@ -27,3 +27,14 @@
  */
 export const TIKTOK_ENABLED = process.env.NEXT_PUBLIC_TIKTOK_ENABLED !== 'false';
 export const INSTAGRAM_ENABLED = process.env.NEXT_PUBLIC_INSTAGRAM_ENABLED === 'true';
+
+/**
+ * Google Drive import is paused (17 Oct 2026): Google rejects Oyinca's OAuth
+ * client ("Error 401: invalid_client — The OAuth client was not found"), so
+ * no brand has ever completed a connection. Hiding the entry points stops
+ * people starting a flow that can only fail. The integration code, API
+ * routes and database fields stay in place; set
+ * NEXT_PUBLIC_GOOGLE_DRIVE_ENABLED=true (and GOOGLE_DRIVE_ENABLED=true on the
+ * API) once a valid Google OAuth client and Picker key are configured.
+ */
+export const GOOGLE_DRIVE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_DRIVE_ENABLED === 'true';

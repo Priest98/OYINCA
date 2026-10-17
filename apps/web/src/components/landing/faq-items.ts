@@ -1,3 +1,4 @@
+import { GOOGLE_DRIVE_ENABLED } from '@/lib/featureFlags';
 /**
  * Shared by the FAQ section and the page's FAQPage structured data, so the
  * answers search engines read are exactly the answers visitors see.
@@ -26,7 +27,9 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "What files can I upload?",
-    a: "Photos in JPEG, PNG, WebP or GIF, and videos in MP4, MOV or WebM up to 14 MB. You can also connect a Google Drive folder so new files are picked up automatically.",
+    a: GOOGLE_DRIVE_ENABLED
+      ? "Photos in JPEG, PNG, WebP or GIF, and videos in MP4, MOV or WebM up to 14 MB. You can also connect a Google Drive folder so new files are picked up automatically."
+      : "Photos in JPEG, PNG, WebP or GIF, and videos in MP4, MOV or WebM up to 14 MB, uploaded from your phone or computer.",
   },
   {
     q: "Can I cancel?",

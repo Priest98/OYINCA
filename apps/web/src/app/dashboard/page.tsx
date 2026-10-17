@@ -17,6 +17,7 @@ import { useDashboardData, type DashboardPostPreview } from '@/lib/DashboardData
 import UsageBar from '@/components/billing/UsageBar';
 import LockedFeature from '@/components/billing/LockedFeature';
 import { TikTokLogo } from '@/components/icons/platform-logos';
+import { GOOGLE_DRIVE_ENABLED } from '@/lib/featureFlags';
 import {
   CheckCircle2,
   Clock,
@@ -118,7 +119,7 @@ export default function DashboardPage() {
   const publishedCount = bootstrap?.stats.publishedCount ?? 0;
   const mediaCount = bootstrap?.stats.mediaCount ?? 0;
   const connectedAccounts = bootstrap?.accounts.socialAccounts ?? [];
-  const googleDriveConnected = bootstrap?.accounts.googleDrive?.status === 'CONNECTED';
+  const googleDriveConnected = GOOGLE_DRIVE_ENABLED && bootstrap?.accounts.googleDrive?.status === 'CONNECTED';
   const bootstrapReady = Boolean(bootstrap);
 
   useEffect(() => {

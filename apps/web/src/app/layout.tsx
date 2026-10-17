@@ -23,7 +23,7 @@ const playfairDisplay = localFont({
 
 export const metadata: Metadata = {
   title: 'Oyinca: Your AI Social Media Manager',
-  description: 'Oyinca is your AI Social Media Manager, powered by Turaab Technology. Give it your content and Oyinca creates, plans, schedules and publishes your TikTok content, with Google Drive content sourcing built in.',
+  description: 'Oyinca is your AI Social Media Manager, powered by Turaab Technology. Give it your content and Oyinca creates, plans, schedules and publishes your TikTok content.',
   icons: {
     icon: '/icon.svg',
     shortcut: '/icon.svg',

@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { getPlans } from "@/lib/billing";
 import type { PlanEntitlements, PlanPricing, PlanTier } from "@/lib/billing";
 import { formatPrice, type Currency } from "@/lib/currency";
+import { GOOGLE_DRIVE_ENABLED } from "@/lib/featureFlags";
 
 type PlansResponse = {
   plans: PlanEntitlements[];
@@ -29,7 +30,7 @@ const CARD_COPY: Record<PlanTier, Omit<CardCopy, "tier">> = {
       "You approve every post",
       "Post performance",
       "Learns your brand from your edits",
-      "Google Drive folder sync",
+      ...(GOOGLE_DRIVE_ENABLED ? ["Google Drive folder sync"] : []),
     ],
     cta: "Start free",
   },

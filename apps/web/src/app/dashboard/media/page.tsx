@@ -10,6 +10,7 @@ import { apiFetch, brandFetch, getBrandId, isAuthenticated, API_BASE } from '@/l
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { GoogleDriveLogo } from '@/components/icons/platform-logos';
 import { pickGoogleDriveFolder } from '@/lib/googleDrivePicker';
+import { GOOGLE_DRIVE_ENABLED } from '@/lib/featureFlags';
 import {
   Trash2, Film, Loader2, AlertCircle, CheckCircle2, MoreVertical,
   RefreshCw, FolderSync, LogOut, X, Upload, Images, Image as ImageIcon,
@@ -91,6 +92,31 @@ function isStalledUpload(asset: MediaAsset, now: number): boolean {
 }
 function retryScheduledAt(asset: MediaAsset): number | null {
   return asset.status === 'FAILED' && asset.processingNextAttemptAt ? new Date(asset.processingNextAttemptAt).getTime() : null;
+}
+
+/**
+ * Shown instead of the Drive card while Google Drive import is paused. Only
+ * renders when the API sent someone back here with a message (e.g. an old
+ * bookmark to the connect link), and clears a stale "connected" marker an
+ * earlier session may have left in this browser.
+ */
+function DrivePausedNotice() {
+  const searchParams = useSearchParams();
+  const [text, setText] = useState<string | null>(() => searchParams.get('error'));
+  useEffect(() => {
+    try { localStorage.removeItem('amai_connected_google'); } catch {}
+    if (searchParams.get('error')) window.history.replaceState({}, document.title, window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!text) return null;
+  return (
+    <div role="status" className="exec-card p-4 text-sm flex items-center justify-between gap-3" style={{ color: 'var(--text-secondary)' }}>
+      <span>{text}</span>
+      <button type="button" onClick={() => setText(null)} aria-label="Dismiss" className="touch-target inline-flex items-center justify-center" style={{ color: 'var(--text-secondary)' }}>
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
 }
 
 function MediaSourceSection() {
@@ -707,9 +733,9 @@ export default function MediaLibraryPage() {
         )}
       </div>
 
-      {/* Automatic import (Google Drive) — secondary to direct upload */}
+      {/* Automatic import (Google Drive) — secondary to direct upload. Paused: see GOOGLE_DRIVE_ENABLED. */}
       <Suspense fallback={null}>
-        <MediaSourceSection />
+        {GOOGLE_DRIVE_ENABLED ? <MediaSourceSection /> : <DrivePausedNotice />}
       </Suspense>
 
       {/* Media Gallery */}

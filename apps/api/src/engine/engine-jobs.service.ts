@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EncryptionService } from '../encryption/encryption.service';
 import { StorageService } from '../storage/storage.service';
 import { GoogleDriveService } from './google-drive.service';
+import { isGoogleDriveEnabled } from './google-drive-flag';
 import { EngineService } from './engine.service';
 import { dispatchMediaProcessing } from './media-dispatch';
 import { MediaOptimizationService } from '../media-optimization/media-optimization.service';
@@ -160,6 +161,8 @@ export class EngineJobsService {
   }
 
   async syncAllGoogleDrive() {
+    // Paused: no Google calls and no database scan while Drive is off.
+    if (!isGoogleDriveEnabled()) return { checked: 0, ingested: 0, paused: true };
     const configs = await this.prisma.amaiEngineConfig.findMany({
       where: { googleRefreshToken: { not: null } },
     });
@@ -181,6 +184,7 @@ export class EngineJobsService {
    * on-demand check, instead of waiting for the next scheduled cron pass.
    */
   async syncBrandDrive(brandId: string) {
+    if (!isGoogleDriveEnabled()) return { checked: 0, ingested: 0, connected: false, paused: true };
     const config = await this.prisma.amaiEngineConfig.findUnique({ where: { brandId } });
     if (!config || !config.googleRefreshToken || !config.driveFolderId) {
       return { checked: 0, ingested: 0, connected: false };

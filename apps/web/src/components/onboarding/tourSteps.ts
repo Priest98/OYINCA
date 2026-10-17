@@ -1,3 +1,4 @@
+import { GOOGLE_DRIVE_ENABLED } from '@/lib/featureFlags';
 export interface TourStep {
   step: number;
   route: string | null;
@@ -25,7 +26,9 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/dashboard/media',
     target: 'nav-media',
     title: 'Choose Your Media Source',
-    body: 'Upload media directly, or connect Google Drive. This is where all content enters Oyinca.',
+    body: GOOGLE_DRIVE_ENABLED
+      ? 'Upload media directly, or connect Google Drive. This is where all content enters Oyinca.'
+      : 'Upload photos and videos from your phone or computer. This is where all content enters Oyinca.',
   },
   {
     step: 3,
