@@ -8,14 +8,11 @@ import { prefersReducedMotion } from "./reduced-motion";
  * Renders nothing; enhances server-rendered markup that is complete without it.
  *
  * Beats
- *  Hero, wide screens: the headline rises line by line out of a mask, the actions
- *  follow, the product panels lift off the wall one after another (the draft
- *  first), and the felt form rises last in front of them. Oyinca's notes keep
- *  their own CSS arrival. While reading, the panels answer the pointer with a
- *  few pixels of depth; scrolling away, the board and the form drift at
- *  different rates, so the room keeps its depth.
- *  Hero, phones: the clip settles from a slight zoom, the headline rises, the
- *  actions follow, the Dynamic Island drops in.
+ *  Hero: the eyebrow, then the headline line by line out of a mask, the
+ *  supporting copy and actions; Kayo rises into the light and the draft card
+ *  settles beside his phone. Wide screens add a few pixels of pointer depth
+ *  (Kayo one way, the card the other) and a gentle drift while scrolling away.
+ *  Phones: the same order, and the Dynamic Island drops in.
  *  Sections: each heading and its panels rise once as they enter. The four step
  *  rings fill to their quarter in sequence, the one place where motion carries
  *  meaning (progress through the steps).
@@ -49,9 +46,12 @@ export default function LandingMotion() {
         const mm = gsap.matchMedia();
         const ctx = gsap.context(() => {
           const h1 = document.querySelector<HTMLElement>(".ls-hero h1");
+          const eyebrow = document.querySelector(".ls-hero-eyebrow");
+          const sub = document.querySelector(".ls-hero-sub");
           const actions = document.querySelector(".ls-hero-actions");
-          const tiles = gsap.utils.toArray<HTMLElement>(".ls-board > .ls-tile");
-          const form = document.querySelector(".ls-hero-form");
+          const kayo = document.querySelector(".ls-kayo-figure");
+          const card = document.querySelector(".ls-kayo-card");
+          const copy = [eyebrow, sub, actions].filter(Boolean);
 
           const splitHeadline = () => {
             if (!h1) return null;
@@ -60,65 +60,53 @@ export default function LandingMotion() {
             return split;
           };
 
-          // ---- Wide screens: the room ----
-          mm.add("(min-width: 900px)", () => {
+          // One entrance at every width: the message first, then Kayo rises
+          // into the light, then the draft card settles beside his phone.
+          const entrance = (wide: boolean) => {
             const split = splitHeadline();
             const tl = gsap.timeline({ defaults: { ease: "expo.out" } });
-            tl.set([h1, actions, ...tiles, form], { autoAlpha: 1 });
-            if (split) tl.from(split.lines, { yPercent: 105, duration: 1.0, stagger: 0.08 }, 0);
-            tl.from(actions, { y: 18, autoAlpha: 0, duration: 0.8 }, 0.32);
-            tl.from(tiles, {
-              y: 56, rotationX: 9, transformPerspective: 1400, transformOrigin: "50% 100%",
-              autoAlpha: 0, duration: 1.1, stagger: 0.09,
-            }, 0.18);
-            if (form) tl.from(form, { y: 70, autoAlpha: 0, duration: 1.3 }, 0.62);
+            tl.set([h1, ...copy, kayo, card], { autoAlpha: 1 });
+            if (eyebrow) tl.from(eyebrow, { y: 12, autoAlpha: 0, duration: 0.7 }, 0);
+            if (split) tl.from(split.lines, { yPercent: 105, duration: 1.0, stagger: 0.08 }, 0.08);
+            if (sub) tl.from(sub, { y: 16, autoAlpha: 0, duration: 0.8 }, 0.3);
+            if (actions) tl.from(actions, { y: 16, autoAlpha: 0, duration: 0.8 }, 0.42);
+            if (kayo) tl.from(kayo, { y: wide ? 48 : 32, autoAlpha: 0, duration: 1.3 }, wide ? 0.2 : 0.5);
+            if (card) tl.from(card, { y: 24, autoAlpha: 0, duration: 0.9 }, wide ? 0.85 : 1.0);
             tl.add(() => split?.revert());
+            return { tl, split };
+          };
 
-            // depth on pointer: panels a few pixels, the form further, opposite way
+          // ---- Wide screens ----
+          mm.add("(min-width: 900px)", () => {
+            const { tl, split } = entrance(true);
+            // depth on pointer: Kayo a few pixels, the card the other way
             const fine = window.matchMedia("(pointer: fine)").matches;
             let onMove: ((e: PointerEvent) => void) | null = null;
-            if (fine) {
-              const movers = tiles.map((el, i) => ({
-                x: gsap.quickTo(el, "x", { duration: 0.9, ease: "power3.out" }),
-                y: gsap.quickTo(el, "y", { duration: 0.9, ease: "power3.out" }),
-                depth: [7, 5, 4, 5, 6][i] ?? 5,
-              }));
-              const fx = form ? gsap.quickTo(form, "x", { duration: 1.1, ease: "power3.out" }) : null;
+            if (fine && kayo && card) {
+              const kx = gsap.quickTo(kayo, "x", { duration: 1.0, ease: "power3.out" });
+              const cx = gsap.quickTo(card, "x", { duration: 1.0, ease: "power3.out" });
+              const cy = gsap.quickTo(card, "y", { duration: 1.0, ease: "power3.out" });
               const hero = document.querySelector<HTMLElement>(".ls-hero");
               onMove = (e) => {
                 const r = hero!.getBoundingClientRect();
                 if (e.clientY > r.bottom) return;
                 const nx = (e.clientX / window.innerWidth) * 2 - 1;
                 const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
-                movers.forEach((m) => { m.x(nx * m.depth); m.y(ny * m.depth * 0.6); });
-                fx?.(-nx * 12);
+                kx(nx * 5); cx(-nx * 7); cy(-ny * 4);
               };
               tl.eventCallback("onComplete", () => { if (onMove) window.addEventListener("pointermove", onMove, { passive: true }); });
             }
-
-            // leaving the hero: board and form drift at different rates
-            const board = document.querySelector(".ls-board");
-            if (board) {
-              gsap.to(board, { yPercent: -6, ease: "none", scrollTrigger: { trigger: ".ls-hero", start: "top top", end: "bottom top", scrub: 0.6 } });
-            }
-            if (form) {
-              gsap.to(form, { yPercent: -28, ease: "none", scrollTrigger: { trigger: ".ls-hero", start: "top top", end: "bottom top", scrub: 0.6 } });
-            }
+            // leaving the hero: Kayo and the card drift at slightly different rates
+            const stage = document.querySelector(".ls-kayo");
+            if (stage) gsap.to(stage, { yPercent: -5, ease: "none", scrollTrigger: { trigger: ".ls-hero", start: "top top", end: "bottom top", scrub: 0.6 } });
             return () => { if (onMove) window.removeEventListener("pointermove", onMove); split?.revert(); };
           });
 
-          // ---- Phones: one full-bleed frame ----
+          // ---- Phones ----
           mm.add("(max-width: 899px)", () => {
-            const split = splitHeadline();
-            const media = document.querySelector(".ls-hero-media");
             const island = document.querySelector(".ls-island");
-            const tl = gsap.timeline({ defaults: { ease: "expo.out" } });
-            tl.set([h1, actions], { autoAlpha: 1 });
-            if (media) tl.from(media, { scale: 1.08, autoAlpha: 0, duration: 1.4 }, 0);
+            const { tl, split } = entrance(false);
             if (island) tl.from(island, { y: -18, scale: 0.86, autoAlpha: 0, duration: 0.9, ease: "power3.out" }, 0.1);
-            if (split) tl.from(split.lines, { yPercent: 105, duration: 0.95, stagger: 0.08 }, 0.25);
-            tl.from(actions, { y: 16, autoAlpha: 0, duration: 0.8 }, 0.55);
-            tl.add(() => split?.revert());
             return () => split?.revert();
           });
 
