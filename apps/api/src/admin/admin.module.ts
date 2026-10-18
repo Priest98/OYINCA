@@ -12,11 +12,12 @@ import { HealthModule } from '../health/health.module';
 import { CustomersController } from './customers.controller';
 import { CustomersService } from './customers.service';
 import { HealthController } from './health.controller';
+import { MediaCleanupService } from './media-cleanup.service';
 
 @Module({
   imports: [TelegramModule, HealthModule],
   controllers: [AdminController, ErrorsController, LogsController, AuditLogController, CustomersController, HealthController],
-  providers: [AdminService, ErrorsService, AuditLogService, ErrorCaptureService, CustomersService],
+  providers: [AdminService, ErrorsService, AuditLogService, ErrorCaptureService, CustomersService, MediaCleanupService],
   // ErrorCaptureService is retrieved via app.get() in main.ts to build the
   // global exception filter, which runs outside Nest's normal DI-resolved
   // controller/provider graph (see SentryExceptionFilter's constructor).
