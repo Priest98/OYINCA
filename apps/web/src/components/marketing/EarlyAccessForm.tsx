@@ -202,6 +202,19 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
     }
   };
 
+  if (successResult?.isExisting) {
+    return (
+      <div className="lp-card p-8 md:p-10 w-full max-w-2xl mx-auto text-center space-y-4">
+        <h2 className="lp-heading-display text-2xl md:text-3xl font-bold" style={{ color: 'var(--lp-text-primary)' }}>
+          You&rsquo;re already on the list
+        </h2>
+        <p className="text-sm max-w-md mx-auto" style={{ color: 'var(--lp-text-secondary)' }}>
+          {successResult.message || 'This email is already on the Oyinca Early Access waitlist.'}
+        </p>
+      </div>
+    );
+  }
+
   if (successResult) {
     return (
       <ReferralShareCard

@@ -223,6 +223,19 @@ export function FoundingCreatorForm() {
     }
   };
 
+  if (result?.isExisting) {
+    return (
+      <div className="lp-card p-8 md:p-10 w-full max-w-2xl mx-auto text-center space-y-4">
+        <h2 className="lp-heading-display text-2xl md:text-3xl font-bold" style={{ color: 'var(--lp-text-primary)' }}>
+          Application already received
+        </h2>
+        <p className="text-sm max-w-md mx-auto" style={{ color: 'var(--lp-text-secondary)' }}>
+          {result.message || 'A Founding TikTok Creator application for this email has already been received.'}
+        </p>
+      </div>
+    );
+  }
+
   if (result) {
     const status = result.application.status;
     return (

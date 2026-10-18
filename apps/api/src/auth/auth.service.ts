@@ -25,16 +25,32 @@ export class AuthService {
     return crypto.createHash('sha256').update(token).digest('hex');
   }
 
-  private async activatePendingRegistration(tokenHash: string): Promise<any | null> {
+  private async activatePendingRegistration(tokenHash: string, password?: string): Promise<any | null> {
     const candidate = await this.prisma.pendingRegistration.findUnique({ where: { tokenHash } });
     if (!candidate) return null;
     if (candidate.expiresAt < new Date()) {
       throw new BadRequestException('This verification link has expired. Please request a new one.');
     }
+    // Anyone can (re)register an unverified email, which replaces the pending
+    // password. Clicking the link proves inbox control but not who chose the
+    // password, so activation also requires that password. A link triggered
+    // by someone else therefore cannot activate an account with their
+    // password, and they cannot activate it without the inbox.
+    if (!password) {
+      throw new BadRequestException({ code: 'PASSWORD_REQUIRED', message: 'Enter the password you chose when you signed up to activate your account.' });
+    }
+    if (!(await bcrypt.compare(password, candidate.passwordHash))) {
+      throw new BadRequestException({
+        code: 'PASSWORD_MISMATCH',
+        message: "That password doesn't match the one used for this signup. If you didn't sign up, ignore the email. Otherwise sign up again to get a fresh link.",
+      });
+    }
 
     return this.prisma.$transaction(async (tx) => {
       const pending = await tx.pendingRegistration.findUnique({ where: { tokenHash } });
-      if (!pending) {
+      // The row must be the one whose password was just checked (a concurrent
+      // re-registration rotates the token, so a changed row is not found).
+      if (!pending || pending.passwordHash !== candidate.passwordHash) {
         throw new BadRequestException('This verification link is invalid or has already been used.');
       }
       if (pending.expiresAt < new Date()) {
@@ -264,7 +280,7 @@ export class AuthService {
 
   async verifyEmail(dto: VerifyEmailDto) {
     try {
-      const pendingUser = await this.activatePendingRegistration(this.hashOneTimeToken(dto.token));
+      const pendingUser = await this.activatePendingRegistration(this.hashOneTimeToken(dto.token), dto.password);
       if (pendingUser) {
         const welcome = welcomeEmail();
         try {

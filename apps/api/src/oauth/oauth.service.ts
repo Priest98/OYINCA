@@ -631,7 +631,10 @@ export class OAuthService {
     return crypto.createHash('sha256').update(state).digest('hex');
   }
 
-  async getTikTokAuthUrl(options: { intent: 'LOGIN' | 'LINK'; userId?: string; brandId?: string }): Promise<{ url: string; state: string }> {
+  async getTikTokAuthUrl(options: { intent: 'LOGIN' | 'LINK'; userId?: string; brandId?: string; nonce: string }): Promise<{ url: string; state: string }> {
+    // The nonce is the browser binding (httpOnly cookie set by the caller);
+    // without it a callback URL could be completed in someone else's browser.
+    if (!options.nonce) throw new BadRequestException('Missing OAuth browser binding.');
     const clientKey = process.env.TIKTOK_CLIENT_KEY;
     if (!clientKey) {
       throw new BadRequestException(
@@ -653,7 +656,7 @@ export class OAuthService {
     await this.prisma.oAuthTransaction.create({
       data: {
         stateHash: this.hashOAuthState(state), provider: 'TIKTOK', intent: options.intent,
-        userId: options.userId, brandId: options.brandId,
+        userId: options.userId, brandId: options.brandId, nonceHash: this.hashNonce(options.nonce),
         expiresAt: new Date(Date.now() + 10 * 60 * 1000),
       },
     });
@@ -675,11 +678,21 @@ export class OAuthService {
     return { url, state };
   }
 
-  async handleTikTokCallback(code: string, stateStr: string) {
+  async handleTikTokCallback(code: string, stateStr: string, nonce: string) {
     const stateHash = this.hashOAuthState(stateStr || '');
     const transaction = await this.prisma.oAuthTransaction.findUnique({ where: { stateHash } });
     if (!transaction || transaction.provider !== 'TIKTOK' || transaction.consumedAt || transaction.expiresAt <= new Date()) {
       throw new BadRequestException('This TikTok sign-in request is invalid or has expired. Please start again.');
+    }
+    // Bind the callback to the browser that started the flow (same rule as
+    // Google/Instagram). Otherwise a LINK authorize URL could attach a
+    // victim's TikTok to an attacker's brand, and a LOGIN callback URL could
+    // sign a victim's browser into the attacker's account. Checked before the
+    // transaction is consumed or the code is exchanged; fails closed.
+    const expectedNonce = Buffer.from(transaction.nonceHash || '', 'hex');
+    const providedNonce = Buffer.from(nonce ? this.hashNonce(nonce) : '', 'hex');
+    if (expectedNonce.length === 0 || expectedNonce.length !== providedNonce.length || !crypto.timingSafeEqual(expectedNonce, providedNonce)) {
+      throw new UserFacingOAuthError('This TikTok request was started in a different browser. Please start again from Oyinca.', 'invalid_request');
     }
     const consumed = await this.prisma.oAuthTransaction.updateMany({
       where: { id: transaction.id, consumedAt: null }, data: { consumedAt: new Date() },

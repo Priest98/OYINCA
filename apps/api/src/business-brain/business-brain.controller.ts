@@ -35,8 +35,20 @@ export class BusinessBrainController {
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @UseGuards(EntitlementGuard)
   @RequireEntitlement('generate_ai_content')
-  decide(@Param('brandId') brandId: string, @Body() body: { objective: string; contentAnalysisId?: string; platform?: string }) {
-    return this.brain.decide(brandId, body);
+  async decide(@Param('brandId') brandId: string, @Body() body: { objective: string; contentAnalysisId?: string; platform?: string }) {
+    // The guard above is only a read-only fast-fail. This route makes paid AI
+    // calls, so it reserves one AI generation atomically first, like
+    // contentIdeas and the engine's own decide callers, and gives it back if
+    // no provider output was produced.
+    const organizationId = await this.entitlementsService.reserveAiGeneration(brandId);
+    try {
+      const result = await this.brain.decide(brandId, body);
+      if (!result.provider) await this.entitlementsService.releaseAiGeneration(organizationId).catch(() => {});
+      return result;
+    } catch (err) {
+      await this.entitlementsService.releaseAiGeneration(organizationId).catch(() => {});
+      throw err;
+    }
   }
 
   @Post('v1/evaluate')

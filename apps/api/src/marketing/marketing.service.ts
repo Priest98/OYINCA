@@ -20,7 +20,8 @@ export class MarketingService {
     const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     let code = 'OYC-';
     for (let i = 0; i < 6; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
+      // Referral codes are public lookup keys (GET early-access/:code), so use a CSPRNG.
+      code += chars.charAt(crypto.randomInt(chars.length));
     }
     return code;
   }
@@ -98,13 +99,12 @@ export class MarketingService {
       where: { email: dto.email.toLowerCase().trim() },
     });
 
+    // These forms are anonymous, and anyone can type anyone's email. A repeat
+    // submission therefore returns nothing from the stored record.
     if (existing) {
-      const totalCount = await this.prisma.earlyAccessSignup.count();
       return {
         isExisting: true,
-        signup: existing,
-        totalCount,
-        message: "You're already registered on the Oyinca Early Access waitlist!",
+        message: "This email is already on the Oyinca Early Access waitlist.",
       };
     }
 
@@ -185,7 +185,14 @@ export class MarketingService {
 
     return {
       isExisting: false,
-      signup,
+      // Only what the submitter's own confirmation screen shows.
+      signup: {
+        fullName: signup.fullName,
+        position: signup.position,
+        referralCode: signup.referralCode,
+        referralCount: signup.referralCount,
+        rewardTier: signup.rewardTier,
+      },
       totalCount: updatedTotalCount,
       message: "You're in! 🚀 Welcome to Oyinca Early Access.",
     };
@@ -234,8 +241,7 @@ export class MarketingService {
     if (existing) {
       return {
         isExisting: true,
-        application: existing,
-        message: 'Your Founding TikTok Creator application has already been received!',
+        message: 'A Founding TikTok Creator application for this email has already been received.',
       };
     }
 
@@ -298,7 +304,8 @@ export class MarketingService {
 
     return {
       isExisting: false,
-      application,
+      // Never internalScore, scoreBreakdown, cohortRole or adminNotes.
+      application: { id: application.id, status: application.status, preferredContact: application.preferredContact },
       message: 'Application submitted successfully! Our team will review your channel details.',
     };
   }

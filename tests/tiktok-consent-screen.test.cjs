@@ -14,7 +14,7 @@ test('connecting TikTok always shows the permission screen; sign-in does not for
   const previous = process.env.TIKTOK_CLIENT_KEY;
   process.env.TIKTOK_CLIENT_KEY = 'test-client-key';
   try {
-    const link = await service().getTikTokAuthUrl({ intent: 'LINK', userId: 'u1', brandId: 'b1' });
+    const link = await service().getTikTokAuthUrl({ intent: 'LINK', userId: 'u1', brandId: 'b1', nonce: 'n1' });
     const linkUrl = new URL(link.url);
     assert.equal(linkUrl.origin + linkUrl.pathname, 'https://www.tiktok.com/v2/auth/authorize/');
     assert.equal(linkUrl.searchParams.get('disable_auto_auth'), '1');
@@ -25,7 +25,7 @@ test('connecting TikTok always shows the permission screen; sign-in does not for
     );
     assert.equal(linkUrl.searchParams.get('state'), link.state);
 
-    const login = await service().getTikTokAuthUrl({ intent: 'LOGIN' });
+    const login = await service().getTikTokAuthUrl({ intent: 'LOGIN', nonce: 'n2' });
     const loginUrl = new URL(login.url);
     assert.equal(loginUrl.searchParams.get('disable_auto_auth'), null);
     assert.equal(loginUrl.searchParams.get('scope'), 'user.info.basic');

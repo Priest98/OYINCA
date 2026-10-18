@@ -4,6 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { RegisterDto, LoginDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, ResendVerificationDto, UpdateOnboardingDto } from './dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { SameOriginJsonGuard } from './same-origin-json.guard';
 import { AUTH_COOKIE_NAME } from '../common/cookies.util';
 
 @Controller('auth')
@@ -32,6 +33,7 @@ export class AuthController {
   // and `expiresAt` (a plain timestamp, so the frontend can still show
   // "session expired" proactively without ever seeing the token itself).
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseGuards(SameOriginJsonGuard)
   @Post('login')
   async login(@Body() loginDto: LoginDto, @Res({ passthrough: true }) res: Response) {
     const { accessToken, user, expiresAt, maxAgeMs } = await this.authService.login(loginDto);
@@ -57,6 +59,7 @@ export class AuthController {
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseGuards(SameOriginJsonGuard)
   @Post('verify-email')
   async verifyEmail(@Body() dto: VerifyEmailDto, @Res({ passthrough: true }) res: Response) {
     const { accessToken, user, expiresAt, maxAgeMs } = await this.authService.verifyEmail(dto);

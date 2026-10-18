@@ -5,7 +5,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Logo } from '@/components/logo';
 import Button from '@/components/ui/Button';
-import { Mail, CheckCircle2, AlertCircle, RefreshCw, ArrowRight, ExternalLink } from 'lucide-react';
+import { Mail, CheckCircle2, AlertCircle, RefreshCw, ArrowRight, ExternalLink, Lock } from 'lucide-react';
 import { API_BASE, setSession } from '@/lib/api';
 import BrandAttribution from '@/components/BrandAttribution';
 import PlanSelectionNotice from '@/components/PlanSelectionNotice';
@@ -30,7 +30,11 @@ function VerifyEmailContent() {
   const userEmail = searchParams.get('email') || 'your email';
   const deliveryFailed = searchParams.get('delivery') === 'failed';
 
-  const [verifying, setVerifying] = useState(!!token);
+  const [verifying, setVerifying] = useState(false);
+  // A signup is activated with the link AND the password chosen at signup,
+  // so a link triggered by someone else cannot activate their password.
+  const [password, setPassword] = useState('');
+  const [needsNewSignup, setNeedsNewSignup] = useState(false);
   const [verified, setVerified] = useState(false);
   const [error, setError] = useState(deliveryFailed
     ? 'Your account was created, but the email provider did not accept the verification message. Try again shortly.'
@@ -41,12 +45,6 @@ function VerifyEmailContent() {
   const [cooldown, setCooldown] = useState(deliveryFailed ? 0 : RESEND_COOLDOWN_SECONDS);
 
   useEffect(() => {
-    if (token) {
-      handleVerifyToken(token);
-    }
-  }, [token]);
-
-  useEffect(() => {
     if (cooldown <= 0) return;
     const timer = window.setTimeout(() => setCooldown((value) => Math.max(0, value - 1)), 1_000);
     return () => window.clearTimeout(timer);
@@ -55,11 +53,12 @@ function VerifyEmailContent() {
   const handleVerifyToken = async (tokenToVerify: string) => {
     setVerifying(true);
     setError('');
+    setNeedsNewSignup(false);
     try {
       const res = await fetch(`${API_BASE}/auth/verify-email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: tokenToVerify }),
+        body: JSON.stringify({ token: tokenToVerify, password }),
       });
 
       const data = await res.json();
@@ -69,6 +68,7 @@ function VerifyEmailContent() {
         setVerified(true);
         router.replace(planDestination());
       } else {
+        setNeedsNewSignup(data.code === 'PASSWORD_MISMATCH');
         setError(data.message || 'This verification link is invalid or has expired.');
       }
     } catch (e) {
@@ -116,7 +116,51 @@ function VerifyEmailContent() {
           <Logo className="h-9" />
         </Link>
 
-        {verifying ? (
+        {token && !verifying && !verified ? (
+          <form
+            className="space-y-6 text-left"
+            onSubmit={(e) => { e.preventDefault(); if (password) void handleVerifyToken(token); }}
+          >
+            <div className="h-16 w-16 rounded-full flex items-center justify-center mx-auto border" style={{ backgroundColor: 'var(--accent-secondary-subtle)', color: 'var(--accent-secondary)', borderColor: 'var(--accent-secondary)' }}>
+              <Lock className="h-8 w-8" />
+            </div>
+            <div className="space-y-2 text-center">
+              <h2 className="text-h1" style={{ color: 'var(--text-primary)' }}>Activate your account</h2>
+              <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                Enter the password you chose when you signed up.
+              </p>
+            </div>
+            <div className="oy-auth-field">
+              <label htmlFor="verify-password" className="oy-auth-label">Password</label>
+              <div className="oy-auth-input-wrap">
+                <Lock className="oy-auth-input-icon w-4 h-4" />
+                <input
+                  id="verify-password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="oy-auth-input"
+                />
+              </div>
+            </div>
+            {error && (
+              <div role="alert" className="p-4 rounded-[var(--radius-lg)] border text-xs font-semibold flex items-start space-x-2" style={{ backgroundColor: 'var(--accent-error-subtle)', borderColor: 'var(--accent-error)', color: 'var(--accent-error)' }}>
+                <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            <Button type="submit" variant="primary" fullWidth disabled={!password} icon={<ArrowRight className="h-4 w-4" />}>Activate account</Button>
+            {(needsNewSignup || error) && (
+              <div className="text-center">
+                <Link href="/register" className="text-xs font-semibold hover:underline" style={{ color: 'var(--accent-secondary)' }}>Sign up again</Link>
+              </div>
+            )}
+          </form>
+        ) : verifying ? (
           <div className="space-y-4 py-8">
             <div className="h-16 w-16 rounded-full flex items-center justify-center mx-auto" style={{ backgroundColor: 'var(--accent-secondary-subtle)', color: 'var(--accent-secondary)' }}>
               <RefreshCw className="h-8 w-8 animate-spin" />

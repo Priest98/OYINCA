@@ -86,7 +86,7 @@ export class OAuthController {
   // so it can't carry an Authorization header -- authenticates via the
   // same `?token=` query-param fallback JwtStrategy already supports for
   // the SSE stream (EventSource has the identical constraint).
-  /** Issues the browser-bound nonce for an Instagram/Google round trip. */
+  /** Issues the browser-bound nonce for an Instagram/Google/TikTok round trip. */
   private issueOAuthNonce(res: any): string {
     const nonce = this.oauthService.createOAuthNonce();
     res.cookie(OAUTH_NONCE_COOKIE_NAME, nonce, {
@@ -258,7 +258,7 @@ export class OAuthController {
   @Get('tiktok/login')
   async getTikTokLogin(@Res() res: any) {
     try {
-      const { url } = await this.oauthService.getTikTokAuthUrl({ intent: 'LOGIN' });
+      const { url } = await this.oauthService.getTikTokAuthUrl({ intent: 'LOGIN', nonce: this.issueOAuthNonce(res) });
       this.logger.log(JSON.stringify({ event: 'tiktok_auth_started', provider: 'TIKTOK' }));
       return res.redirect(url);
     } catch (err: any) {
@@ -275,7 +275,7 @@ export class OAuthController {
     try {
       const targetBrand = brandId || req.user.brandId;
       await this.assertBrandAccess(req.user.id, targetBrand);
-      const { url } = await this.oauthService.getTikTokAuthUrl({ intent: 'LINK', userId: req.user.id, brandId: targetBrand });
+      const { url } = await this.oauthService.getTikTokAuthUrl({ intent: 'LINK', userId: req.user.id, brandId: targetBrand, nonce: this.issueOAuthNonce(res) });
       return res.redirect(url);
     } catch (err: any) {
       this.logger.error(`TikTok connect failed: ${err?.message || err}`);
@@ -287,12 +287,14 @@ export class OAuthController {
 
   @Get('tiktok/callback')
   async handleTikTokCallback(
+    @Req() req: any,
     @Query('code') code: string,
     @Query('state') state: string,
     @Query('error') error: string,
     @Query('error_description') errorDescription: string,
     @Res() res: any,
   ) {
+    const nonce = this.consumeOAuthNonce(req, res);
     if (error) {
       return res.redirect(
         `${this.appUrl}/login?error=${encodeURIComponent(errorDescription || 'TikTok authorization was cancelled.')}`,
@@ -306,7 +308,7 @@ export class OAuthController {
     }
 
     try {
-      const result = await this.oauthService.handleTikTokCallback(code, state);
+      const result = await this.oauthService.handleTikTokCallback(code, state, nonce);
       if (result.session) {
         res.cookie(AUTH_COOKIE_NAME, result.session.accessToken, {
           httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: result.session.maxAgeMs,

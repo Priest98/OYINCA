@@ -11,6 +11,7 @@ A `SocialAccount` with `CONNECTED` status and valid granted scopes is a mounted 
 ## Security invariants
 
 - OAuth state is random, hashed, expiring, and single-use.
+- Every OAuth round trip (Google, Instagram, TikTok login and connect) is bound to the browser that started it: the start route sets the httpOnly `oy_oauth_nonce` cookie and the callback compares its hash (TikTok: `OAuthTransaction.nonceHash`) before consuming the state or exchanging the code. A missing or different cookie fails closed. Never add an OAuth callback without this check.
 - Tokens are encrypted with `EncryptionService`, never returned to browser code or model context.
 - Login intent requests identity scope only; connection intent requests product scopes.
 - Validate callback state and webhook signatures. Refresh before expiry and fail closed when required scope is absent.

@@ -16,6 +16,7 @@ Billing owns plan definitions, regional prices, checkout/provider webhooks, subs
 
 - Every organization has a subscription row, including Free.
 - Client UI is never authoritative for access or quotas.
+- Guards such as `EntitlementGuard` are read-only fast-fails. Any route that spends AI calls must call `reserveAiGeneration` before the provider call and release on failure or empty output (`business-brain.controller.ts` decide/contentIdeas). Count-capped creates (brands) lock the organization row and count and insert in one transaction.
 - Verify webhook signatures and process provider events idempotently.
 - Reserve usage before costly work; release reservations after failed work where the existing flow requires it.
 - Do not silently change plan identifiers, limits, subscription enforcement, or provider association rules.

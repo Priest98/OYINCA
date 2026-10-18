@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, IsBoolean } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, MaxLength, IsBoolean } from 'class-validator';
 
 // Security audit fix (4.1): UpdateOnboardingDto added -- was previously an
 // inline @Body() object-literal type with zero runtime validation.
@@ -66,6 +66,14 @@ export class VerifyEmailDto {
   @IsString()
   @IsNotEmpty()
   token!: string;
+
+  // The password chosen at signup. Required to activate a pending signup so
+  // that only the person who knows the credential stored with this link (and
+  // controls the inbox) can activate it. Optional only for legacy links.
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  password?: string;
 }
 
 export class ResendVerificationDto {

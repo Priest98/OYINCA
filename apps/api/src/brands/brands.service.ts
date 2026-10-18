@@ -26,10 +26,23 @@ export class BrandsService {
   }
 
   async createForOrganization(organizationId: string, name: string) {
+    // Fast, clear refusal for the common over-limit case.
     const result = await this.entitlementsService.canCreateBrand(organizationId);
     if (!result.allowed) throw new BadRequestException(result.reason);
 
-    return this.prisma.brand.create({ data: { organizationId, name } });
+    // The real gate: lock the organization row, then count and insert in one
+    // transaction, so concurrent creates are serialized and cannot all pass
+    // a count taken before any of them inserted.
+    const entitlements = await this.entitlementsService.getEntitlementsForOrganization(organizationId);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Organization" WHERE id = ${organizationId} FOR UPDATE`;
+      const count = await tx.brand.count({ where: { organizationId } });
+      const limit = entitlements.maxBrands;
+      if (limit !== -1 && count >= limit) {
+        throw new BadRequestException(`Your ${entitlements.displayName} plan allows up to ${limit} brand${limit === 1 ? '' : 's'}/client workspace${limit === 1 ? '' : 's'}.`);
+      }
+      return tx.brand.create({ data: { organizationId, name } });
+    });
   }
 
   /**

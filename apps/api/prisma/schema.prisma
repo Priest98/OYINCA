@@ -93,6 +93,8 @@ model OAuthTransaction {
   brandId   String?
   expiresAt DateTime  @db.Timestamptz(6)
   consumedAt DateTime? @db.Timestamptz(6)
+  /// sha256 of the httpOnly nonce cookie set when the flow started; binds the callback to that browser.
+  nonceHash String?
   createdAt DateTime  @default(now()) @db.Timestamptz(6)
   user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
