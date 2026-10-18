@@ -6,7 +6,7 @@ import { BadRequestException } from '@nestjs/common';
  * to 64 MB). Gemini analyses videos above INLINE_MEDIA_BYTES through its
  * Files API (up to 2 GB), so analysis is not the limit.
  */
-export const MAX_VIDEO_ANALYSIS_BYTES = 64 * 1024 * 1024;
+export const MAX_VIDEO_ANALYSIS_BYTES = 64_000_000; // decimal MB, the safe reading of TikTok's limit
 /** Media up to this size is sent to Gemini inline; larger videos go through the Files API. */
 export const INLINE_MEDIA_BYTES = 14 * 1024 * 1024;
 

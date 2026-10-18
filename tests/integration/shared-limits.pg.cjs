@@ -63,7 +63,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const resets = await Promise.all(Array.from({ length: 4 }, (_, i) => auth.reserveAuthEmail(`member${i}@example.com`, 'reset')));
     const okVerify = verify.filter((o) => o === 'ok').length;
     const okReset = resets.filter((o) => o === 'ok').length;
-    results.push({ check: 'app-wide email ceiling', ok: okVerify === 4 && verify.filter((o) => o === 'global').length === 6 && okReset === 2, okVerify, okReset, note: 'verify hourly 4; resets limited by daily total 6' });
+    results.push({ check: 'app-wide email ceiling', ok: okVerify === 4 && verify.filter((o) => o === 'global').length === 6 && okReset === 4, okVerify, okReset, note: 'verify flood does not touch the reset budget' });
     delete process.env.AUTH_EMAIL_HOURLY_LIMIT; delete process.env.AUTH_EMAIL_DAILY_LIMIT;
   }
 

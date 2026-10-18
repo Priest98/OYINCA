@@ -10,7 +10,7 @@
 
 export const MAX_SIZE_BYTES = 500 * 1024 * 1024;
 /** Matches the server's video-analysis limit (MAX_VIDEO_ANALYSIS_BYTES). */
-export const MAX_VIDEO_SIZE_BYTES = 64 * 1024 * 1024;
+export const MAX_VIDEO_SIZE_BYTES = 64_000_000;
 /** Above this, Blob's multipart upload is used: parts are retried on a flaky mobile connection. */
 export const MULTIPART_THRESHOLD_BYTES = 8 * 1024 * 1024;
 
@@ -68,7 +68,7 @@ export function uploadPathname(brandId: string, file: FileLike, now: number = Da
 }
 
 function mb(bytes: number): string {
-  return `${Math.floor(bytes / (1024 * 1024))} MB`;
+  return `${Math.floor(bytes / 1_000_000)} MB`;
 }
 
 /** Checks a file before any bytes are sent. Returns the user-facing reason when it cannot be uploaded. */

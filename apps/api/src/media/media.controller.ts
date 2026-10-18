@@ -1,4 +1,5 @@
 import { Controller, Post, Get, Delete, Body, Param, Req, UploadedFile, UseInterceptors, BadRequestException, Query, UseGuards } from '@nestjs/common';
+import { MAX_VIDEO_ANALYSIS_BYTES } from './analysis-limits';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
@@ -29,7 +30,7 @@ export class MediaController {
   @Post('upload')
   @UseInterceptors(FileInterceptor('file', {
     limits: {
-      fileSize: 50 * 1024 * 1024, // 50MB limit
+      fileSize: MAX_VIDEO_ANALYSIS_BYTES, // same cap as direct uploads
     },
     fileFilter: (req, file, cb) => {
       // Basic MIME type validation

@@ -30,7 +30,7 @@ test('a video always reaches the token route as a video, and big videos stop bef
     assert.ok(!routeIsImage.test(p) && /\.(mp4|mov|webm)$/.test(p), `${name} -> ${p}`);
   }
   assert.deepEqual(u.checkFile({ name: 'phone.mp4', type: 'video/mp4', size: 30 * MB }), { ok: true }, 'a 30 MB phone video is accepted');
-  const r = u.checkFile({ name: 'long.mp4', type: 'video/mp4', size: 80 * MB });
+  const r = u.checkFile({ name: 'long.mp4', type: 'video/mp4', size: 80_000_000 });
   assert.equal(r.ok, false);
   assert.match(r.reason, /80 MB.*up to 64 MB/);
 });

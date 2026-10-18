@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { GoogleGenAI } from '@google/genai';
 import {
   AiChatMessage,
@@ -80,6 +81,7 @@ export class GeminiProvider implements AiProviderAdapter {
     return withRequestDeadline(options.timeoutMs, options.signal, async (signal) => {
       // Media is downloaded and encoded (or uploaded) once, then reused across attempts.
       const uploadedFiles: string[] = [];
+      let succeeded = false;
       try {
       const contents = await this.toGeminiContents(messages, signal, uploadedFiles);
       const deadline = Date.now() + options.timeoutMs;
@@ -101,7 +103,9 @@ export class GeminiProvider implements AiProviderAdapter {
         const anotherAttemptPossible = call < MAX_CALLS - 1;
         const attemptBudget = anotherAttemptPossible ? Math.max(ATTEMPT_FLOOR_MS, Math.floor(remaining * ATTEMPT_SHARE)) : remaining;
         try {
-          return await this.generateOnce(model, contents, options.maxTokens, Math.max(1_000, Math.min(remaining, attemptBudget)), signal);
+          const result = await this.generateOnce(model, contents, options.maxTokens, Math.max(1_000, Math.min(remaining, attemptBudget)), signal);
+          succeeded = true;
+          return result;
         } catch (error: any) {
           if (!(error instanceof AiProviderRequestError)) throw error;
           lastError = error;
@@ -120,35 +124,51 @@ export class GeminiProvider implements AiProviderAdapter {
       }
       throw lastError ?? new AiProviderRequestError('Gemini request failed.', {});
       } finally {
-        // Files expire after 48 hours anyway; delete now so nothing lingers.
-        for (const name of uploadedFiles) void this.client.files.delete({ name }).catch(() => {});
+        // After a success the uploaded copy is no longer needed. After a
+        // failure it is kept (Gemini deletes it after 48 hours) so the next
+        // retry reuses it instead of uploading and waiting all over again.
+        if (succeeded) for (const name of uploadedFiles) void this.client.files.delete({ name }).catch(() => {});
       }
     });
   }
 
   /**
-   * Videos above the inline size go through Gemini's Files API: upload once,
-   * wait until Gemini has processed it, then reference it by URI.
+   * Videos above the inline size go through Gemini's Files API. The file's
+   * name is derived from the source URL, so a retry (even in another function
+   * invocation) finds the copy an earlier attempt uploaded, reuses it if
+   * Gemini has processed it, and waits on it if Gemini is still processing.
    */
-  private async uploadVideoFile(data: Buffer, mimeType: string, signal: AbortSignal, uploadedFiles: string[]): Promise<{ fileUri: string; mimeType: string }> {
-    let file;
-    try {
-      file = await this.client.files.upload({
-        file: new Blob([new Uint8Array(data)], { type: mimeType }),
-        config: { mimeType, abortSignal: signal },
-      });
-    } catch (error: any) {
-      signal.throwIfAborted();
-      const status = typeof error?.status === 'number' ? error.status : undefined;
-      throw new AiProviderRequestError(`Gemini file upload failed: ${String(error?.message || '').slice(0, 300)}`, { httpStatus: status ?? 503, code: 'FILE_UPLOAD_FAILED' });
+  private async uploadVideoFile(sourceUrl: string, data: Buffer, mimeType: string, signal: AbortSignal, uploadedFiles: string[]): Promise<{ fileUri: string; mimeType: string }> {
+    const name = `files/oy-${createHash('sha256').update(sourceUrl).digest('hex').slice(0, 32)}`;
+    uploadedFiles.push(name);
+    const lookup = () => this.client.files.get({ name, config: { abortSignal: signal } }).catch(() => null);
+    let file = await lookup();
+    if (file?.state === 'FAILED') {
+      await this.client.files.delete({ name }).catch(() => {});
+      file = null;
     }
-    if (file.name) uploadedFiles.push(file.name);
+    if (!file) {
+      try {
+        file = await this.client.files.upload({
+          file: new Blob([new Uint8Array(data)], { type: mimeType }),
+          config: { name, mimeType, abortSignal: signal },
+        });
+      } catch (error: any) {
+        signal.throwIfAborted();
+        // Another run may have uploaded the same video a moment ago.
+        file = await lookup();
+        if (!file) {
+          const status = typeof error?.status === 'number' ? error.status : undefined;
+          throw new AiProviderRequestError(`Gemini file upload failed: ${String(error?.message || '').slice(0, 300)}`, { httpStatus: status ?? 503, code: 'FILE_UPLOAD_FAILED' });
+        }
+      }
+    }
     while (file.state === 'PROCESSING') {
       await new Promise<void>((resolve, reject) => {
         const t = setTimeout(resolve, 1_500);
         signal.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true });
       });
-      file = await this.client.files.get({ name: file.name!, config: { abortSignal: signal } });
+      file = await this.client.files.get({ name, config: { abortSignal: signal } });
     }
     if (file.state !== 'ACTIVE' || !file.uri) {
       throw new Error(`Gemini could not process this video (${file.error?.message || file.state || 'unknown state'}).`);
@@ -235,7 +255,7 @@ export class GeminiProvider implements AiProviderAdapter {
         }
         const video = Buffer.concat(chunks);
         if (video.byteLength > INLINE_MEDIA_BYTES) {
-          parts.push({ fileData: await this.uploadVideoFile(video, part.video_url.mimeType, signal, uploadedFiles) });
+          parts.push({ fileData: await this.uploadVideoFile(part.video_url.url, video, part.video_url.mimeType, signal, uploadedFiles) });
         } else {
           parts.push({ inlineData: { mimeType: part.video_url.mimeType, data: video.toString('base64') } });
         }

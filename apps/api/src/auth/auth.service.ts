@@ -30,8 +30,8 @@ export class AuthService {
   static readonly AUTH_EMAILS_PER_RECIPIENT_PER_HOUR = 5;
   /**
    * App-wide ceilings protect the shared email provider quota and sender
-   * reputation. Per bucket per hour (so a flood of signups cannot stop
-   * password resets), plus one daily total. Tune to the provider plan with
+   * reputation. Hourly and daily, each per bucket, so a flood of signups
+   * cannot stop password resets. Tune to the provider plan with
    * AUTH_EMAIL_HOURLY_LIMIT and AUTH_EMAIL_DAILY_LIMIT.
    */
   static globalHourlyLimit(): number { return positiveInt(process.env.AUTH_EMAIL_HOURLY_LIMIT, 100); }
@@ -41,7 +41,7 @@ export class AuthService {
    * Budget for verification/resend/reset emails. The IP throttle alone lets
    * anyone send unlimited mail to one address from enough IPs, so sends are
    * counted in the database, which every instance shares: per recipient
-   * (5 per hour per bucket) and app-wide (hourly per bucket, daily total).
+   * (5 per hour per bucket) and app-wide (hourly and daily, per bucket).
    * Runs under one advisory lock so concurrent requests cannot all pass.
    * Verification (register + resend) and reset have separate budgets, so
    * flooding signups cannot block a member's password reset. Checked before
@@ -61,7 +61,7 @@ export class AuthService {
       if (recent >= AuthService.AUTH_EMAILS_PER_RECIPIENT_PER_HOUR) return 'recipient' as const;
       const [hourly, daily] = await Promise.all([
         tx.authEmailSend.count({ where: { purpose: bucket, createdAt: { gte: hourAgo } } }),
-        tx.authEmailSend.count({ where: { createdAt: { gte: dayAgo } } }),
+        tx.authEmailSend.count({ where: { purpose: bucket, createdAt: { gte: dayAgo } } }),
       ]);
       if (hourly >= AuthService.globalHourlyLimit() || daily >= AuthService.globalDailyLimit()) return 'global' as const;
       await tx.authEmailSend.create({ data: { recipientHash, purpose: bucket } });
