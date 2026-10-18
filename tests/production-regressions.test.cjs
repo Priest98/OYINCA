@@ -263,20 +263,75 @@ test('partial success preserves originals for failed destinations', async () => 
 });
 
 test('TikTok acceptance does not delete media before asynchronous processing', async () => {
+  // Accepted but not complete: the TikTok target is still PUBLISHING, so the
+  // post is not finished and nothing may be deleted.
   let assetUpdate;
   let deleted = false;
   const prisma = {
-    postTarget: { count: async ({ where }) => where.platform === 'TIKTOK' || where.status === 'PUBLISHED' ? 1 : 0 },
+    postTarget: { count: async ({ where }) => (where.status && where.status.in ? 1 : 0) },
+    post: { update: async () => { throw new Error('must not finalize'); } },
+    postMedia: { findMany: async () => [{ assetId: 'asset' }] },
+    mediaAsset: { findMany: async () => [], updateMany: async ({ data }) => { assetUpdate = data; } },
+  };
+  await new PublishingService(prisma, {}, { deleteFile: async () => { deleted = true; } }).finalizeIfComplete('post', 'TIKTOK', 'job', 'asset');
+  assert.equal(assetUpdate, undefined);
+  assert.equal(deleted, false);
+});
+
+test('after TikTok confirms completion, the original and every optimized copy are freed', async () => {
+  let assetUpdate;
+  let optimizedDeleted;
+  const deleted = [];
+  const original = 'https://store.public.blob.vercel-storage.com/b/clip.mp4';
+  const prisma = {
+    // Nothing pending; every target PUBLISHED; none failed.
+    postTarget: { count: async ({ where }) => (where.status === 'PUBLISHED' ? 2 : 0) },
     post: { update: async () => ({}) },
     postMedia: { findMany: async () => [{ assetId: 'asset' }] },
     mediaAsset: {
-      findMany: async () => [{ id: 'asset', blobUrl: 'https://example.com/image.png' }],
+      findMany: async () => [{ blobUrl: original, optimizedVersions: [
+        { blobUrl: 'https://store.public.blob.vercel-storage.com/b/optimized-instagram.mp4', thumbnailUrl: 'https://store.public.blob.vercel-storage.com/b/thumb.jpg' },
+        { blobUrl: original, thumbnailUrl: null }, // passthrough reuses the original
+      ] }],
       updateMany: async ({ data }) => { assetUpdate = data; },
     },
+    optimizedMediaAsset: { deleteMany: async ({ where }) => { optimizedDeleted = where; } },
   };
-  await new PublishingService(prisma, {}, { deleteFile: async () => { deleted = true; } }).finalizeIfComplete('post', 'TIKTOK', 'job', 'asset');
-  assert.equal(assetUpdate.blobUrl, undefined);
-  assert.equal(deleted, false);
+  await new PublishingService(prisma, {}, { deleteFile: async (u) => { deleted.push(u); } }).finalizeIfComplete('post', 'TIKTOK', '7300000000000000001', 'asset');
+  assert.equal(assetUpdate.blobUrl, null);
+  assert.deepEqual(optimizedDeleted, { mediaAssetId: { in: ['asset'] } });
+  assert.deepEqual(deleted.sort(), [original, 'https://store.public.blob.vercel-storage.com/b/optimized-instagram.mp4', 'https://store.public.blob.vercel-storage.com/b/thumb.jpg'].sort(), 'each file once');
+});
+
+test('a post with a failed target keeps its files for the retry', async () => {
+  const deleted = [];
+  const prisma = {
+    postTarget: { count: async ({ where }) => (where.status === 'PUBLISHED' || where.status === 'FAILED' ? 1 : 0) },
+    post: { update: async () => ({}) },
+    postMedia: { findMany: async () => [{ assetId: 'asset' }] },
+    mediaAsset: { findMany: async () => [{ blobUrl: 'u', optimizedVersions: [] }], updateMany: async () => { throw new Error('must not clear'); } },
+  };
+  await new PublishingService(prisma, {}, { deleteFile: async (u) => { deleted.push(u); } }).finalizeIfComplete('post', 'INSTAGRAM', '1', 'asset');
+  assert.deepEqual(deleted, []);
+});
+
+test('deleting media removes its optimized copies too, and storage only counts stored files', async () => {
+  const deleted = [];
+  const order = [];
+  const service = new MediaService({
+    mediaAsset: {
+      findFirst: async () => ({ id: 'a1', brandId: 'b', linkedPostId: null, blobUrl: 'orig' }),
+      findMany: async () => [{ blobUrl: 'orig', optimizedVersions: [{ blobUrl: 'opt', thumbnailUrl: 'thumb' }] }],
+      delete: async () => { order.push('row'); },
+    },
+  }, { deleteFile: async (u) => { order.push('file'); deleted.push(u); } });
+  await service.deleteAsset('b', 'a1');
+  assert.deepEqual(deleted.sort(), ['opt', 'orig', 'thumb']);
+  assert.equal(order[0], 'row', 'the record goes first, so a failure never leaves a record pointing at deleted files');
+
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.match(read('apps/api/src/billing/entitlements.service.ts'), /where: \{ brandId: \{ in: brandIds \}, blobUrl: \{ not: null \} \}/);
+  assert.match(read('apps/api/src/billing/billing.service.ts'), /where: \{ brand: \{ organizationId \}, blobUrl: \{ not: null \} \}/);
 });
 
 test('unreadable upload bytes do not create a record or delete the source', async () => {

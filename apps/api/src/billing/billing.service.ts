@@ -66,7 +66,8 @@ export class BillingService {
     const [usage, storageAggregate, socialAccountCount, clientCount] = await Promise.all([
       this.usageService.getAllUsage(organizationId),
       this.prisma.mediaAsset.aggregate({
-        where: { brand: { organizationId } },
+        // Same rule as EntitlementsService.checkStorageUsage: only stored files count.
+        where: { brand: { organizationId }, blobUrl: { not: null } },
         _sum: { sizeBytes: true },
       }),
       this.prisma.socialAccount.count({ where: { brand: { organizationId } } }),

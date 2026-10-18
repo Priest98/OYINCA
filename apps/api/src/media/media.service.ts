@@ -6,6 +6,7 @@ import { EntitlementsService } from '../billing/entitlements.service';
 import { MediaStatus, ContentSource, ConnectionStatus, PostStatus } from '@prisma/client';
 import { claimedMimeTypeMatchesBytes } from './magic-bytes.util';
 import { dispatchMediaProcessing } from '../engine/media-dispatch';
+import { deleteStoredFiles, storedFileUrls } from './stored-files';
 import { assertSupportedVideoSize, MAX_VIDEO_ANALYSIS_BYTES } from './analysis-limits';
 
 // Kept in sync with apps/web/src/app/api/media-upload-token/route.ts's
@@ -352,10 +353,11 @@ export class MediaService {
       }
     }
 
-    if (asset.blobUrl) {
-      await this.storage.deleteFile(asset.blobUrl);
-    }
+    // The original and its optimized copies/thumbnails. Their rows cascade
+    // with the asset, so files not deleted now could never be found again.
+    const urls = await storedFileUrls(this.prisma, [assetId]);
     await this.prisma.mediaAsset.delete({ where: { id: assetId } });
+    await deleteStoredFiles(this.storage, urls);
     return { success: true, id: assetId };
   }
 

@@ -106,8 +106,10 @@ export class EntitlementsService {
     const entitlements = await this.getEntitlementsForOrganization(organizationId);
     const brands = await this.prisma.brand.findMany({ where: { organizationId }, select: { id: true } });
     const brandIds = brands.map((b) => b.id);
+    // Only media whose file is still stored counts: publishing frees the
+    // file (blobUrl is cleared), and it must free the quota with it.
     const agg = await this.prisma.mediaAsset.aggregate({
-      where: { brandId: { in: brandIds } },
+      where: { brandId: { in: brandIds }, blobUrl: { not: null } },
       _sum: { sizeBytes: true },
     });
     const used = agg._sum.sizeBytes ?? 0;

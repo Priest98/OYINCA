@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { deriveConnectionHealth, withRefreshExpiry } from '../oauth/connection-health';
 import { EncryptionService, isCredentialDecryptionError } from '../encryption/encryption.service';
 import { StorageService } from '../storage/storage.service';
+import { deleteStoredFiles, storedFileUrls } from '../media/stored-files';
 import { MediaOptimizationService } from '../media-optimization/media-optimization.service';
 import { Platform, TargetStatus, PostStatus, MediaStatus, EngineEventType, ConnectionStatus, EngineState, ApprovalMode } from '@prisma/client';
 import { decideAutopilot } from '../engine/autopilot-policy';
@@ -1386,9 +1387,10 @@ export class PublishingService {
     const failedCount = await this.prisma.postTarget.count({ where: { postId, status: TargetStatus.FAILED } });
     // Retain originals until every destination succeeds so failed targets can retry.
     if (status === PostStatus.PUBLISHED && failedCount === 0) {
-      // TikTok init returns before its asynchronous media download finishes.
-      // Keep originals until a separate retention job can confirm completion.
-      const hasTikTok = await this.prisma.postTarget.count({ where: { postId, platform: Platform.TIKTOK } }) > 0;
+      // Every target is PUBLISHED here. A TikTok target only becomes
+      // PUBLISHED once TikTok reports PUBLISH_COMPLETE (until then it stays
+      // PUBLISHING, which keeps this method from running), so TikTok has
+      // finished downloading the media and the files can be freed too.
       // Carousel-aware: mark and clean up every image in this post, not
       // just one -- a 5-image carousel post frees all 5 blobs, not 1 with 4
       // orphaned forever. Looked up fresh here (rather than trusting the
@@ -1397,7 +1399,8 @@ export class PublishingService {
       const postMedia = await this.prisma.postMedia.findMany({ where: { postId }, select: { assetId: true } });
       const assetIds = postMedia.map((m) => m.assetId);
       if (assetIds.length > 0) {
-        const assets = await this.prisma.mediaAsset.findMany({ where: { id: { in: assetIds } }, select: { id: true, blobUrl: true } });
+        // The original and every optimized copy/thumbnail: all are public URLs.
+        const urls = await storedFileUrls(this.prisma, assetIds);
         await this.prisma.mediaAsset.updateMany({
           where: { id: { in: assetIds } },
           data: {
@@ -1405,11 +1408,12 @@ export class PublishingService {
             platform,
             providerPostId: providerPostId || undefined,
             publishedAt: new Date(),
-            blobUrl: hasTikTok ? undefined : null,
+            blobUrl: null,
           },
         });
-        // Free up storage now that the platform has its own copy of each image.
-        if (!hasTikTok) await Promise.all(assets.filter((a) => a.blobUrl).map((a) => this.storage.deleteFile(a.blobUrl!)));
+        await this.prisma.optimizedMediaAsset.deleteMany({ where: { mediaAssetId: { in: assetIds } } });
+        // Free up storage now that the platform has its own copy of the media.
+        await deleteStoredFiles(this.storage, urls);
       }
     }
   }
