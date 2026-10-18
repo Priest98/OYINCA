@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Day 01 · Video 1 — The second job</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+html,body{width:1080px;height:1920px;background:var(--ivory)}
+.L{position:absolute;inset:0;opacity:0}
+.big{position:absolute;left:96px;right:150px;font-family:Playfair;font-weight:500;letter-spacing:-.025em;line-height:1.06;font-size:100px;color:var(--ink)}
+.list{position:absolute;left:96px;right:150px;top:470px}
+.row{display:flex;align-items:center;gap:22px;height:86px;border-radius:22px;background:#fff;margin-bottom:12px;padding:0 30px;font:600 38px/1 Inter;box-shadow:0 22px 40px -28px rgba(17,24,21,.4);opacity:0}
+.row i{width:22px;height:22px;border-radius:7px;flex:none}
+.row.w i{background:var(--slate)}.row.c i{background:var(--terra)}
+.row.w{color:var(--slate)}.row.c{color:var(--ink)}
+.tag{margin-left:auto;font:600 20px/1 Inter;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.count{position:absolute;left:96px;top:1470px;font:600 40px/1.2 Inter;color:var(--terra-deep)}
+.steps{position:absolute;left:96px;right:150px;top:760px;display:flex;flex-direction:column;gap:26px}
+.step{display:flex;align-items:center;gap:30px;height:150px;border-radius:30px;background:#fff;padding:0 44px;box-shadow:0 30px 60px -36px rgba(17,24,21,.45);opacity:0}
+.step b{font:600 26px/1 Inter;letter-spacing:.2em;color:var(--muted)}
+.step span{font-family:Playfair;font-size:72px;letter-spacing:-.02em}
+.arrow{height:44px;margin-left:64px;width:3px;background:var(--terra);opacity:0}
+</style></head><body>
+<div class="L" id="s1"><div class="kick abs" style="left:96px;top:560px">Day 1 · The invisible second job</div>
+  <div class="big" style="top:640px">Nobody tells you running a business comes with <span class="i">a second job.</span></div></div>
+<div class="L" id="s2"><div class="big" style="top:820px;font-size:200px"><span class="i">Content.</span></div></div>
+<div class="L" id="s3"><div class="kick abs" style="left:96px;top:400px">Your actual to-do list</div><div class="list" id="list"></div><div class="count" id="count"></div></div>
+<div class="L" id="s4"><div class="big" style="top:600px">Posting inconsistently isn't a <span class="i">discipline</span> problem.</div>
+  <div class="big" id="s4b" style="top:1060px;opacity:0">It's a <span class="i">process</span> problem.</div></div>
+<div class="L" id="s5"><div class="kick abs" style="left:96px;top:620px">Build it once</div><div class="steps">
+  <div class="step" id="p0"><b>01</b><span>Plan</span></div><div class="arrow" id="a0"></div>
+  <div class="step" id="p1"><b>02</b><span>Create</span></div><div class="arrow" id="a1"></div>
+  <div class="step" id="p2"><b>03</b><span>Publish</span></div></div></div>
+<div class="L" id="s6"><div class="abs" style="left:96px;top:600px;width:834px"><div class="kick">Tell me</div>
+  <div class="h" style="font-size:96px;margin-top:30px">What part of posting slows you down <span class="i">the most?</span></div></div>
+  <div class="brand abs" style="left:96px;top:1480px"><img src="mark.svg" alt="">OYINCA</div><div class="abs fine" style="left:96px;top:1560px">Day 1 of 30</div></div>
+<script src="film-kit.js"></script>
+<script>
+const SEG = [['s1', 0.2, 3.4], ['s2', 3.4, 5.0], ['s3', 5.0, 11.0], ['s4', 11.0, 14.4], ['s5', 14.4, 17.4], ['s6', 17.4, 21.0]];
+const ROWS = [['w', 'Orders', 'Business'], ['w', 'Customers', 'Business'], ['w', 'Stock', 'Business'], ['c', 'Film it', 'Content'], ['c', 'Edit it', 'Content'], ['c', 'Write the caption', 'Content'], ['c', 'Find hashtags', 'Content'], ['c', 'Pick a time', 'Content'], ['c', 'Post it', 'Content'], ['c', 'Reply to comments', 'Content']];
+$('list').innerHTML = ROWS.map(([k, t, g], i) => `<div class="row ${k}" id="r${i}"><i></i>${t}<span class="tag">${g}</span></div>`).join('');
+window.seek = (t) => {
+  for (const [id, a, b] of SEG) { $(id).style.opacity = sm(a, a + 0.3, t) * (1 - sm(b - 0.25, b, t)); $(id).style.transform = `translateY(${(1 - sm(a, a + 0.45, t)) * 30}px)`; }
+  $('s2').style.transform = `scale(${1 + 0.06 * sm(3.4, 5.0, t)})`;
+  let n = 0;
+  ROWS.forEach((r, i) => { const a = 5.3 + i * 0.42; const o = sm(a, a + 0.16, t); if (o > 0.5 && r[0] === 'c') n++; const e = $('r' + i); e.style.opacity = o; e.style.transform = `translateX(${(1 - sm(a, a + 0.25, t)) * 60}px)`; });
+  $('count').textContent = n ? `+${n} jobs nobody hired you for` : '';
+  $('s4b').style.opacity = sm(12.4, 12.8, t);
+  [0, 1, 2].forEach((i) => { const a = 14.7 + i * 0.7; $('p' + i).style.opacity = sm(a, a + 0.25, t); $('p' + i).style.transform = `translateY(${(1 - sm(a, a + 0.35, t)) * 40}px)`; if (i < 2) $('a' + i).style.opacity = sm(a + 0.35, a + 0.6, t); });
+};
+boot([], 21.0);
+</script></body></html>

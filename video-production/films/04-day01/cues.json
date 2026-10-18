@@ -1,0 +1,6 @@
+{
+  "d01v1": {"bpm": 92, "energy": 1.0, "fx": [["settle", 0.2], ["whoosh", 3.3], ["tick", 5.3], ["tick", 5.72], ["tick", 6.14], ["tap", 6.56], ["tap", 6.98], ["tap", 7.4], ["tap", 7.82], ["tap", 8.24], ["tap", 8.66], ["tap", 9.08], ["whoosh", 10.9], ["chime", 12.4], ["whoosh", 14.3], ["tap", 14.7], ["tap", 15.4], ["tap", 16.1], ["settle", 17.5]]},
+  "d01v2": {"bpm": 84, "energy": 0.9, "fx": [["settle", 0.2], ["whoosh", 3.1], ["whoosh", 9.3], ["tap", 10.8], ["tap", 11.35], ["tap", 11.9], ["tap", 12.45], ["chime", 13.2], ["whoosh", 16.1], ["whoosh", 21.9], ["tap", 26.0], ["tap", 26.6], ["tap", 27.2], ["settle", 28.2]]},
+  "d01v3": {"bpm": 72, "energy": 0.75, "fx": [["settle", 0.1], ["whoosh", 4.6], ["whoosh", 8.6], ["rise", 11.2], ["tap", 13.0], ["tap", 13.8], ["tap", 14.6], ["chime", 16.8], ["settle", 20.6]]},
+  "d01v4": {"bpm": 88, "energy": 0.95, "fx": [["settle", 0.2], ["whoosh", 4.1], ["whoosh", 9.3], ["type", 11.4, 2.0], ["whoosh", 15.7], ["chime", 16.6], ["whoosh", 20.3], ["settle", 26.1]]}
+}

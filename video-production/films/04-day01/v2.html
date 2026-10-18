@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Day 01 · Video 2 — Three questions</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+html,body{width:1080px;height:1920px;background:var(--ivory)}
+.L{position:absolute;inset:0;opacity:0}
+.big{position:absolute;left:96px;right:150px;font-family:Playfair;font-weight:500;letter-spacing:-.025em;line-height:1.06;font-size:104px;color:var(--ink)}
+.q{position:absolute;left:96px;right:150px;top:520px}
+.q .n{font:600 26px/1 Inter;letter-spacing:.24em;color:var(--terra-deep)}
+.q .t{margin-top:26px;font-family:Playfair;font-size:96px;line-height:1.04;letter-spacing:-.02em}
+.ex{position:absolute;left:96px;right:150px;top:1020px;border-radius:32px;background:#fff;padding:44px 48px;box-shadow:0 36px 70px -40px rgba(17,24,21,.45)}
+.ex .lab{font:600 21px/1 Inter;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.ex .txt{margin-top:24px;font:500 42px/1.35 Inter;color:var(--body)}
+.no{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--terra)}
+.chips{display:flex;flex-wrap:wrap;gap:16px;margin-top:22px}
+.chip{height:76px;padding:0 34px;border-radius:999px;border:2px solid rgba(17,17,17,.14);display:flex;align-items:center;font:600 34px/1 Inter;color:var(--body);background:#fff}
+.chip.on{background:var(--slate);border-color:var(--slate);color:#fff}
+.recap{position:absolute;left:96px;right:150px;top:560px;display:flex;flex-direction:column;gap:22px}
+.rc{display:flex;gap:28px;align-items:center;height:140px;border-radius:28px;background:#fff;padding:0 40px;box-shadow:0 26px 50px -34px rgba(17,24,21,.45);opacity:0}
+.rc b{font:600 24px/1 Inter;letter-spacing:.2em;color:var(--terra-deep)}
+.rc span{font-family:Playfair;font-size:56px;letter-spacing:-.015em}
+</style></head><body>
+<div class="L" id="s1"><div class="kick abs" style="left:96px;top:600px">Before you post anything</div>
+  <div class="big" style="top:680px">Answer <span class="i">three questions.</span></div></div>
+<div class="L" id="s2"><div class="q"><div class="n">QUESTION 01</div><div class="t">Who is this post <span class="i">for?</span></div></div>
+  <div class="ex"><div class="lab">Be specific</div><div class="txt"><span class="no">Everyone</span><br>Busy parents who shop for the family at the weekend.</div></div></div>
+<div class="L" id="s3"><div class="q"><div class="n">QUESTION 02</div><div class="t">What is its <span class="i">one job?</span></div></div>
+  <div class="ex"><div class="lab">Pick one</div><div class="chips"><div class="chip" id="c0">Teach</div><div class="chip" id="c1">Show</div><div class="chip" id="c2">Build trust</div><div class="chip" id="c3">Invite</div></div>
+  <div class="txt" style="margin-top:30px">This one shows how a dress is finished, start to end.</div></div></div>
+<div class="L" id="s4"><div class="q"><div class="n">QUESTION 03</div><div class="t">What should they <span class="i">do next?</span></div></div>
+  <div class="ex"><div class="lab">One next step</div><div class="txt">Comment, save, or visit the shop.<br><b style="color:var(--ink)">Choose one.</b> Not all three.</div></div></div>
+<div class="L" id="s5"><div class="big" style="top:640px">A post that tries to do everything <span class="i">says nothing clearly.</span></div></div>
+<div class="L" id="s6"><div class="kick abs" style="left:96px;top:470px">Your checklist</div><div class="recap">
+  <div class="rc" id="r0"><b>01</b><span>Who is it for?</span></div>
+  <div class="rc" id="r1"><b>02</b><span>What is its one job?</span></div>
+  <div class="rc" id="r2"><b>03</b><span>What should they do next?</span></div></div>
+  <div class="abs" style="left:96px;top:1260px;font:600 44px/1.3 Inter;color:var(--terra-deep)">Save this for your next post.</div>
+  <div class="brand abs" style="left:96px;top:1560px"><img src="mark.svg" alt="">OYINCA</div></div>
+<script src="film-kit.js"></script>
+<script>
+const SEG = [['s1', 0.2, 3.2], ['s2', 3.2, 9.4], ['s3', 9.4, 16.2], ['s4', 16.2, 22.0], ['s5', 22.0, 25.6], ['s6', 25.6, 31.0]];
+window.seek = (t) => {
+  for (const [id, a, b] of SEG) { $(id).style.opacity = sm(a, a + 0.3, t) * (1 - sm(b - 0.25, b, t)); $(id).style.transform = `translateY(${(1 - sm(a, a + 0.45, t)) * 30}px)`; }
+  // chips light up, then "Show" stays chosen
+  [0, 1, 2, 3].forEach((i) => { const a = 10.8 + i * 0.55; const on = t >= a && (t < a + 0.55 || (i === 1 && t >= 13.2)); $('c' + i).classList.toggle('on', on); });
+  [0, 1, 2].forEach((i) => { const a = 26.0 + i * 0.6; $('r' + i).style.opacity = sm(a, a + 0.25, t); $('r' + i).style.transform = `translateX(${(1 - sm(a, a + 0.35, t)) * 50}px)`; });
+};
+boot([], 31.0);
+</script></body></html>

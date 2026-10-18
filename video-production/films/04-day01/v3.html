@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Day 01 · Video 3 — After hours (dramatization)</title>
+<link rel="stylesheet" href="brand.css">
+<style>
+html,body{width:1080px;height:1920px;background:#0E1311}
+.L{position:absolute;inset:0;opacity:0;overflow:hidden}
+.ph{position:absolute;inset:-6%;background-size:cover;background-position:center}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,14,12,.15) 0%,rgba(10,14,12,0) 35%,rgba(10,14,12,.72) 78%,rgba(10,14,12,.86) 100%)}
+.cap{position:absolute;left:96px;right:150px;bottom:520px;color:#FAF8F4;font-family:Playfair;font-size:92px;line-height:1.06;letter-spacing:-.02em;text-shadow:0 4px 30px rgba(0,0,0,.4)}
+.cap .i{color:#E7B489}
+.small{position:absolute;left:96px;right:150px;bottom:440px;color:rgba(250,248,244,.82);font:500 34px/1.3 Inter}
+.label{position:absolute;left:60px;top:150px;height:52px;padding:0 22px;border-radius:999px;background:rgba(14,19,17,.55);color:rgba(250,248,244,.9);font:600 22px/52px Inter;letter-spacing:.14em;text-transform:uppercase;z-index:9}
+.sys{position:absolute;left:96px;right:150px;top:640px;display:flex;flex-direction:column;gap:24px}
+.st{display:flex;align-items:center;gap:28px;height:140px;border-radius:28px;background:rgba(250,248,244,.94);padding:0 40px;opacity:0}
+.st b{font:600 24px/1 Inter;letter-spacing:.2em;color:var(--terra-deep)}
+.st span{font-family:Playfair;font-size:54px;color:var(--ink)}
+.end{position:absolute;inset:0;background:var(--ivory)}
+</style></head><body>
+<div class="label">Dramatization · AI-generated scenes</div>
+<div class="L" id="s1"><div class="ph" id="p1" style="background-image:url(img/s0.jpg)"></div><div class="shade"></div>
+  <div class="cap">The shop closed at seven.</div><div class="small" id="s1b" style="opacity:0">The posting still isn't done.</div></div>
+<div class="L" id="s2"><div class="ph" id="p2" style="background-image:url(img/s1.jpg)"></div><div class="shade"></div>
+  <div class="cap">One caption. <span class="i">Fourth draft.</span></div></div>
+<div class="L" id="s3"><div class="ph" id="p3" style="background-image:url(img/s2.jpg)"></div><div class="shade"></div>
+  <div class="cap">Nearly midnight. <span class="i">Still not posted.</span></div></div>
+<div class="L" id="s4"><div class="ph" id="p4" style="background-image:url(img/s2.jpg);filter:blur(14px) brightness(.55)"></div>
+  <div class="abs kick" style="left:96px;top:540px;color:#E7B489">What changes it</div>
+  <div class="sys"><div class="st" id="t0"><b>01</b><span>Plan the week once</span></div><div class="st" id="t1"><b>02</b><span>Prepare posts in batches</span></div><div class="st" id="t2"><b>03</b><span>Review, then schedule</span></div></div></div>
+<div class="L" id="s5"><div class="ph" id="p5" style="background-image:url(img/s3.jpg)"></div><div class="shade"></div>
+  <div class="cap">Build a system, <span class="i">not a daily emergency.</span></div></div>
+<div class="L" id="s6"><div class="end"></div><div class="abs" style="left:96px;top:620px;width:834px"><div class="kick">Pass it on</div>
+  <div class="h" style="font-size:90px;margin-top:30px">Send this to a founder who does their own <span class="i">marketing.</span></div></div>
+  <div class="brand abs" style="left:96px;top:1480px"><img src="mark.svg" alt="">OYINCA</div></div>
+<script src="film-kit.js"></script>
+<script>
+const SEG = [['s1', 0.0, 4.8], ['s2', 4.6, 8.8], ['s3', 8.6, 12.6], ['s4', 12.4, 16.8], ['s5', 16.6, 20.9], ['s6', 20.7, 24.0]];
+// slow camera moves: [id, start, end, scale0, scale1, x0, x1, y0, y1]
+const KB = [['p1', 0, 4.8, 1.0, 1.08, 0, -20, 0, -10], ['p2', 4.6, 8.8, 1.1, 1.0, 10, -10, 0, 0], ['p3', 8.6, 12.6, 1.0, 1.1, 0, 0, 10, -20], ['p4', 12.4, 16.8, 1.12, 1.12, 0, 0, 0, 0], ['p5', 16.6, 20.9, 1.08, 1.0, -15, 10, 0, 0]];
+window.seek = (t) => {
+  for (const [id, a, b] of SEG) $(id).style.opacity = sm(a, a + 0.4, t) * (id === 's6' ? 1 : 1 - sm(b - 0.4, b, t));
+  for (const [id, a, b, s0, s1, x0, x1, y0, y1] of KB) { const k = clamp((t - a) / (b - a), 0, 1); $(id).style.transform = `scale(${s0 + (s1 - s0) * k}) translate(${x0 + (x1 - x0) * k}px, ${y0 + (y1 - y0) * k}px)`; }
+  // captions fade inside their own scene, so two captions never overlap during a crossfade
+  for (const [id, a, b] of SEG) { if (id === 's6') continue; const o = sm(a + 0.45, a + 0.8, t) * (1 - sm(b - 0.75, b - 0.4, t)); document.querySelectorAll(`#${id} .cap`).forEach((e) => { e.style.opacity = o; }); }
+  $('s1b').style.opacity = sm(2.0, 2.5, t) * (1 - sm(4.05, 4.4, t));
+  document.querySelector('#s4 .kick').style.opacity = sm(12.9, 13.2, t) * (1 - sm(16.0, 16.35, t));
+  document.querySelector('#s4 .sys').style.opacity = 1 - sm(16.0, 16.35, t);
+  [0, 1, 2].forEach((i) => { const a = 13.0 + i * 0.8; $('t' + i).style.opacity = sm(a, a + 0.3, t); $('t' + i).style.transform = `translateY(${(1 - sm(a, a + 0.4, t)) * 40}px)`; });
+};
+boot(['img/s0.jpg', 'img/s1.jpg', 'img/s2.jpg', 'img/s3.jpg'], 24.0);
+</script></body></html>
