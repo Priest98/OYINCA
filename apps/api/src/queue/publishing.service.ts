@@ -5,7 +5,8 @@ import { deriveConnectionHealth, withRefreshExpiry } from '../oauth/connection-h
 import { EncryptionService, isCredentialDecryptionError } from '../encryption/encryption.service';
 import { StorageService } from '../storage/storage.service';
 import { MediaOptimizationService } from '../media-optimization/media-optimization.service';
-import { Platform, TargetStatus, PostStatus, MediaStatus, EngineEventType, ConnectionStatus } from '@prisma/client';
+import { Platform, TargetStatus, PostStatus, MediaStatus, EngineEventType, ConnectionStatus, EngineState, ApprovalMode } from '@prisma/client';
+import { decideAutopilot } from '../engine/autopilot-policy';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { getAppUrl } from '../common/app-url.util';
 import { deriveTikTokCapabilities } from '../oauth/tiktok-capabilities';
@@ -366,7 +367,20 @@ export class PublishingService {
       },
       select: { id: true },
     }));
-    if (!alreadyDelivered) return this.attachTargetsForConnectedAccounts(postId, brandId);
+    if (!alreadyDelivered) {
+      // Healing picks today's connected accounts. Nobody approved those for a
+      // post that was never approved by a person (autopilot), and the TikTok
+      // consent rule never saw them, so such a post goes to the Approval
+      // Queue instead of being sent.
+      const post = await this.prisma.post.findUnique({ where: { id: postId }, select: { approvedAt: true } });
+      if (!post?.approvedAt) {
+        const moved = await this.prisma.post.updateMany({ where: { id: postId, status: PostStatus.SCHEDULED, approvedAt: null }, data: { status: PostStatus.NEEDS_APPROVAL } });
+        if (moved.count === 1) await this.afterReturnedToApprovalQueue(postId, brandId);
+        this.logger.log(`Post ${postId} had no targets and was never approved by a person -- moved to the Approval Queue instead of attaching accounts.`);
+        return [];
+      }
+      return this.attachTargetsForConnectedAccounts(postId, brandId);
+    }
 
     await this.prisma.post.update({ where: { id: postId }, data: { status: PostStatus.FAILED } });
     await this.markPostMediaFailed(postId, 'Sent to TikTok, then the account was disconnected. Check the post on TikTok.');
@@ -381,6 +395,19 @@ export class PublishingService {
     this.events.emit('engine.activity', event);
     this.logger.warn(`Post ${postId} lost its targets after it was sent (account disconnected) -- not re-sending.`);
     return [];
+  }
+
+  /**
+   * An auto-scheduled post that went back to the Approval Queue gives back
+   * the monthly post credit autopilot reserved for it (approval reserves a
+   * new one), and its media shows as ready for approval again.
+   */
+  private async afterReturnedToApprovalQueue(postId: string, brandId: string) {
+    await this.entitlementsService.releasePostSlot(brandId).catch((err) => this.logger.warn(`Could not release the post credit for ${postId}: ${err?.message || err}`));
+    const media = await this.prisma.postMedia.findMany({ where: { postId }, select: { assetId: true } }).catch(() => []);
+    if (media.length) {
+      await this.prisma.mediaAsset.updateMany({ where: { id: { in: media.map((m) => m.assetId) }, status: MediaStatus.SCHEDULED }, data: { status: MediaStatus.READY } }).catch(() => {});
+    }
   }
 
   private async attachTargetsForConnectedAccounts(postId: string, brandId: string) {
@@ -628,9 +655,36 @@ export class PublishingService {
     // therefore stops instead of publishing a second time.
     const myClaim = new Date();
     let previous: { status: string; submittedAt: Date | null; providerPostId: string | null } | null = null;
+    // Read before the transaction: the claim transaction may hold the only
+    // pooled connection, so nothing inside it may use the plain client.
+    // Only for posts no person approved (the database returns approvedAt null).
+    const autopilotLevel = target.post.approvedAt === null
+      ? (await this.entitlementsService.getEntitlementsForBrand(target.post.brandId)).autopilotLevel
+      : null;
     const claimed = await this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM "Post" WHERE id = ${target.postId} FOR UPDATE`;
+      const rows = await tx.$queryRaw<{ status: string; approvedAt: Date | null; brandId: string }[]>`SELECT status::text AS status, "approvedAt", "brandId" FROM "Post" WHERE id = ${target.postId} FOR UPDATE`;
       if (!rows.length || !CLAIMABLE_POST_STATUSES.includes(rows[0].status)) return 'post-not-claimable' as const;
+      // A post no person approved was scheduled on autopilot authority, which
+      // may have been withdrawn since (Pause, Manual, downgrade, or a target
+      // the policy would not allow). Re-check it here, under the post lock,
+      // where it is consumed; if it no longer holds, back to the queue.
+      if (rows[0].status === PostStatus.SCHEDULED && rows[0].approvedAt === null) {
+        const cfg = await tx.amaiEngineConfig.findUnique({ where: { brandId: rows[0].brandId }, select: { state: true, approvalMode: true } });
+        const targetRows = await tx.postTarget.findMany({ where: { postId: target.postId }, select: { platform: true } });
+        const stillAuthorized = decideAutopilot({
+          engineActive: cfg?.state === EngineState.ACTIVE,
+          approvalModeAuto: cfg?.approvalMode === ApprovalMode.AUTO,
+          // A post approved by a person after the pre-read is caught by the
+          // approvedAt check above; an unknown level fails closed.
+          advancedAutopilot: autopilotLevel === 'advanced',
+          brainAccepted: true, // already accepted at creation; confidence can only reduce autonomy
+          platforms: targetRows.map((t) => t.platform),
+        }).autoPublish;
+        if (!stillAuthorized) {
+          await tx.post.updateMany({ where: { id: target.postId, status: PostStatus.SCHEDULED, approvedAt: null }, data: { status: PostStatus.NEEDS_APPROVAL } });
+          return 'autopilot-not-authorized' as const;
+        }
+      }
       const prev = await tx.$queryRaw<{ status: string; submittedAt: Date | null; providerPostId: string | null }[]>`
         SELECT status::text AS status, "submittedAt", "providerPostId" FROM "PostTarget" WHERE id = ${target.id} FOR UPDATE`;
       const claim = await tx.postTarget.updateMany({
@@ -654,6 +708,16 @@ export class PublishingService {
       return 'claimed' as const;
     });
 
+    if (claimed === 'autopilot-not-authorized') {
+      this.logger.log(`PostTarget ${target.id}: its post was auto-scheduled and autopilot no longer allows it — moved to the Approval Queue, not published.`);
+      await this.afterReturnedToApprovalQueue(target.postId, target.post.brandId);
+      const event = await this.prisma.engineEvent.create({
+        data: { brandId: target.post.brandId, type: EngineEventType.POST_EDITED, postId: target.postId,
+          message: 'This post was scheduled by Autopilot, which is now paused or off for it, so it moved to the Approval Queue instead of publishing.' },
+      }).catch(() => null);
+      if (event) this.events.emit('engine.activity', event);
+      return;
+    }
     if (claimed === 'post-not-claimable') {
       this.logger.log(`PostTarget ${target.id}: its post is no longer scheduled (cancelled or finished) — not publishing.`);
       return;

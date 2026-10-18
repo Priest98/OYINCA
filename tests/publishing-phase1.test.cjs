@@ -27,7 +27,7 @@ function engineWith({ unresolved }) {
       updateMany: async (a) => { calls.reset.push(a); return { count: 1 }; },
       findMany: async () => [{ id: 't1', platform: 'TIKTOK' }],
     },
-    post: { update: async (a) => ({ id: 'p1', ...a.data }), findUnique: async () => ({ id: 'p1', status: 'PUBLISHED' }) },
+    post: { update: async (a) => ({ id: 'p1', ...a.data }), updateMany: async () => ({ count: 1 }), findUnique: async () => ({ id: 'p1', status: 'PUBLISHED' }) },
     postMedia: { findMany: async () => [] },
     mediaAsset: { updateMany: async () => ({}) },
   };

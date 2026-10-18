@@ -1,4 +1,11 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, MaxLength, IsBoolean } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, MaxLength, IsBoolean, Matches } from 'class-validator';
+
+// The mail library re-parses addresses: a quoted local part such as
+// "a@evil.example x"@oyinca.com passes a default IsEmail check but is delivered to
+// a@evil.example. Accept only plain local@domain addresses so the address we
+// store is the address that receives the mail.
+const PLAIN_EMAIL = /^[^\s"<>(),;:\\\[\]@]+@[^\s"<>(),;:\\\[\]@]+\.[^\s"<>(),;:\\\[\]@]+$/;
+const EMAIL_OPTIONS = { allow_display_name: false, allow_ip_domain: false, blacklisted_chars: '"' } as const;
 
 // Security audit fix (4.1): UpdateOnboardingDto added -- was previously an
 // inline @Body() object-literal type with zero runtime validation.
@@ -17,7 +24,9 @@ export class UpdateOnboardingDto {
 }
 
 export class RegisterDto {
-  @IsEmail()
+  @IsEmail(EMAIL_OPTIONS, { message: 'Enter a valid email address.' })
+  @Matches(PLAIN_EMAIL, { message: 'Enter a valid email address.' })
+  @MaxLength(254)
   @IsNotEmpty()
   email!: string;
 
@@ -32,7 +41,9 @@ export class RegisterDto {
 }
 
 export class LoginDto {
-  @IsEmail()
+  @IsEmail(EMAIL_OPTIONS, { message: 'Enter a valid email address.' })
+  @Matches(PLAIN_EMAIL, { message: 'Enter a valid email address.' })
+  @MaxLength(254)
   @IsNotEmpty()
   email!: string;
 
@@ -46,7 +57,9 @@ export class LoginDto {
 }
 
 export class ForgotPasswordDto {
-  @IsEmail()
+  @IsEmail(EMAIL_OPTIONS, { message: 'Enter a valid email address.' })
+  @Matches(PLAIN_EMAIL, { message: 'Enter a valid email address.' })
+  @MaxLength(254)
   @IsNotEmpty()
   email!: string;
 }
@@ -77,7 +90,9 @@ export class VerifyEmailDto {
 }
 
 export class ResendVerificationDto {
-  @IsEmail()
+  @IsEmail(EMAIL_OPTIONS, { message: 'Enter a valid email address.' })
+  @Matches(PLAIN_EMAIL, { message: 'Enter a valid email address.' })
+  @MaxLength(254)
   @IsNotEmpty()
   email!: string;
 }

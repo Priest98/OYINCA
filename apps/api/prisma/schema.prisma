@@ -69,6 +69,19 @@ model PendingRegistration {
   @@index([expiresAt])
 }
 
+/// One row per unauthenticated auth email sent (verification, resend, reset).
+/// Budgets sends per recipient address, independent of client IP or server
+/// instance. The address is stored only as a sha256 hash.
+model AuthEmailSend {
+  id            String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  recipientHash String
+  purpose       String
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([recipientHash, createdAt])
+  @@index([createdAt])
+}
+
 model AuthIdentity {
   id                String   @id @default(dbgenerated("(gen_random_uuid())::text"))
   userId            String

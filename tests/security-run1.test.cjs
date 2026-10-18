@@ -101,6 +101,8 @@ function authService() {
     user: { findUnique: async ({ where }) => users.find((u) => u.email === where.email) || null, create: async ({ data }) => { const u = { id: `user_${users.length + 1}`, ...data }; users.push(u); return u; } },
     organization: { create: async () => ({ id: 'org1' }) },
     brand: { create: async () => ({ id: 'brand1' }) },
+    $executeRaw: async () => 0,
+    authEmailSend: { deleteMany: async () => ({}), count: async () => 0, create: async () => ({}) },
   };
   const prisma = {
     ...tx,
@@ -109,6 +111,7 @@ function authService() {
       upsert: async ({ where, create, update }) => { const cur = pending.get(where.email); pending.set(where.email, cur ? { ...cur, ...update } : { id: `p${pending.size + 1}`, ...create }); },
     },
     user: { ...tx.user, findFirst: async () => null },
+    authEmailSend: { count: async () => 0, create: async () => ({}) },
     $transaction: async (fn) => fn(tx),
   };
   const mails = [];

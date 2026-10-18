@@ -9,11 +9,12 @@ const { PublishingService } = require('../apps/api/src/queue/publishing.service'
 // Production, 15 Oct 2026: a TikTok account was disconnected (which deletes
 // its PostTargets) and reconnected a minute later; the publish pass then
 // re-sent two already-delivered inbox drafts to TikTok.
-function service({ priorEvent = null, connected = [{ id: 'acc', platform: 'TIKTOK' }] } = {}) {
+function service({ priorEvent = null, connected = [{ id: 'acc', platform: 'TIKTOK' }], approvedAt = new Date('2026-10-15T09:00:00Z') } = {}) {
   const calls = { created: [], updated: [], events: [] };
   const svc = Object.create(PublishingService.prototype);
   svc.logger = { warn() {}, log() {} };
   svc.events = { emit() {} };
+  svc.entitlementsService = { releasePostSlot: async () => { calls.released = (calls.released || 0) + 1; } };
   svc.prisma = {
     engineEvent: {
       findFirst: async ({ where }) => {
@@ -28,7 +29,11 @@ function service({ priorEvent = null, connected = [{ id: 'acc', platform: 'TIKTO
       createMany: async ({ data }) => { calls.created.push(...data); return { count: data.length }; },
       findMany: async () => calls.created.map((d, i) => ({ id: `t${i + 1}`, ...d })),
     },
-    post: { update: async (args) => { calls.updated.push(args); return {}; } },
+    post: {
+      update: async (args) => { calls.updated.push(args); return {}; },
+      updateMany: async (args) => { calls.queued = args; return { count: 1 }; },
+      findUnique: async () => ({ approvedAt }),
+    },
     postMedia: { findMany: async () => [{ assetId: 'a1' }, { assetId: 'a2' }] },
     mediaAsset: { updateMany: async (args) => { calls.media = args; return { count: 2 }; } },
   };
@@ -59,10 +64,20 @@ test('a retried post that TikTok had already accepted is not re-sent either', as
   assert.ok(kinds.includes('PUBLISH_SUCCEEDED:'));
 });
 
-test('a post scheduled before any account existed still gets the connected account (unchanged)', async () => {
+test('an approved post scheduled before any account existed still gets the connected account (unchanged)', async () => {
   const { svc, calls } = service();
   const targets = await svc.healTargetlessPost('p1', 'b1', 'SCHEDULED');
   assert.equal(targets.length, 1);
   assert.equal(calls.created[0].socialAccountId, 'acc');
   assert.equal(calls.updated.length, 0);
+});
+
+test('a never-approved (autopilot) post with no targets goes to the Approval Queue instead of picking up accounts', async () => {
+  const { svc, calls } = service({ approvedAt: null });
+  const targets = await svc.healTargetlessPost('p1', 'b1', 'SCHEDULED');
+  assert.equal(targets.length, 0);
+  assert.equal(calls.created.length, 0, 'no account is attached');
+  assert.deepEqual(calls.queued.data, { status: 'NEEDS_APPROVAL' });
+  assert.equal(calls.queued.where.approvedAt, null);
+  assert.equal(calls.released, 1, 'the autopilot post credit is given back');
 });

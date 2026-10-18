@@ -32,7 +32,7 @@ function publisher(onSend) {
 
   // 1. Duplicate delivery
   for (let round = 0; round < 20; round++) {
-    const post = await prisma.post.create({ data: { brandId: brand.id, caption: 'dup', status: 'SCHEDULED', scheduledAt: new Date() } });
+    const post = await prisma.post.create({ data: { brandId: brand.id, caption: 'dup', status: 'SCHEDULED', scheduledAt: new Date(), approvedAt: new Date() } });
     const target = await prisma.postTarget.create({ data: { postId: post.id, socialAccountId: account.id, platform: 'INSTAGRAM' } });
     let sends = 0;
     const pub = publisher(() => { sends++; });

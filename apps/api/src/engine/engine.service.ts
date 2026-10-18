@@ -197,12 +197,45 @@ export class EngineService {
       where: { id: config.id },
       data: { state },
     });
+    if (state === EngineState.PAUSED) await this.returnUnapprovedScheduledToQueue(brandId);
     await this.logEvent(brandId, EngineEventType.ENGINE_STATE_CHANGED, {
       message: state === EngineState.ACTIVE
         ? 'Oyinca is now Active. Preparing and publishing content automatically.'
         : 'Oyinca is now Paused. Content will still be prepared, but nothing publishes until approved.',
     });
     return updated;
+  }
+
+  /**
+   * Autopilot posts are scheduled without a person (approvedAt is null). When
+   * that authority is withdrawn (Pause, Manual), they go back to the Approval
+   * Queue so "nothing publishes until approved" holds for posts already
+   * queued. Posts a person approved keep their slot. Publishing re-checks the
+   * same rule at claim time (PublishingService.publishOne).
+   */
+  private async returnUnapprovedScheduledToQueue(brandId: string) {
+    const posts = await this.prisma.post.findMany({
+      where: { brandId, status: PostStatus.SCHEDULED, approvedAt: null },
+      select: { id: true },
+    });
+    if (!posts.length) return;
+    const ids = posts.map((p) => p.id);
+    const moved = await this.prisma.post.updateMany({
+      where: { id: { in: ids }, status: PostStatus.SCHEDULED, approvedAt: null },
+      data: { status: PostStatus.NEEDS_APPROVAL },
+    });
+    // Give back the post credits autopilot reserved (approval reserves anew)
+    // and show the media as ready for approval again.
+    for (let i = 0; i < moved.count; i++) {
+      await this.entitlementsService.releasePostSlot(brandId).catch(() => {});
+    }
+    const media = await this.prisma.postMedia.findMany({ where: { postId: { in: ids } }, select: { assetId: true } });
+    if (media.length) {
+      await this.prisma.mediaAsset.updateMany({
+        where: { id: { in: media.map((m) => m.assetId) }, status: MediaStatus.SCHEDULED },
+        data: { status: MediaStatus.READY },
+      });
+    }
   }
 
   async updateConfig(brandId: string, dto: { defaultTone?: string }) {
@@ -288,6 +321,7 @@ export class EngineService {
       where: { id: config.id },
       data: { approvalMode },
     });
+    if (approvalMode === ApprovalMode.MANUAL) await this.returnUnapprovedScheduledToQueue(brandId);
     await this.logEvent(brandId, EngineEventType.APPROVAL_MODE_CHANGED, {
       message: approvalMode === ApprovalMode.AUTO
         ? 'Auto Approval enabled. New posts will publish automatically at the AI-selected best time.'
@@ -1368,6 +1402,10 @@ export class EngineService {
       await this.logEvent(brandId, EngineEventType.POST_EDITED, { postId, message: 'You confirmed the post is not live, so Oyinca is sending it again.' });
     }
 
+    // Pressing Retry is a person's decision to send this post, so it counts as
+    // approval: an autopilot post retried while autopilot is paused is not
+    // bounced back to the queue by the publish-time autopilot check.
+    await this.prisma.post.updateMany({ where: { id: postId, approvedAt: null }, data: { approvedAt: new Date() } });
     const updated = await this.prisma.post.update({
       where: { id: postId },
       data: { status: PostStatus.SCHEDULED, scheduledAt: new Date() },

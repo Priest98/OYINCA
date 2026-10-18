@@ -9,7 +9,7 @@
  */
 export type AutopilotDecision =
   | { autoPublish: true }
-  | { autoPublish: false; reason: 'not_enabled' | 'brain_declined' | 'needs_creator_consent' };
+  | { autoPublish: false; reason: 'not_enabled' | 'brain_declined' | 'needs_creator_consent' | 'no_connected_account' };
 
 export function decideAutopilot(input: {
   engineActive: boolean;
@@ -23,6 +23,9 @@ export function decideAutopilot(input: {
   }
   // Brain confidence may only reduce autonomy, never grant it.
   if (!input.brainAccepted) return { autoPublish: false, reason: 'brain_declined' };
+  // With no target the decision would be made for accounts connected later,
+  // which the TikTok consent rule never saw. A person approves those.
+  if (input.platforms.length === 0) return { autoPublish: false, reason: 'no_connected_account' };
   if (input.platforms.includes('TIKTOK')) return { autoPublish: false, reason: 'needs_creator_consent' };
   return { autoPublish: true };
 }

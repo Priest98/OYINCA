@@ -61,6 +61,21 @@ export class EmailService {
     return `${local.slice(0, 2)}***@${domain}`;
   }
 
+  /**
+   * The recipient must parse (with the mail library's own parser) to exactly
+   * one plain address equal to what we stored. Otherwise a crafted address
+   * could be delivered to a different mailbox than the one we verify.
+   */
+  private assertSingleExactRecipient(to: string) {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const addressparser = require('nodemailer/lib/addressparser');
+    const parsed = addressparser(to) as Array<{ address?: string; name?: string; group?: unknown }>;
+    if (parsed.length !== 1 || parsed[0].group || parsed[0].name || parsed[0].address !== to || /["<>\s,;]/.test(to)) {
+      this.logger.error('Refused to send to an ambiguous recipient address.');
+      throw new EmailDeliveryError('EMAIL_REJECTED', 'Invalid recipient address.');
+    }
+  }
+
   async sendEmail(to: string, subject: string, html: string, text?: string): Promise<boolean> {
     if (!this.isConfigured()) {
       this.logger.error('Transactional email is not configured; message was not accepted for delivery.');
@@ -73,6 +88,8 @@ export class EmailService {
       this.logger.error('EMAIL_FROM is required in production; message was not accepted for delivery.');
       throw new EmailDeliveryError('EMAIL_NOT_CONFIGURED', 'The production sender identity is not configured.');
     }
+
+    this.assertSingleExactRecipient(to);
 
     try {
       if (process.env.RESEND_API_KEY) {
@@ -95,7 +112,7 @@ export class EmailService {
         this.logger.log(`Email accepted by Resend for ${this.maskRecipient(to)}.`);
         return true;
       }
-      const info = await this.getTransporter().sendMail({ from, to, subject, html, text });
+      const info = await this.getTransporter().sendMail({ from, to, envelope: { from, to: [to] }, subject, html, text });
       const accepted = (info.accepted || []).map(String).some((address: string) => address.toLowerCase() === to.toLowerCase());
       if (!accepted || (info.rejected || []).length > 0) {
         this.logger.error(`Email provider rejected ${this.maskRecipient(to)}.`);

@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, BadRequestException, Logger, ServiceUnavailableException, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto, LoginDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, ResendVerificationDto } from './dto';
 import * as bcrypt from 'bcryptjs';
@@ -20,6 +20,41 @@ export class AuthService {
     private emailService: EmailService,
     private storageService: StorageService,
   ) {}
+
+  /** Unauthenticated auth emails allowed per recipient address per hour, per purpose. */
+  static readonly AUTH_EMAILS_PER_RECIPIENT_PER_HOUR = 5;
+
+  /**
+   * Per-recipient budget for verification/resend/reset emails. The IP
+   * throttle is per client and per server instance, so on its own it lets
+   * anyone send unlimited mail to one address from enough IPs. This counts by
+   * recipient in the database, which every instance shares, under a
+   * per-recipient advisory lock so concurrent requests cannot all pass.
+   * Verification (register + resend) and reset have separate budgets, so
+   * flooding signups cannot block a member's password reset. Checked before
+   * any token is rotated, so a refused request changes nothing; the last
+   * email sent still holds a valid link.
+   */
+  private async reserveAuthEmail(recipient: string, purpose: 'verify' | 'resend' | 'reset'): Promise<boolean> {
+    const recipientHash = crypto.createHash('sha256').update(recipient.toLowerCase().trim()).digest('hex');
+    const bucket = purpose === 'reset' ? 'reset' : 'verify';
+    const since = new Date(Date.now() - 60 * 60 * 1000);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${recipientHash}))`;
+      await tx.authEmailSend.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } } });
+      const recent = await tx.authEmailSend.count({ where: { recipientHash, purpose: bucket, createdAt: { gte: since } } });
+      if (recent >= AuthService.AUTH_EMAILS_PER_RECIPIENT_PER_HOUR) return false;
+      await tx.authEmailSend.create({ data: { recipientHash, purpose: bucket } });
+      return true;
+    });
+  }
+
+  private tooManyAuthEmails(): HttpException {
+    return new HttpException(
+      { code: 'TOO_MANY_EMAILS', message: 'Too many emails were sent to this address recently. Please wait an hour and try again.' },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
 
   private hashOneTimeToken(token: string): string {
     return crypto.createHash('sha256').update(token).digest('hex');
@@ -214,6 +249,8 @@ export class AuthService {
       throw new ConflictException('An account with this email address already exists.');
     }
 
+    if (!(await this.reserveAuthEmail(cleanEmail, 'verify'))) throw this.tooManyAuthEmails();
+
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(dto.password, salt);
 
@@ -339,6 +376,7 @@ export class AuthService {
     try {
       const pending = await this.prisma.pendingRegistration.findUnique({ where: { email: cleanEmail } });
       if (pending) {
+        if (!(await this.reserveAuthEmail(cleanEmail, 'resend'))) throw this.tooManyAuthEmails();
         const verificationToken = crypto.randomBytes(32).toString('hex');
         const verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
         await this.prisma.pendingRegistration.update({
@@ -363,6 +401,7 @@ export class AuthService {
       // exists, and whether or not it's already verified — avoids leaking
       // account existence to an unauthenticated caller.
       if (user && !user.emailVerified) {
+        if (!(await this.reserveAuthEmail(cleanEmail, 'resend'))) throw this.tooManyAuthEmails();
         const verificationToken = crypto.randomBytes(32).toString('hex');
         const verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
@@ -387,6 +426,7 @@ export class AuthService {
         };
       }
     } catch (e: any) {
+      if (e instanceof HttpException && e.getStatus() === HttpStatus.TOO_MANY_REQUESTS) throw e;
       if (e instanceof EmailDeliveryError) {
         this.logger.error(`Verification resend was not accepted (code=${e.code}).`);
         throw new ServiceUnavailableException({
@@ -410,7 +450,9 @@ export class AuthService {
 
     try {
       const user = await this.prisma.user.findUnique({ where: { email: cleanEmail } });
-      if (user) {
+      // Over budget: send nothing and keep the current link valid, but answer
+      // exactly as usual so the response reveals nothing about the account.
+      if (user && (await this.reserveAuthEmail(cleanEmail, 'reset'))) {
         await this.prisma.user.update({
           where: { id: user.id },
           data: { passwordResetToken: this.hashOneTimeToken(passwordResetToken), passwordResetExpiresAt },

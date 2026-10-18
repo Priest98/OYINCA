@@ -25,7 +25,7 @@ async function seed() {
 }
 
 async function scenario({ brand, account }, delays) {
-  const post = await prisma.post.create({ data: { brandId: brand.id, caption: 'race', status: 'SCHEDULED', scheduledAt: new Date() } });
+  const post = await prisma.post.create({ data: { brandId: brand.id, caption: 'race', status: 'SCHEDULED', scheduledAt: new Date(), approvedAt: new Date() } });
   const target = await prisma.postTarget.create({ data: { postId: post.id, socialAccountId: account.id, platform: 'INSTAGRAM' } });
   let sent = 0;
   const pub = Object.create(PublishingService.prototype);
