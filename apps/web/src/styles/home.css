@@ -202,7 +202,7 @@
 .ls-kayo-card-actions span[data-primary] { background: var(--ls-navy); color: var(--text-on-accent); }
 
 @media (min-width: 900px) {
-  .ls-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
+  .ls-hero-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 40px; }
   /* Kayo large and close: the crop runs past the hero's lower edge (the hero
      clips it, the next sheet overlaps it), so his head and torso fill the right. */
   .ls-hero { padding-bottom: 0; }
@@ -218,7 +218,7 @@
   .ls-kayo-card { left: 0; bottom: 18%; width: 308px; }
 }
 @media (min-width: 1200px) {
-  .ls-hero-grid { gap: 64px; }
+  .ls-hero-grid { gap: 56px; }
   .ls-kayo-card { left: 2%; }
 }
 
