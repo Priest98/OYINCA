@@ -7,6 +7,9 @@ import {
 } from "lucide-react";
 import { API_BASE, getBrandId, isAuthenticated } from "@/lib/api";
 import { useEngineEvents } from "@/lib/useEngineEvents";
+import {
+  checkFile, contentTypeOf, friendlyUploadError, uploadPathname, MULTIPART_THRESHOLD_BYTES, type UploadPolicy,
+} from "@/lib/upload-file";
 
 interface UploadItem {
   id: string;
@@ -32,17 +35,7 @@ type PolledAsset = { id: string; status: string; processingNextAttemptAt?: strin
 /** A registered upload still untouched after this long is re-requested once. */
 const QUEUE_STALL_MS = 30_000;
 
-const ALLOWED_EXTENSIONS = [".mp4", ".mov", ".webm", ".jpg", ".jpeg", ".png", ".webp", ".gif"];
-const ALLOWED_MIME_TYPES = new Set([
-  "image/jpeg", "image/png", "image/gif", "image/webp",
-  "video/mp4", "video/quicktime", "video/webm",
-]);
-// Vercel Blob client-direct-upload bypasses the ~4.5MB serverless body-size
-// ceiling entirely, so this is now a generous sanity limit rather than a
-// platform constraint.
-const MAX_SIZE_BYTES = 500 * 1024 * 1024;
-/** Matches the server's video-analysis limit (MAX_VIDEO_ANALYSIS_BYTES). */
-const MAX_VIDEO_SIZE_BYTES = 14 * 1024 * 1024;
+// File type, size limits and error wording live in lib/upload-file.ts.
 // How many files upload+register+trigger concurrently. Registration is now
 // fast (it no longer waits on the AI pipeline — see MediaService.createAssetRecord)
 // and Oyinca processing runs as its own decoupled request, so there's no
@@ -62,43 +55,6 @@ const STAGE_LABEL: Record<Exclude<StageKey, "idle">, string> = {
   scheduling: "Calculating content score & best posting time…",
   done: "Workflow complete",
 };
-
-function isValidMediaFile(file: File): { ok: boolean; reason?: string } {
-  const typeOk = file.type
-    ? ALLOWED_MIME_TYPES.has(file.type.toLowerCase())
-    : ALLOWED_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext));
-
-  if (!typeOk) {
-    return { ok: false, reason: "Unsupported file type. Allowed: JPG, PNG, GIF, WEBP images and MP4, MOV, WebM videos." };
-  }
-  // Carousel/Single composer mode accepts both images and videos, in any
-  // mix -- a Carousel is generic ordered media items (see PostMedia in the
-  // schema), not an images-only post type. Whether a *specific* platform
-  // can actually publish a given image/video mix (TikTok can't mix or do
-  // multi-video; Instagram can mix freely) is enforced server-side at
-  // publish time, not here at upload time, since it depends on which
-  // platforms are connected -- see assertCarouselPlatformSupport.
-  const isVideo = file.type ? file.type.toLowerCase().startsWith("video/") : /\.(mp4|mov|webm)$/i.test(file.name);
-  if (isVideo && file.size > MAX_VIDEO_SIZE_BYTES) {
-    return { ok: false, reason: "Videos can be up to 14 MB for automatic captions. Export a shorter or compressed MP4 and try again." };
-  }
-  if (file.size > MAX_SIZE_BYTES) {
-    return { ok: false, reason: `File is too large (max ${MAX_SIZE_BYTES / (1024 * 1024)}MB).` };
-  }
-  return { ok: true };
-}
-
-function sanitizeFilename(name: string): string {
-  return name.replace(/[^a-zA-Z0-9._-]/g, "_");
-}
-
-function friendlyUploadError(err: any): string {
-  if (err?.name === "AbortError") return "Upload cancelled.";
-  if (err instanceof TypeError || /fetch|network/i.test(err?.message || "")) {
-    return "Upload failed due to a network interruption. Please try again.";
-  }
-  return err?.message || "Upload failed. Please try again.";
-}
 
 /**
  * Uploads directly from the browser to Vercel Blob storage (bypassing the
@@ -123,10 +79,27 @@ async function uploadAndRegister(
   // a raw token now.
   if (!isAuthenticated()) throw new Error("You are not signed in. Please log in and try again.");
 
-  const pathname = `${brandId}/${Date.now()}-${sanitizeFilename(file.name)}`;
+  // Check against this brand's live limits (storage left, video cap) before
+  // sending any bytes, so the creator sees a clear reason instead of Blob's.
+  const policyRes = await fetch(`${API_BASE}/brands/${brandId}/media/upload-policy`, { signal, credentials: "include" });
+  let policyBody: any = null;
+  try { policyBody = await policyRes.json(); } catch {}
+  if (!policyRes.ok) {
+    if (policyRes.status === 401) throw new Error("Your session has expired. Please sign in again.");
+    const message = policyBody?.message;
+    throw new Error((Array.isArray(message) ? message.join(", ") : message) || "Upload not allowed. Check your brand access and storage limit.");
+  }
+  const check = checkFile(file, policyBody as UploadPolicy);
+  if (!check.ok) throw new Error(check.reason);
+
+  // The path's extension always matches the file's real type; the token
+  // route picks the image or video limit from it.
+  const pathname = uploadPathname(brandId, file);
 
   const blob = await upload(pathname, file, {
     access: "public",
+    contentType: contentTypeOf(file),
+    multipart: file.size > MULTIPART_THRESHOLD_BYTES,
     handleUploadUrl: "/api/media-upload-token",
     abortSignal: signal,
     onUploadProgress: (progressEvent) => {
@@ -144,7 +117,7 @@ async function uploadAndRegister(
     body: JSON.stringify({
       url: blob.url,
       size: file.size,
-      mimeType: file.type || "application/octet-stream",
+      mimeType: contentTypeOf(file) || "application/octet-stream",
       filename: file.name,
       mode,
     }),
@@ -362,7 +335,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
 
     } catch (err: any) {
       setItems((prev) =>
-        prev.map((i) => (i.id === item.id ? { ...i, status: "error", error: friendlyUploadError(err) } : i))
+        prev.map((i) => (i.id === item.id ? { ...i, status: "error", error: friendlyUploadError(err, controller.signal.aborted) } : i))
       );
     }
   };
@@ -371,7 +344,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
     async (files: { file: File; relativePath: string }[]) => {
       const newItems: UploadItem[] = [];
       for (const f of files) {
-        const check = isValidMediaFile(f.file);
+        const check = checkFile(f.file);
         newItems.push({
           id: `${f.file.name}_${Math.random().toString(36).slice(2, 8)}`,
           file: f.file,
