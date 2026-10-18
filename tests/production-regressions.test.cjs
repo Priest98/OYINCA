@@ -625,7 +625,7 @@ test('optimization recovery dispatches a missed queued job independently', async
 });
 
 test('oversized video is rejected before analysis and upload policy advertises the same limit', async () => {
-  assert.throws(() => assertSupportedVideoSize('video/mp4', MAX_VIDEO_ANALYSIS_BYTES + 1), /14 MiB/);
+  assert.throws(() => assertSupportedVideoSize('video/mp4', MAX_VIDEO_ANALYSIS_BYTES + 1), /64 MB/);
   const policyService = new MediaService({}, {}, {
     getOrganizationIdForBrand: async () => 'org',
     checkStorageUsage: async () => ({ used: 0, limit: 500 * 1024 * 1024 }),
@@ -645,7 +645,7 @@ test('oversized video is rejected before analysis and upload policy advertises t
   );
   await assert.rejects(
     registerService.registerUploadedAsset('brand', { url, size: 1, mimeType: 'video/mp4', filename: 'large.mp4' }),
-    /14 MiB/,
+    /64 MB/,
   );
   assert.equal(deleted, true);
 });

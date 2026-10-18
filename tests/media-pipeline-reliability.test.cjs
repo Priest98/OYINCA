@@ -251,7 +251,7 @@ test('upload UI states match the backend and the pipeline limits', () => {
   assert.match(dropzone, /Next automatic try at/);
   assert.match(dropzone, /disabled=\{item\.retrying\}/);
   assert.doesNotMatch(dropzone, /\.mkv|x-matroska|MKV/);
-  assert.match(read('apps/web/src/lib/upload-file.ts'), /MAX_VIDEO_SIZE_BYTES = 14 \* 1024 \* 1024/);
+  assert.match(read('apps/web/src/lib/upload-file.ts'), /MAX_VIDEO_SIZE_BYTES = 64 \* 1024 \* 1024/);
   assert.match(dropzone, /from "@\/lib\/upload-file"/);
   for (const file of ['apps/web/src/app/api/media-upload-token/route.ts', 'apps/api/src/media/media.service.ts', 'apps/api/src/media/media.controller.ts']) {
     assert.doesNotMatch(read(file), /x-matroska/, file);

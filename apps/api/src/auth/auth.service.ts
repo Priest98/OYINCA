@@ -10,6 +10,11 @@ import { EmailDeliveryError, EmailService } from '../email/email.service';
 import { StorageService } from '../storage/storage.service';
 import { passwordResetEmail, verificationEmail, welcomeEmail } from '../email/email.templates';
 
+function positiveInt(value: string | undefined, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : fallback;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -23,35 +28,54 @@ export class AuthService {
 
   /** Unauthenticated auth emails allowed per recipient address per hour, per purpose. */
   static readonly AUTH_EMAILS_PER_RECIPIENT_PER_HOUR = 5;
+  /**
+   * App-wide ceilings protect the shared email provider quota and sender
+   * reputation. Per bucket per hour (so a flood of signups cannot stop
+   * password resets), plus one daily total. Tune to the provider plan with
+   * AUTH_EMAIL_HOURLY_LIMIT and AUTH_EMAIL_DAILY_LIMIT.
+   */
+  static globalHourlyLimit(): number { return positiveInt(process.env.AUTH_EMAIL_HOURLY_LIMIT, 100); }
+  static globalDailyLimit(): number { return positiveInt(process.env.AUTH_EMAIL_DAILY_LIMIT, 1000); }
 
   /**
-   * Per-recipient budget for verification/resend/reset emails. The IP
-   * throttle is per client and per server instance, so on its own it lets
-   * anyone send unlimited mail to one address from enough IPs. This counts by
-   * recipient in the database, which every instance shares, under a
-   * per-recipient advisory lock so concurrent requests cannot all pass.
+   * Budget for verification/resend/reset emails. The IP throttle alone lets
+   * anyone send unlimited mail to one address from enough IPs, so sends are
+   * counted in the database, which every instance shares: per recipient
+   * (5 per hour per bucket) and app-wide (hourly per bucket, daily total).
+   * Runs under one advisory lock so concurrent requests cannot all pass.
    * Verification (register + resend) and reset have separate budgets, so
    * flooding signups cannot block a member's password reset. Checked before
    * any token is rotated, so a refused request changes nothing; the last
    * email sent still holds a valid link.
    */
-  private async reserveAuthEmail(recipient: string, purpose: 'verify' | 'resend' | 'reset'): Promise<boolean> {
+  async reserveAuthEmail(recipient: string, purpose: 'verify' | 'resend' | 'reset'): Promise<'ok' | 'recipient' | 'global'> {
     const recipientHash = crypto.createHash('sha256').update(recipient.toLowerCase().trim()).digest('hex');
     const bucket = purpose === 'reset' ? 'reset' : 'verify';
-    const since = new Date(Date.now() - 60 * 60 * 1000);
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${recipientHash}))`;
-      await tx.authEmailSend.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } } });
-      const recent = await tx.authEmailSend.count({ where: { recipientHash, purpose: bucket, createdAt: { gte: since } } });
-      if (recent >= AuthService.AUTH_EMAILS_PER_RECIPIENT_PER_HOUR) return false;
+    const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      // One lock for all auth emails: the app-wide count must be serialised too.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('auth-email-budget'))`;
+      await tx.authEmailSend.deleteMany({ where: { createdAt: { lt: dayAgo } } });
+      const recent = await tx.authEmailSend.count({ where: { recipientHash, purpose: bucket, createdAt: { gte: hourAgo } } });
+      if (recent >= AuthService.AUTH_EMAILS_PER_RECIPIENT_PER_HOUR) return 'recipient' as const;
+      const [hourly, daily] = await Promise.all([
+        tx.authEmailSend.count({ where: { purpose: bucket, createdAt: { gte: hourAgo } } }),
+        tx.authEmailSend.count({ where: { createdAt: { gte: dayAgo } } }),
+      ]);
+      if (hourly >= AuthService.globalHourlyLimit() || daily >= AuthService.globalDailyLimit()) return 'global' as const;
       await tx.authEmailSend.create({ data: { recipientHash, purpose: bucket } });
-      return true;
+      return 'ok' as const;
     });
+    if (outcome === 'global') this.logger.warn(`App-wide auth email limit reached (${bucket}); sends refused until the window passes.`);
+    return outcome;
   }
 
-  private tooManyAuthEmails(): HttpException {
+  private tooManyAuthEmails(reason: 'recipient' | 'global'): HttpException {
     return new HttpException(
-      { code: 'TOO_MANY_EMAILS', message: 'Too many emails were sent to this address recently. Please wait an hour and try again.' },
+      reason === 'global'
+        ? { code: 'EMAIL_SENDING_PAUSED', message: 'We are sending a lot of emails right now. Please try again in a little while.' }
+        : { code: 'TOO_MANY_EMAILS', message: 'Too many emails were sent to this address recently. Please wait an hour and try again.' },
       HttpStatus.TOO_MANY_REQUESTS,
     );
   }
@@ -249,7 +273,8 @@ export class AuthService {
       throw new ConflictException('An account with this email address already exists.');
     }
 
-    if (!(await this.reserveAuthEmail(cleanEmail, 'verify'))) throw this.tooManyAuthEmails();
+    const budget = await this.reserveAuthEmail(cleanEmail, 'verify');
+    if (budget !== 'ok') throw this.tooManyAuthEmails(budget);
 
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(dto.password, salt);
@@ -376,7 +401,8 @@ export class AuthService {
     try {
       const pending = await this.prisma.pendingRegistration.findUnique({ where: { email: cleanEmail } });
       if (pending) {
-        if (!(await this.reserveAuthEmail(cleanEmail, 'resend'))) throw this.tooManyAuthEmails();
+        const budget = await this.reserveAuthEmail(cleanEmail, 'resend');
+        if (budget !== 'ok') throw this.tooManyAuthEmails(budget);
         const verificationToken = crypto.randomBytes(32).toString('hex');
         const verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
         await this.prisma.pendingRegistration.update({
@@ -401,7 +427,8 @@ export class AuthService {
       // exists, and whether or not it's already verified — avoids leaking
       // account existence to an unauthenticated caller.
       if (user && !user.emailVerified) {
-        if (!(await this.reserveAuthEmail(cleanEmail, 'resend'))) throw this.tooManyAuthEmails();
+        const budget = await this.reserveAuthEmail(cleanEmail, 'resend');
+        if (budget !== 'ok') throw this.tooManyAuthEmails(budget);
         const verificationToken = crypto.randomBytes(32).toString('hex');
         const verificationTokenExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
@@ -452,7 +479,7 @@ export class AuthService {
       const user = await this.prisma.user.findUnique({ where: { email: cleanEmail } });
       // Over budget: send nothing and keep the current link valid, but answer
       // exactly as usual so the response reveals nothing about the account.
-      if (user && (await this.reserveAuthEmail(cleanEmail, 'reset'))) {
+      if (user && (await this.reserveAuthEmail(cleanEmail, 'reset')) === 'ok') {
         await this.prisma.user.update({
           where: { id: user.id },
           data: { passwordResetToken: this.hashOneTimeToken(passwordResetToken), passwordResetExpiresAt },

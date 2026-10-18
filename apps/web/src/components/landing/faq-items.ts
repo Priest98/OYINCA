@@ -28,8 +28,8 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   {
     q: "What files can I upload?",
     a: GOOGLE_DRIVE_ENABLED
-      ? "Photos in JPEG, PNG, WebP or GIF, and videos in MP4, MOV or WebM up to 14 MB. You can also connect a Google Drive folder so new files are picked up automatically."
-      : "Photos in JPEG, PNG, WebP or GIF, and videos in MP4, MOV or WebM up to 14 MB, uploaded from your phone or computer.",
+      ? "Photos in JPEG, PNG, WebP or GIF, and videos in MP4, MOV or WebM up to 64 MB. You can also connect a Google Drive folder so new files are picked up automatically."
+      : "Photos in JPEG, PNG, WebP or GIF, and videos in MP4, MOV or WebM up to 64 MB, uploaded from your phone or computer.",
   },
   {
     q: "Can I cancel?",

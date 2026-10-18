@@ -4,13 +4,13 @@
 // The upload token route (app/api/media-upload-token) decides image vs video
 // from the upload path's extension, while the browser knows the file's MIME
 // type. Phone pickers sometimes hand over a photo whose name has no image
-// extension; the token route then applied the 14 MB video cap and Blob showed
+// extension; the token route then applied the (then 14 MB) video cap and Blob showed
 // "File is too large, the file length cannot be greater than 14680064 bytes".
 // uploadPathname() makes the path's extension always agree with the MIME type.
 
 export const MAX_SIZE_BYTES = 500 * 1024 * 1024;
 /** Matches the server's video-analysis limit (MAX_VIDEO_ANALYSIS_BYTES). */
-export const MAX_VIDEO_SIZE_BYTES = 14 * 1024 * 1024;
+export const MAX_VIDEO_SIZE_BYTES = 64 * 1024 * 1024;
 /** Above this, Blob's multipart upload is used: parts are retried on a flaky mobile connection. */
 export const MULTIPART_THRESHOLD_BYTES = 8 * 1024 * 1024;
 
@@ -78,7 +78,7 @@ export function checkFile(file: FileLike, policy?: UploadPolicy | null): { ok: t
     return { ok: false, reason: 'Unsupported file type. Allowed: JPG, PNG, GIF, WEBP images and MP4, MOV, WebM videos.' };
   }
   if (kind === 'video' && file.size > MAX_VIDEO_SIZE_BYTES) {
-    return { ok: false, reason: `This video is ${mb(file.size)}. Videos can be up to 14 MB for automatic captions. Export a shorter or compressed MP4 and try again.` };
+    return { ok: false, reason: `This video is ${mb(file.size)}. Videos can be up to 64 MB. Export a shorter or compressed MP4 and try again.` };
   }
   if (file.size > MAX_SIZE_BYTES) {
     return { ok: false, reason: `File is too large (max ${mb(MAX_SIZE_BYTES)}).` };
@@ -97,7 +97,7 @@ export function friendlyUploadError(err: any, cancelledByUser = false): string {
   const message = String(err?.message || '');
   if (cancelledByUser) return 'Upload cancelled.';
   if (/too large|cannot be greater than/i.test(message)) {
-    return 'This file is larger than allowed. Videos can be up to 14 MB; compress or shorten it and try again.';
+    return 'This file is larger than allowed. Videos can be up to 64 MB; compress or shorten it and try again.';
   }
   if (/storage is full/i.test(message)) return 'Your storage is full. Delete media or upgrade your plan.';
   if (/content type|not allowed/i.test(message) && /blob/i.test(message)) {

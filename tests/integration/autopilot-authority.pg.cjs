@@ -74,9 +74,9 @@ async function autopilotPost(state) {
     await prisma.authEmailSend.deleteMany({});
     const auth = new AuthService(prisma, { sign: () => 'jwt' }, { sendEmail: async () => true }, {});
     const outcomes = await Promise.all(Array.from({ length: 10 }, () => auth.reserveAuthEmail('race@example.com', 'verify')));
-    const allowed = outcomes.filter(Boolean).length;
+    const allowed = outcomes.filter((o) => o === 'ok').length;
     const resets = await Promise.all(Array.from({ length: 3 }, () => auth.reserveAuthEmail('race@example.com', 'reset')));
-    results.push({ check: 'email budget holds under 10 concurrent requests', ok: allowed === 5 && resets.every(Boolean), allowed, resetsAllowed: resets.filter(Boolean).length });
+    results.push({ check: 'email budget holds under 10 concurrent requests', ok: allowed === 5 && resets.every((o) => o === 'ok'), allowed, resetsAllowed: resets.filter((o) => o === 'ok').length });
   }
 
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}: ${r.check} ${JSON.stringify(r)}`);

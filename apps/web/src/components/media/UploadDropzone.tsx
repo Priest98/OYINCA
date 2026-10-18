@@ -428,7 +428,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           Drag and drop videos or photos here
         </p>
         <p className="text-[11px] sm:text-xs text-slate-400 dark:text-zinc-500 mb-4">
-          Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 14 MB.
+          Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 64 MB.
         </p>
 
         <div className="flex flex-wrap justify-center items-center gap-3">

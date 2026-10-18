@@ -8,7 +8,7 @@ import {
   AiProviderRequestError,
 } from '../interfaces/ai-provider.interface';
 import { withRequestDeadline } from '../util/request-deadline';
-import { MAX_VIDEO_ANALYSIS_BYTES } from '../../media/analysis-limits';
+import { INLINE_MEDIA_BYTES, MAX_VIDEO_ANALYSIS_BYTES } from '../../media/analysis-limits';
 
 // Overridable without a code change (e.g. GEMINI_MODEL=gemini-flash-lite-latest
 // for lower cost) once the chosen model is verified against this API key.
@@ -78,8 +78,10 @@ export class GeminiProvider implements AiProviderAdapter {
 
   async complete(messages: AiChatMessage[], options: AiCompletionOptions): Promise<AiCompletionResult> {
     return withRequestDeadline(options.timeoutMs, options.signal, async (signal) => {
-      // Media is downloaded and encoded once, then reused across attempts.
-      const contents = await this.toGeminiContents(messages, signal);
+      // Media is downloaded and encoded (or uploaded) once, then reused across attempts.
+      const uploadedFiles: string[] = [];
+      try {
+      const contents = await this.toGeminiContents(messages, signal, uploadedFiles);
       const deadline = Date.now() + options.timeoutMs;
       const models = FALLBACK_MODEL && FALLBACK_MODEL !== MODEL ? [MODEL, FALLBACK_MODEL] : [MODEL];
       const unavailableModels = new Set<string>();
@@ -117,7 +119,41 @@ export class GeminiProvider implements AiProviderAdapter {
         }
       }
       throw lastError ?? new AiProviderRequestError('Gemini request failed.', {});
+      } finally {
+        // Files expire after 48 hours anyway; delete now so nothing lingers.
+        for (const name of uploadedFiles) void this.client.files.delete({ name }).catch(() => {});
+      }
     });
+  }
+
+  /**
+   * Videos above the inline size go through Gemini's Files API: upload once,
+   * wait until Gemini has processed it, then reference it by URI.
+   */
+  private async uploadVideoFile(data: Buffer, mimeType: string, signal: AbortSignal, uploadedFiles: string[]): Promise<{ fileUri: string; mimeType: string }> {
+    let file;
+    try {
+      file = await this.client.files.upload({
+        file: new Blob([new Uint8Array(data)], { type: mimeType }),
+        config: { mimeType, abortSignal: signal },
+      });
+    } catch (error: any) {
+      signal.throwIfAborted();
+      const status = typeof error?.status === 'number' ? error.status : undefined;
+      throw new AiProviderRequestError(`Gemini file upload failed: ${String(error?.message || '').slice(0, 300)}`, { httpStatus: status ?? 503, code: 'FILE_UPLOAD_FAILED' });
+    }
+    if (file.name) uploadedFiles.push(file.name);
+    while (file.state === 'PROCESSING') {
+      await new Promise<void>((resolve, reject) => {
+        const t = setTimeout(resolve, 1_500);
+        signal.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true });
+      });
+      file = await this.client.files.get({ name: file.name!, config: { abortSignal: signal } });
+    }
+    if (file.state !== 'ACTIVE' || !file.uri) {
+      throw new Error(`Gemini could not process this video (${file.error?.message || file.state || 'unknown state'}).`);
+    }
+    return { fileUri: file.uri, mimeType: file.mimeType || mimeType };
   }
 
   private async generateOnce(model: string, contents: any, maxTokens: number, timeoutMs: number, signal: AbortSignal): Promise<AiCompletionResult> {
@@ -164,7 +200,7 @@ export class GeminiProvider implements AiProviderAdapter {
    * matches the original single-turn caption/vision calls this adapter
    * replaces (no multi-turn conversations exist in this app yet).
    */
-  private async toGeminiContents(messages: AiChatMessage[], signal: AbortSignal) {
+  private async toGeminiContents(messages: AiChatMessage[], signal: AbortSignal, uploadedFiles: string[] = []) {
     const last = messages[messages.length - 1];
     if (!last) throw new Error('Gemini call made with no messages.');
 
@@ -191,13 +227,18 @@ export class GeminiProvider implements AiProviderAdapter {
             const chunk = await reader.read();
             if (chunk.done) break;
             bytes += chunk.value.length;
-            if (bytes > MAX_VIDEO_ANALYSIS_BYTES) throw new Error('Video exceeds the current native-analysis limit of 14 MiB.');
+            if (bytes > MAX_VIDEO_ANALYSIS_BYTES) throw new Error('Video exceeds the 64 MB limit.');
             chunks.push(Buffer.from(chunk.value));
           }
         } finally {
           void reader.cancel().catch(() => {});
         }
-        parts.push({ inlineData: { mimeType: part.video_url.mimeType, data: Buffer.concat(chunks).toString('base64') } });
+        const video = Buffer.concat(chunks);
+        if (video.byteLength > INLINE_MEDIA_BYTES) {
+          parts.push({ fileData: await this.uploadVideoFile(video, part.video_url.mimeType, signal, uploadedFiles) });
+        } else {
+          parts.push({ inlineData: { mimeType: part.video_url.mimeType, data: video.toString('base64') } });
+        }
       } else if (part.type === 'image_url') {
         const imageRes = await fetch(part.image_url.url, { signal, redirect: 'error' });
         if (!imageRes.ok) throw new Error(`Could not download image for Gemini vision call (${imageRes.status}).`);
@@ -211,7 +252,7 @@ export class GeminiProvider implements AiProviderAdapter {
             const chunk = await reader.read();
             if (chunk.done) break;
             bytes += chunk.value.length;
-            if (bytes > MAX_VIDEO_ANALYSIS_BYTES) throw new Error('Image exceeds the inline analysis limit of 14 MiB.');
+            if (bytes > INLINE_MEDIA_BYTES) throw new Error('Image exceeds the inline analysis limit of 14 MiB.');
             chunks.push(Buffer.from(chunk.value));
           }
         } finally { void reader.cancel().catch(() => {}); }

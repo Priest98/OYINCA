@@ -82,6 +82,18 @@ model AuthEmailSend {
   @@index([createdAt])
 }
 
+/// Shared rate-limit counters for strict per-route limits (auth, email, AI),
+/// so every server instance counts the same requests. See
+/// common/shared-throttler.storage.ts. Rows are short-lived and pruned.
+model ThrottleCounter {
+  key          String    @id
+  hits         Int
+  expiresAt    DateTime  @db.Timestamptz(6)
+  blockedUntil DateTime? @db.Timestamptz(6)
+
+  @@index([expiresAt])
+}
+
 model AuthIdentity {
   id                String   @id @default(dbgenerated("(gen_random_uuid())::text"))
   userId            String

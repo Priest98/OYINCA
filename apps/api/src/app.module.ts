@@ -22,6 +22,8 @@ import { ProductsModule } from './products/products.module';
 import { MarketingModule } from './marketing/marketing.module';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
+import { PrismaService } from './prisma/prisma.service';
+import { SharedThrottlerStorage } from './common/shared-throttler.storage';
 import { CapabilitiesModule } from './capabilities/capabilities.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 
@@ -32,10 +34,16 @@ import { DashboardModule } from './dashboard/dashboard.module';
     // reconnects every ~50s, so the previous 10/min default produced 429s in
     // normal use. Sensitive routes (auth, AI generation) keep their stricter
     // per-route @Throttle limits.
-    ThrottlerModule.forRoot([{
-      ttl: 60000,
-      limit: 120,
-    }]),
+    //
+    // Strict limits are counted in Postgres so every server instance shares
+    // them (SharedThrottlerStorage); the generous default stays in memory.
+    ThrottlerModule.forRootAsync({
+      inject: [PrismaService],
+      useFactory: (prisma: PrismaService) => ({
+        throttlers: [{ ttl: 60000, limit: 120 }],
+        storage: new SharedThrottlerStorage(prisma),
+      }),
+    }),
     EventEmitterModule.forRoot(),
     PrismaModule, AuthModule, EncryptionModule, StorageModule, MediaModule, PostsModule, QueueModule, AiModule, EngineModule, GrowthModule, WebhooksModule, OAuthModule, BusinessBrainModule, BillingModule, BrandsModule, AdminModule, ProductsModule, MarketingModule, CapabilitiesModule, DashboardModule
   ],

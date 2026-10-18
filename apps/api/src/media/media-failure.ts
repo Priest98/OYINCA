@@ -40,7 +40,7 @@ export function describeMediaFailure(category: AiFailureCategory): string {
     case 'unsupported_model':
       return 'The configured video AI model is unavailable. An administrator needs to update the model setting.';
     case 'invalid_media':
-      return 'This video could not be analyzed. Re-export it as an MP4 (H.264) under 14 MB and upload again.';
+      return 'This video could not be analyzed. Re-export it as an MP4 (H.264) under 64 MB and upload again.';
     case 'not_configured':
       return 'Video analysis is not configured. An administrator needs to add a video AI provider.';
   }
