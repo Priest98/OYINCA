@@ -1,3 +1,4 @@
+import { KayoService } from '../kayo/kayo.service';
 import { Controller, Get, Post, Param, Headers, UnauthorizedException, Logger } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { timingSafeEqual } from 'crypto';
@@ -53,6 +54,7 @@ export class CronController {
     private readonly metricsService: MetricsService,
     private readonly learningService: LearningService,
     private readonly oyincaBrain: OyincaBrainService,
+    private readonly kayo: KayoService,
   ) {}
 
   private assertAuthorized(authHeader?: string) {
@@ -178,6 +180,9 @@ export class CronController {
     this.assertAuthorized(authHeader);
     const result = await this.healthEngineService.sendDailyReport();
     this.logger.log(result.sent ? 'daily-report: sent' : `daily-report: not sent (${result.reason})`);
+    // Kayo screenshots past their 30-day retention.
+    const cleanup = await this.kayo.deleteExpiredAttachments().catch((error: any) => { this.logger.warn(`kayo attachment cleanup failed: ${error?.message || error}`); return null; });
+    if (cleanup) this.logger.log(`kayo-attachments-expired: deleted ${cleanup.deleted}`);
     return { success: true };
   }
 

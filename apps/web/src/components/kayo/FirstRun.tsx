@@ -4,6 +4,7 @@ import React, { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Check, X } from 'lucide-react';
 import { KayoSays } from './Kayo';
+import { openKayo } from '@/lib/kayo';
 import { connectionAttention, firstRunChecklist, firstRunLine, type AccountHealth, type FirstRunFacts } from '@/lib/setup-flow';
 
 const HIDE_KEY = 'oyinca_first_run_hidden';
@@ -101,7 +102,10 @@ export function ConnectionAttention({ accounts }: { accounts: AccountHealth[] })
       style={{ borderColor: color }}
     >
       <div className="min-w-0 [&_.kayo-says]:mb-0"><KayoSays size={40}>{attention.line}</KayoSays></div>
-      <Link href="/dashboard/integrations" className="btn-primary-gradient touch-target px-5 shrink-0 self-start sm:self-auto">Reconnect TikTok</Link>
+      <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+        <button type="button" className="touch-target px-3 text-body-sm font-semibold" style={{ color: 'var(--accent-secondary)' }} onClick={() => openKayo({ question: 'Why does TikTok need reconnecting?', from: 'connection_attention' })}>Ask Kayo why</button>
+        <Link href="/dashboard/integrations" className="btn-primary-gradient touch-target px-5">Reconnect TikTok</Link>
+      </div>
     </section>
   );
 }

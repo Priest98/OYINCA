@@ -1,3 +1,4 @@
+import type { AiChatMessage } from '../ai-layer/interfaces/ai-provider.interface';
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiGatewayService } from '../ai-layer/ai-gateway.service';
@@ -139,15 +140,38 @@ export class AiService {
     // tokens. Raw prompts carry brand context and customer content, and raw
     // completions are already persisted on the posts they produce.
     const kind = prompt.startsWith('[vision]') ? '[vision]' : '[text]';
+    this.recordUsage(brandId, userId, kind, prompt.length, completion, tokensUsed);
+  }
+
+  private recordUsage(brandId: string | undefined, userId: string | undefined, kind: '[vision]' | '[text]', promptChars: number, completion: string, tokensUsed: number | undefined): void {
     this.prisma.aiUsageLog.create({
       data: {
         brandId: brandId || 'primary_brand',
         userId: userId || 'amai_engine',
-        prompt: `${kind} ${prompt.length} chars`,
+        prompt: `${kind} ${promptChars} chars`,
         completion: `${completion?.length ?? 0} chars`,
         tokensUsed: tokensUsed ?? 0,
       },
     }).catch(() => {});
+  }
+
+  /** Multi-part prompt (text and optional images) for features such as Kayo
+   * support. Same gateway, fallback, timeout and usage logging as every
+   * other AI call; returns null when every provider fails. */
+  async generateChat(
+    label: string,
+    messages: AiChatMessage[],
+    maxTokens: number,
+    brandId: string,
+    userId: string,
+    timeoutMs?: number,
+  ): Promise<string | null> {
+    const result = await this.aiGateway.generate({ label, maxTokens, messages, timeoutMs });
+    if (!result?.text?.trim()) return null;
+    const hasImage = messages.some((m) => Array.isArray(m.content) && m.content.some((part) => part.type === 'image_url'));
+    const size = messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : m.content.reduce((k, part) => k + (part.type === 'text' ? part.text.length : 0), 0)), 0);
+    this.recordUsage(brandId, userId, hasImage ? '[vision]' : '[text]', size, result.text, result.tokensUsed);
+    return result.text.trim();
   }
 
   /** Shared text-generation path for non-caption features such as comment

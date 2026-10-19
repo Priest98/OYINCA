@@ -40,6 +40,7 @@ import ProActivationModal from '@/components/dashboard/ProActivationModal';
 import { useTheme } from '@/lib/useTheme';
 import BrandAttribution from '@/components/BrandAttribution';
 import PlanSelectionNotice from '@/components/PlanSelectionNotice';
+import KayoHelp from '@/components/kayo/KayoHelp';
 
 interface NavSubItem {
   label: string;
@@ -499,6 +500,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
         </div>
       </div>
+
+      <KayoHelp />
 
       {/* Mobile Bottom Bar — Streamlined Navigation with Center Upload Button */}
       {/* lg:hidden to match the sidebar breakpoint (see the drawer trigger

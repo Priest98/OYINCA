@@ -10,3 +10,112 @@
   font-size: 15px; line-height: 1.5; max-width: 40em;
 }
 
+
+/* ── Help with Kayo: corner button + side panel (full screen on phones) ── */
+.kayo-fab {
+  position: fixed; right: 20px; bottom: 20px; z-index: 40;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 16px 4px 4px; border-radius: 999px;
+  background: var(--bg-surface-raised); color: var(--text-primary);
+  border: 1px solid var(--card-border); box-shadow: var(--elevation-3);
+  font-size: 14px; font-weight: 600; min-height: 48px;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.kayo-fab:hover { transform: translateY(-1px); box-shadow: var(--elevation-4); }
+.kayo-fab:focus-visible { outline: 2px solid var(--accent-secondary); outline-offset: 2px; }
+.kayo-fab img { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; background: var(--accent-primary-subtle); }
+@media (max-width: 1023px) {
+  /* sits above the mobile tab bar */
+  .kayo-fab { bottom: calc(4rem + env(safe-area-inset-bottom) + 12px); right: 12px; padding-right: 4px; }
+  .kayo-fab-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+
+.kayo-panel {
+  position: fixed; z-index: 50; right: 20px; bottom: 20px; top: 88px;
+  width: min(400px, calc(100vw - 40px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg-surface-raised); color: var(--text-primary);
+  border: 1px solid var(--card-border); border-radius: 20px; box-shadow: var(--elevation-5);
+}
+@media (max-width: 640px) {
+  .kayo-panel { inset: 0; width: 100%; border-radius: 0; border: 0; padding-bottom: env(safe-area-inset-bottom); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kayo-panel { animation: kayo-in 180ms ease-out; }
+  @keyframes kayo-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+}
+
+.kayo-panel-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--card-border); }
+.kayo-head-avatar { width: 32px; height: 32px; border-radius: 999px; object-fit: cover; flex: none; background: var(--accent-primary-subtle); }
+.kayo-panel-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.kayo-panel-sub { font-size: 12px; color: var(--text-muted); line-height: 1.35; }
+.kayo-icon-btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 10px; color: var(--text-secondary);
+}
+.kayo-icon-btn:hover { background: var(--hover-surface); color: var(--text-primary); }
+.kayo-icon-btn:disabled { opacity: .5; cursor: not-allowed; }
+.kayo-icon-btn:focus-visible, .kayo-chip:focus-visible, .kayo-action:focus-visible, .kayo-send:focus-visible, .kayo-history-item:focus-visible { outline: 2px solid var(--accent-secondary); outline-offset: 2px; }
+
+.kayo-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+.kayo-intro { display: flex; flex-direction: column; gap: 12px; }
+.kayo-row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.kayo-row-user { align-items: flex-end; }
+.kayo-bubble { max-width: 88%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.kayo-bubble p + p { margin-top: 6px; }
+.kayo-bubble-kayo { background: var(--bg-surface-sunken); border-bottom-left-radius: 4px; }
+.kayo-bubble-user { background: var(--accent-primary); color: var(--text-on-accent); border-bottom-right-radius: 4px; }
+.kayo-typing { display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+.kayo-thumbs { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.kayo-thumbs img { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; }
+
+.kayo-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.kayo-chip, .kayo-action {
+  display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px;
+  border-radius: 999px; font-size: 13px; font-weight: 500; text-align: left;
+  border: 1px solid var(--card-border); background: var(--bg-surface); color: var(--text-primary);
+}
+.kayo-chip:hover, .kayo-action:hover { border-color: var(--card-hover-border); background: var(--hover-surface); }
+.kayo-action { font-weight: 600; color: var(--accent-secondary); }
+.kayo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.kayo-chip:disabled, .kayo-action:disabled { opacity: .55; cursor: not-allowed; }
+
+.kayo-history { display: flex; flex-direction: column; gap: 4px; }
+.kayo-history li { display: flex; align-items: center; gap: 4px; }
+.kayo-history-item { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; padding: 10px 12px; border-radius: 12px; }
+.kayo-history-item:hover { background: var(--hover-surface); }
+.kayo-history-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kayo-history-meta { font-size: 12px; color: var(--text-muted); }
+.kayo-empty { font-size: 14px; color: var(--text-muted); text-align: center; padding: 32px 0; }
+
+.kayo-confirm { margin: 0 16px 12px; padding: 14px; border-radius: 14px; background: var(--bg-surface); border: 1px solid var(--card-border); }
+.kayo-confirm-title { font-size: 14px; font-weight: 600; }
+.kayo-confirm-text { font-size: 13px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
+.kayo-confirm-actions { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.kayo-quiet { font-size: 14px; font-weight: 500; color: var(--text-secondary); padding: 8px; }
+.kayo-quiet:hover { color: var(--text-primary); }
+
+.kayo-composer { border-top: 1px solid var(--card-border); padding: 10px 12px 12px; }
+.kayo-error { font-size: 13px; color: var(--accent-error); margin-bottom: 8px; }
+.kayo-pending { display: flex; gap: 8px; margin-bottom: 8px; }
+.kayo-pending-item { position: relative; }
+.kayo-pending-item img { width: 56px; height: 44px; object-fit: cover; border-radius: 8px; border: 1px solid var(--card-border); }
+.kayo-pending-item button {
+  position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-primary); color: var(--text-on-accent);
+}
+.kayo-input-row { display: flex; align-items: flex-end; gap: 4px; }
+.kayo-input-row textarea {
+  flex: 1; resize: none; max-height: 120px; min-height: 40px; padding: 9px 12px;
+  border-radius: 12px; border: 1px solid var(--card-border); background: var(--glass-input-bg);
+  color: var(--text-primary); font-size: 14px; line-height: 1.4; field-sizing: content;
+}
+.kayo-input-row textarea:focus { outline: 2px solid var(--accent-secondary); outline-offset: 0; border-color: transparent; }
+.kayo-send {
+  flex: none; width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--gradient-primary-cta); color: var(--text-on-accent);
+}
+.kayo-send:disabled { opacity: .45; cursor: not-allowed; }
+.kayo-note { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+.kayo-fab[hidden] { display: none; }

@@ -748,10 +748,20 @@ export class AuthService {
         },
       },
     });
+    const kayoConversations = await this.prisma.kayoConversation.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        title: true, status: true, createdAt: true,
+        messages: { orderBy: { createdAt: 'asc' }, select: { role: true, content: true, createdAt: true } },
+        attachments: { select: { blobUrl: true, createdAt: true, expiresAt: true } },
+      },
+    });
     return {
       exportedAt: new Date().toISOString(),
       account: this.toSafeUser(user),
       workspaces: memberships.map((membership) => ({ role: membership.role, ...membership.organization })),
+      kayoConversations,
     };
   }
 
@@ -778,6 +788,9 @@ export class AuthService {
       asset.blobUrl,
       ...asset.optimizedVersions.flatMap((version) => [version.blobUrl, version.thumbnailUrl]),
     ]))).filter((url): url is string => !!url);
+    // Support screenshots the user attached to Kayo (rows go with the user; files must be removed here).
+    const kayoFiles = await this.prisma.kayoAttachment.findMany({ where: { userId }, select: { blobUrl: true } });
+    urls.push(...kayoFiles.map((file) => file.blobUrl));
     await Promise.allSettled(urls.map((url) => this.storageService.deleteFile(url)));
 
     await this.prisma.$transaction(async (tx) => {

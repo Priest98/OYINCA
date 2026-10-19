@@ -8,6 +8,7 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { brandFetch } from "@/lib/api";
 import { platformLabel } from "@/lib/platform";
+import { openKayo } from "@/lib/kayo";
 
 interface FailedPost {
   id: string;
@@ -139,6 +140,15 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
                 <Button variant="secondary" size="sm" loading={busy === post.id} disabled={!!busy} icon={<RotateCcw className="h-4 w-4" />} onClick={() => (mayBeLive ? setChecking(post) : void retry(post.id))}>
                   {mayBeLive ? "Check, then retry" : "Retry"}
                 </Button>
+                <button
+                  type="button"
+                  onClick={() => openKayo({ question: "Why didn’t this post publish?", postId: post.id, from: "failed_post" })}
+                  aria-label={`Ask Kayo why this post didn’t publish: ${post.caption || "Untitled post"}`}
+                  className="touch-target inline-flex items-center justify-center px-3 rounded-[var(--radius-md)] text-body-sm font-semibold"
+                  style={{ color: "var(--accent-secondary)" }}
+                >
+                  Ask Kayo
+                </button>
                 <button
                   type="button"
                   disabled={!!busy}

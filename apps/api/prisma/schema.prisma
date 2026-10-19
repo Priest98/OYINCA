@@ -51,6 +51,7 @@ model User {
   auditLogs                  AuditLog[]
   authIdentities             AuthIdentity[]
   oauthTransactions          OAuthTransaction[]
+  kayoConversations          KayoConversation[]
 }
 
 /// A short-lived email/password signup that has not proved ownership of its
@@ -378,6 +379,7 @@ model Brand {
   learnedInsights      LearnedInsight[]
   learningRuns         LearningRun[]
   contentAnalyses      ContentAnalysis[]
+  kayoConversations    KayoConversation[]
 
   @@index([organizationId], map: "idx_brand_org")
 }
@@ -1560,4 +1562,71 @@ model MarketingAttributionEvent {
   @@index([eventType], map: "idx_attr_event_type")
   @@index([utmSource], map: "idx_attr_utm_source")
   @@index([createdAt], map: "idx_attr_created")
+}
+
+/// Help with Kayo: one support conversation, private to the user who started
+/// it in one brand. Kayo's replies are explanations of real app state read
+/// at reply time; nothing here is a source of truth about posts or accounts.
+model KayoConversation {
+  id          String                 @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId      String
+  user        User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandId     String
+  brand       Brand                  @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  title       String?
+  status      KayoConversationStatus @default(OPEN)
+  escalatedAt DateTime?              @db.Timestamptz(6)
+  createdAt   DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime               @default(now()) @updatedAt @db.Timestamptz(6)
+  messages    KayoMessage[]
+  attachments KayoAttachment[]
+
+  @@index([userId, brandId, updatedAt])
+}
+
+model KayoMessage {
+  id             String            @id @default(dbgenerated("(gen_random_uuid())::text"))
+  conversationId String
+  conversation   KayoConversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           KayoMessageRole
+  content        String
+  /// Allowlisted action ids offered with an assistant reply (see kayo/kayo-actions.ts).
+  actions        String[]          @default([])
+  /// The dashboard page the help panel was opened from, when it was.
+  pagePath       String?
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  attachments    KayoAttachment[]
+
+  @@index([conversationId, createdAt])
+}
+
+/// A screenshot attached to a conversation. Deleted with its conversation,
+/// with the account, or when expiresAt passes (daily cron).
+model KayoAttachment {
+  id             String           @id @default(dbgenerated("(gen_random_uuid())::text"))
+  conversationId String
+  conversation   KayoConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String?
+  message        KayoMessage?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  userId         String
+  blobUrl        String
+  mimeType       String
+  size           Int
+  /// What the image read found (visible text), kept so a reply can be explained without reading the image again.
+  observation    String?
+  expiresAt      DateTime         @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+enum KayoConversationStatus {
+  OPEN
+  ESCALATED
+}
+
+enum KayoMessageRole {
+  USER
+  ASSISTANT
 }

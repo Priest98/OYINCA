@@ -133,8 +133,9 @@ export class AiGatewayService {
 
     for (const providerName of this.providerOrder()) {
       req.signal?.throwIfAborted();
-      const needsVideo = req.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'video_url'));
-      if (needsVideo && providerName !== 'gemini') continue;
+      // Images and video need a vision model; the Groq text model would only fail first.
+      const needsVision = req.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'video_url' || part.type === 'image_url'));
+      if (needsVision && providerName !== 'gemini') continue;
       const provider = this.providers[providerName];
       if (!provider.isConfigured()) {
         req.failures?.push({ provider: providerName, model: provider.model, category: 'not_configured', message: `${providerName} is not configured.` });

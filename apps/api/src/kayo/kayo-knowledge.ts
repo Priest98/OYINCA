@@ -1,0 +1,116 @@
+/**
+ * Kayo's product knowledge: how Oyinca actually works, one section per
+ * workflow. Written from the code and the subsystem CONTEXT.md files, not
+ * from marketing copy. Facts that change per user or per deployment (plan
+ * limits, connection health, TikTok capabilities, a post's real error) are
+ * NOT written here: KayoContextService reads them live and passes them in
+ * the status snapshot, so this file cannot drift on them.
+ *
+ * Keep each section short and true. When a workflow changes, change its
+ * section in the same commit (tests/kayo.test.cjs checks that the screens
+ * and limits named here still exist).
+ */
+
+export interface KnowledgeSection {
+  id: string;
+  title: string;
+  /** Lower-case words that route a question to this section. */
+  keywords: string[];
+  body: string;
+}
+
+export const KAYO_KNOWLEDGE: KnowledgeSection[] = [
+  {
+    id: 'overview',
+    title: 'What Oyinca does',
+    keywords: [],
+    body: `Oyinca is an AI social media manager for TikTok. The user uploads a video or photo; Oyinca looks at it, writes a caption and hashtags, suggests a posting time and puts a draft in the Approval queue. The user reviews and approves it; then it is scheduled and sent to TikTok. Nothing goes to TikTok without the user's approval.
+Menu pages: Home, Create (upload), Approval queue, Calendar, Scheduled, Published, Accounts (connections), Autopilot, Analytics, Intelligence, Settings. Settings has tabs: Publishing, Business Brain, Billing, Profile, Help.`,
+  },
+  {
+    id: 'account',
+    title: 'Sign-up, sign-in and passwords',
+    keywords: ['sign in', 'signin', 'login', 'log in', 'password', 'verify', 'verification', 'email', 'locked', 'reset', 'sign up', 'signup', 'account', 'delete account'],
+    body: `Sign-up is with email and password or with TikTok. Email sign-ups must click the verification link before they can sign in; the verification page can resend it (there is a short wait between resends). Forgot password: the sign-in page has "Forgot password?", which emails a reset link; links expire and work once. Signing in with TikTok proves identity only; it does not let Oyinca post. Posting needs the separate Connect TikTok step on the Accounts page.
+Deleting the account and downloading data are in Settings > Profile. A paid plan must be cancelled first.`,
+  },
+  {
+    id: 'connect',
+    title: 'Connecting TikTok',
+    keywords: ['connect', 'connection', 'reconnect', 'tiktok', 'disconnect', 'permission', 'expired', 'token', 'accounts', 'authorize', 'authorise', 'login with tiktok'],
+    body: `Connect TikTok from the Accounts page ("Connect TikTok"). TikTok opens, the user allows access, and TikTok sends them back to Oyinca. If they deny access or close TikTok, nothing is connected and they can try again.
+Oyinca renews short-lived TikTok access on its own. A connection only needs the user when the status snapshot says it needs reconnecting (or is expiring soon); then they use "Reconnect" on the Accounts page. Reconnecting does not delete posts or settings. Disconnecting stops publishing to that account; drafts stay.
+A connection started in one browser must be finished in the same browser.`,
+  },
+  {
+    id: 'upload',
+    title: 'Uploading media',
+    keywords: ['upload', 'file', 'video', 'photo', 'image', 'size', 'large', 'format', 'mp4', 'mov', 'storage', 'carousel', 'stuck', 'processing', 'create'],
+    body: `Upload on the Create page (drag and drop or "Choose files"). Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 64 MB. Bigger videos must be shortened or compressed first. Storage space depends on the plan (see the status snapshot); deleting media frees space.
+After upload Oyinca analyses the file, writes the caption and hashtags and picks a time. The Create page shows each step as it happens. If caption writing fails, the file is kept and Oyinca retries on its own; the user can also press "Retry caption" without uploading again.
+A carousel combines 2 to 5 photos into one post. TikTok does not allow mixing photos and videos in one post, or more than one video per post.`,
+  },
+  {
+    id: 'review',
+    title: 'Reviewing and approving drafts',
+    keywords: ['approve', 'approval', 'draft', 'review', 'caption', 'hashtag', 'edit', 'reject', 'queue', 'privacy', 'who can view', 'comment', 'duet', 'stitch', 'branded', 'disclosure'],
+    body: `Drafts wait in the Approval queue. The user can edit the caption, hashtags, date and time, then approve. For TikTok they also choose who can view the post and which interactions to allow (TikTok decides which options exist for their account), and declare promotional content if it applies. Approve keeps the suggested time; Publish now sends it straight away.
+Before a post leaves the queue, Oyinca checks it has a caption, media and a working TikTok connection; if not, it explains what is missing and the post stays in the queue. Rejecting removes the draft.`,
+  },
+  {
+    id: 'publish',
+    title: 'Scheduling and publishing to TikTok',
+    keywords: ['publish', 'posted', 'post', 'schedule', 'scheduled', 'live', 'inbox', 'notification', 'only me', 'private', 'public', 'visible', 'direct', 'failed', 'fail', 'error', 'retry', 'not showing', 'missing'],
+    body: `Approved posts go to Scheduled and are sent at their time. How TikTok receives them depends on the account's capabilities in the status snapshot:
+- Inbox upload: Oyinca sends the video to the user's TikTok inbox; the post is not live until they open the TikTok notification and finish posting there. "Sent to TikTok" is not the same as posted.
+- Direct Post: Oyinca posts it for them. While TikTok is still reviewing Oyinca, Direct Post can only post as "Only me" (private).
+If publishing fails, the post appears under "didn't publish" on Home and Published with the reason, and Retry or Delete. Some errors are temporary and Oyinca retries on its own. Before retrying a post the user should check TikTok in case it went live anyway; retrying blindly can create a duplicate.`,
+  },
+  {
+    id: 'autopilot',
+    title: 'Assistant mode and Autopilot',
+    keywords: ['autopilot', 'assistant', 'automatic', 'automation', 'mode', 'pause', 'paused', 'schedule settings', 'posts per day', 'time zone', 'timezone'],
+    body: `The Autopilot page sets the mode and the posting schedule. Assistant mode: the user approves every post. Autopilot (Pro and up): Oyinca schedules and publishes on the user's rules, but TikTok posts still wait for the user's OK. Up to 5 posts a day; the schedule uses the brand's time zone. The on/off switch pauses all Oyinca work for the brand.`,
+  },
+  {
+    id: 'brain',
+    title: 'Business Brain and caption quality',
+    keywords: ['brain', 'voice', 'tone', 'caption quality', 'generic', 'sound like', 'audience', 'brand', 'persona', 'samples', 'hashtags count', 'emoji'],
+    body: `Settings > Business Brain holds what the business does, the audience, voice, themes, words to avoid, sample captions and hashtag count. Every new caption uses it. Sample captions help most with matching the user's voice. Oyinca also learns from edits, approvals and rejections; Settings shows what it learned and lets the user remove items.`,
+  },
+  {
+    id: 'billing',
+    title: 'Plans, limits and billing',
+    keywords: ['plan', 'upgrade', 'billing', 'pay', 'payment', 'price', 'limit', 'quota', 'pro', 'creator', 'agency', 'free', 'cancel', 'subscription', 'invoice', 'charge'],
+    body: `Plans: Free, Pro, Creator, Agency. Monthly limits on posts and AI captions, storage and connected accounts depend on the plan; the status snapshot has the user's real plan and usage. Limits reset at the start of each billing period. Upgrades, payment details and cancellation are in Settings > Billing. Kayo cannot change plans or see card details.`,
+  },
+  {
+    id: 'analytics',
+    title: 'Analytics and Intelligence',
+    keywords: ['analytics', 'views', 'likes', 'stats', 'performance', 'engagement', 'intelligence', 'insights', 'best time', 'results'],
+    body: `Analytics shows what is published, waiting and failed, plus an activity log. Results (views, likes, comments, shares) come from TikTok after posts are published and synced, so new posts take time to show numbers. Intelligence (Pro and up) shows the best format, topic and posting time once enough published posts have results.`,
+  },
+  {
+    id: 'support',
+    title: 'Getting a person',
+    keywords: ['human', 'person', 'support', 'contact', 'help', 'email', 'talk', 'agent', 'refund', 'bug', 'complaint'],
+    body: `Kayo can send this conversation to the Oyinca team with the user's OK ("Contact support"); the team replies by email. The user can also email hello@oyinca.com directly.`,
+  },
+];
+
+/** The sections worth sending for this question: always the overview, then the best keyword matches. */
+export function selectKnowledge(question: string, pagePath?: string | null, max = 3): KnowledgeSection[] {
+  const text = `${question} ${pagePath ?? ''}`.toLowerCase();
+  const pageHints: Record<string, string> = {
+    '/dashboard/integrations': 'connect', '/dashboard/media': 'upload', '/dashboard/approval-queue': 'review',
+    '/dashboard/scheduled': 'publish', '/dashboard/published': 'publish', '/dashboard/engine': 'autopilot',
+    '/dashboard/analytics': 'analytics', '/dashboard/intelligence': 'analytics', '/dashboard/calendar': 'publish',
+  };
+  const scored = KAYO_KNOWLEDGE.filter((s) => s.id !== 'overview').map((s) => {
+    let score = s.keywords.reduce((n, k) => n + (text.includes(k) ? (k.includes(' ') ? 2 : 1) : 0), 0);
+    if (pagePath && pageHints[pagePath] === s.id) score += 1;
+    return { s, score };
+  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, max).map((x) => x.s);
+  const overview = KAYO_KNOWLEDGE.find((s) => s.id === 'overview')!;
+  return [overview, ...scored];
+}
