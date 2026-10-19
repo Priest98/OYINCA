@@ -28,7 +28,12 @@ export class KayoContextService {
       this.prisma.user.findUnique({ where: { id: userId }, select: { onboardingCompleted: true } }).catch(() => null),
       this.prisma.businessBrain.findUnique({ where: { brandId }, select: { businessDescription: true } }).catch(() => null),
       this.prisma.amaiEngineConfig.findUnique({ where: { brandId }, select: { state: true, approvalMode: true } }).catch(() => null),
-      this.prisma.socialAccount.findMany({ where: { brandId, platform: Platform.TIKTOK } }).catch(() => []),
+      this.prisma.socialAccount.findMany({
+        where: { brandId, platform: Platform.TIKTOK },
+        // Only what health and capabilities need. refreshToken is read for its
+        // presence (deriveConnectionHealth); access tokens are never loaded.
+        select: { status: true, tokenExpiresAt: true, refreshToken: true, metadata: true, grantedScopes: true },
+      }).catch(() => []),
       this.counts(brandId),
       this.failedPosts(brandId),
       this.prisma.mediaAsset.findMany({

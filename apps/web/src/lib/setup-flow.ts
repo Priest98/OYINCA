@@ -126,3 +126,16 @@ export function connectionAttention(accounts: AccountHealth[]): { tone: 'error' 
   }
   return null;
 }
+
+/**
+ * Whether one connected account needs the user to reconnect it now or soon.
+ * Used by the Accounts page so its Reconnect button is visible (not tucked in
+ * a menu) whenever Kayo or a warning tells the user to reconnect.
+ */
+export function accountNeedsReconnect(account: { needsReauth?: boolean; status?: string; health?: string } | null | undefined): boolean {
+  if (!account) return false;
+  return !!account.needsReauth
+    || account.status === 'EXPIRED'
+    || account.health === 'REAUTH_REQUIRED'
+    || account.health === 'EXPIRING_SOON';
+}

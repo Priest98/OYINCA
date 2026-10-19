@@ -181,12 +181,19 @@ const SETTINGS_TABS: { id: SettingsTabId; label: string; icon: React.ElementType
   { id: 'help', label: 'Help', icon: LifeBuoy },
 ];
 
+const isSettingsTab = (value: string | null): value is SettingsTabId => !!value && SETTINGS_TABS.some((tab) => tab.id === value);
+
 export default function SettingsPage() {
   const searchParams = useSearchParams();
-  const initialTab = (searchParams.get('tab') as any) || 'publishing';
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(
-    ['publishing', 'brain', 'billing', 'profile', 'help'].includes(initialTab) ? initialTab : 'publishing',
-  );
+  const tabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(isSettingsTab(tabParam) ? tabParam : 'publishing');
+  // Links to ?tab=… (Kayo's actions, "Upgrade to Pro") arrive while this page
+  // is already mounted, so follow the address, not just its first value.
+  const [seenTabParam, setSeenTabParam] = useState(tabParam);
+  if (tabParam !== seenTabParam) {
+    setSeenTabParam(tabParam);
+    if (isSettingsTab(tabParam)) setActiveTab(tabParam);
+  }
   const onboarding = useOnboarding();
 
   const [billing, setBilling] = useState<BillingSummary | null>(null);

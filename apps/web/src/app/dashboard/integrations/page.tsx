@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { InstagramLogo, TikTokLogo } from '@/components/icons/platform-logos';
 import SectionHeader from '@/components/ui/SectionHeader';
 import {
+  AlertTriangle,
   CheckCircle2,
   MoreVertical,
   RefreshCw,
@@ -18,7 +19,7 @@ import {
 } from 'lucide-react';
 import { API_BASE, apiFetch, getBrandId, isAuthenticated } from '@/lib/api';
 import { capture } from '@/lib/posthog';
-import { SETUP_RETURN_KEY } from '@/lib/setup-flow';
+import { SETUP_RETURN_KEY, accountNeedsReconnect } from '@/lib/setup-flow';
 import PageStatus from '@/components/ui/PageStatus';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
 import StatCard from '@/components/ui/StatCard';
@@ -280,6 +281,8 @@ export default function ConnectedAccountsPage() {
   const instagramHandle = instagramAccounts[0]?.handle || localInstagram?.handle || '@creator';
 
   const isTikTokConnected = tiktokAccounts.length > 0;
+  // Shown as a visible button (not only inside Manage) so "Reconnect" from Kayo or a warning is one tap away.
+  const tiktokNeedsReconnect = accountNeedsReconnect(tiktokAccounts[0]);
   const tiktokHandle = tiktokAccounts[0]?.handle || localTikTok?.handle || '@creator';
   const connectionLabel = (account?: ConnectedAccount) => {
     if (account?.needsReauth || account?.status === 'EXPIRED') return 'Reconnect required';
@@ -469,7 +472,19 @@ export default function ConnectedAccountsPage() {
               </div>
 
               {isTikTokConnected ? (
-                <div className="relative">
+                <div className="relative flex items-center gap-2">
+                  {tiktokNeedsReconnect && (
+                    <button
+                      type="button"
+                      data-testid="tiktok-reconnect"
+                      onClick={() => handleConnect('tiktok')}
+                      aria-label="Reconnect TikTok"
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm btn-gold-cta touch-target whitespace-nowrap"
+                    >
+                      <span className="sm:hidden">Reconnect</span>
+                      <span className="hidden sm:inline">Reconnect TikTok</span>
+                    </button>
+                  )}
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -551,8 +566,8 @@ export default function ConnectedAccountsPage() {
             {isTikTokConnected ? (
               <div className="surface-tile p-3.5 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center space-x-1.5 font-bold text-[var(--accent-success)]">
-                    <CheckCircle2 className="h-4 w-4" />
+                  <span className={`flex items-center space-x-1.5 font-bold ${tiktokNeedsReconnect ? 'text-[var(--accent-warning)]' : 'text-[var(--accent-success)]'}`}>
+                    {tiktokNeedsReconnect ? <AlertTriangle className="h-4 w-4" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
                     <span>{connectionLabel(tiktokAccounts[0])}</span>
                   </span>
                   <span className="font-bold truncate max-w-[140px]" style={{ color: 'var(--text-primary)' }}>{tiktokHandle}</span>

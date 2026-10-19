@@ -54,16 +54,17 @@ A carousel combines 2 to 5 photos into one post. TikTok does not allow mixing ph
     id: 'review',
     title: 'Reviewing and approving drafts',
     keywords: ['approve', 'approval', 'draft', 'review', 'caption', 'hashtag', 'edit', 'reject', 'queue', 'privacy', 'who can view', 'comment', 'duet', 'stitch', 'branded', 'disclosure'],
-    body: `Drafts wait in the Approval queue. The user can edit the caption, hashtags, date and time, then approve. For TikTok they also choose who can view the post and which interactions to allow (TikTok decides which options exist for their account), and declare promotional content if it applies. Approve keeps the suggested time; Publish now sends it straight away.
-Before a post leaves the queue, Oyinca checks it has a caption, media and a working TikTok connection; if not, it explains what is missing and the post stays in the queue. Rejecting removes the draft.`,
+    body: `Drafts wait in the Approval queue. Each draft has "Approve", which schedules it at the suggested time, and "Reject", which removes it. To change it first, press "Edit": change the caption, hashtags, date or time, then press "Schedule" to post at that time or "Share" to send it to TikTok straight away; "Save changes" keeps the edit without approving. For TikTok the user also chooses who can view the post and which interactions to allow (TikTok decides which options exist for their account), and declares promotional content if it applies.
+Before a post leaves the queue, Oyinca checks it has a caption, media and a working TikTok connection; if not, it explains what is missing and the post stays in the queue.`,
   },
   {
     id: 'publish',
     title: 'Scheduling and publishing to TikTok',
-    keywords: ['publish', 'posted', 'post', 'schedule', 'scheduled', 'live', 'inbox', 'notification', 'only me', 'private', 'public', 'visible', 'direct', 'failed', 'fail', 'error', 'retry', 'not showing', 'missing'],
+    keywords: ['publish', 'posted', 'post', 'schedule', 'scheduled', 'live', 'move', 'reschedule', 'calendar', 'change time', 'another day', 'inbox', 'notification', 'only me', 'private', 'public', 'visible', 'direct', 'failed', 'fail', 'error', 'retry', 'not showing', 'missing'],
     body: `Approved posts go to Scheduled and are sent at their time. How TikTok receives them depends on the account's capabilities in the status snapshot:
 - Inbox upload: Oyinca sends the video to the user's TikTok inbox; the post is not live until they open the TikTok notification and finish posting there. "Sent to TikTok" is not the same as posted.
 - Direct Post: Oyinca posts it for them. While TikTok is still reviewing Oyinca, Direct Post can only post as "Only me" (private).
+To move a post: on the Calendar, drag a scheduled post or draft to another day (it keeps its time), or click it to edit the caption, hashtags or time.
 If publishing fails, the post appears under "didn't publish" on Home and Published with the reason, and Retry or Delete. Some errors are temporary and Oyinca retries on its own. Before retrying a post the user should check TikTok in case it went live anyway; retrying blindly can create a duplicate.`,
   },
   {
@@ -76,7 +77,7 @@ If publishing fails, the post appears under "didn't publish" on Home and Publish
     id: 'brain',
     title: 'Business Brain and caption quality',
     keywords: ['brain', 'voice', 'tone', 'caption quality', 'generic', 'sound like', 'audience', 'brand', 'persona', 'samples', 'hashtags count', 'emoji'],
-    body: `Settings > Business Brain holds what the business does, the audience, voice, themes, words to avoid, sample captions and hashtag count. Every new caption uses it. Sample captions help most with matching the user's voice. Oyinca also learns from edits, approvals and rejections; Settings shows what it learned and lets the user remove items.`,
+    body: `Settings > Business Brain has these fields on every plan: "What does your business do?", "Who's your target audience?", "Brand voice", "Brand personality", "Never mention", "Never use these words or phrases", "Content pillars", "Hashtag count", "Emojis" and "Call-to-action style". "Sample posts", "Current goals", "Competitive context" and "Competitors" are Pro and up (locked on Free). Every new caption uses the Brain. To make captions sound like the user: on Pro and up, paste 2 or 3 of their best captions into "Sample posts"; on Free, describe it in "Brand voice". Oyinca also learns from edits, approvals and rejections; Settings shows what it learned and lets the user remove items.`,
   },
   {
     id: 'billing',

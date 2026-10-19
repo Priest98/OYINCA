@@ -185,6 +185,14 @@ export default function KayoHelp() {
     }
   };
 
+  // On phones the panel covers the whole screen, so following an action would
+  // load the new page out of sight. Close it there; on wider screens the side
+  // panel stays open beside the page so Kayo can keep guiding.
+  const onAction = (id: string) => {
+    capture('kayo_action', { id });
+    if (window.matchMedia('(max-width: 640px)').matches) setOpen(false);
+  };
+
   const suggestions = suggestionsFor(pathname);
 
   return (
@@ -270,7 +278,7 @@ export default function KayoHelp() {
                       <div className="kayo-actions">
                         {m.actions.map((a) => a.id === 'contact_support'
                           ? <button key={a.id} type="button" className="kayo-action" onClick={() => setConfirmSupport(true)} disabled={supportState !== 'idle'}>{a.label}</button>
-                          : <Link key={a.id} href={a.href || '/dashboard'} className="kayo-action" onClick={() => capture('kayo_action', { id: a.id })}>{a.label}</Link>)}
+                          : <Link key={a.id} href={a.href || '/dashboard'} className="kayo-action" onClick={() => onAction(a.id)}>{a.label}</Link>)}
                       </div>
                     )}
                   </div>
