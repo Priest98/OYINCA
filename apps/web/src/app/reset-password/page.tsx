@@ -80,7 +80,7 @@ function ResetPasswordContent() {
           </Link>
           <div>
             <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>
-              Reset Your Password
+              Choose a new password
             </h1>
             <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
               Enter your new password below to regain access to your account.

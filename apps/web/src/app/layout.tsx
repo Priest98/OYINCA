@@ -22,35 +22,27 @@ const playfairDisplay = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'Oyinca: Your AI Social Media Manager',
-  description: 'Oyinca is your AI Social Media Manager, powered by Turaab Technology. Give it your content and Oyinca creates, plans, schedules and publishes your TikTok content.',
+  metadataBase: new URL('https://oyinca.com'),
+  title: { default: 'Oyinca: AI social media manager', template: '%s · Oyinca' },
+  description: 'Upload a photo or video and Oyinca writes the caption and hashtags, suggests a posting time and schedules it after you approve. Start free.',
+  applicationName: 'Oyinca',
   icons: {
     icon: '/icon.svg',
     shortcut: '/icon.svg',
     apple: '/apple-icon.png',
   },
   openGraph: {
-    title: 'Oyinca: Your AI Social Media Manager',
-    description: 'Give Oyinca your content. It creates, plans, schedules and publishes your TikTok content while you focus on your business.',
-    // Production domain migrated from amai.codes to oyinca.com (the
-    // brand-matching domain, purchased after the Oyinca rebrand). amai.codes
-    // is kept configured as a redirect to this domain in Vercel's project
-    // domain settings rather than removed, so old links/bookmarks still
-    // resolve -- but every URL Oyinca itself generates should point at
-    // oyinca.com, since a stale or inconsistent domain reference is exactly
-    // what a TikTok reviewer or link-preview crawler would flag.
-    url: 'https://oyinca.com',
+    title: 'Oyinca: AI social media manager',
+    description: 'Upload a photo or video and Oyinca writes the caption and hashtags, suggests a posting time and schedules it after you approve.',
+    url: '/',
     siteName: 'Oyinca',
-    images: [
-      {
-        url: 'https://oyinca.com/app-icon.jpg',
-        width: 1024,
-        height: 1024,
-        alt: 'Oyinca Icon',
-      },
-    ],
+    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: 'Oyinca: your content, handled. Kayo, the Oyinca character, beside the headline.' }],
     locale: 'en_US',
     type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    images: ['/og.jpg'],
   },
 };
 
@@ -75,7 +67,7 @@ export default function RootLayout({
         */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('marketing_os_theme');document.documentElement.classList.add(t==='light'?'light':'dark');}catch(e){document.documentElement.classList.add('dark');}`,
+            __html: `try{var t=localStorage.getItem('marketing_os_theme');document.documentElement.classList.add(t==='dark'?'dark':'light');}catch(e){document.documentElement.classList.add('light');}`,
           }}
         />
       </head>

@@ -7,6 +7,8 @@ import { getAgencyApprovalQueue, AgencyQueuePost } from '@/lib/agency';
 import { setActiveClientId } from '@/lib/api';
 import AgencyUpgradePrompt from '@/components/dashboard/AgencyUpgradePrompt';
 import RetryPanel from '@/components/ui/RetryPanel';
+import PageStatus from '@/components/ui/PageStatus';
+import SectionHeader from '@/components/ui/SectionHeader';
 
 /**
  * Portfolio approval queue: everything awaiting review across every client,
@@ -39,7 +41,7 @@ export default function AgencyApprovalsPage() {
         if (err?.status === 403) {
           setNeedsUpgrade(true);
         } else {
-          setError("Couldn't load the approval queue. Try again.");
+          setError("Couldn't load the approval queue.");
         }
       })
       .finally(() => setLoading(false));
@@ -68,25 +70,20 @@ export default function AgencyApprovalsPage() {
     router.push('/dashboard/approval-queue');
   };
 
-  if (loading) return <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading approvals…</div>;
+  if (loading) return <PageStatus className="space-y-6" title="All approvals" subtitle="Posts awaiting approval across your clients." />;
   if (needsUpgrade) {
     return (
       <AgencyUpgradePrompt
-        title="All Approvals"
+        title="All approvals"
         description="Reviewing every client's approval queue in one place is part of the Agency plan. Upgrade to triage posts across your whole portfolio."
       />
     );
   }
-  if (error) return <RetryPanel message={error} onRetry={() => setRetry((value) => value + 1)} label="Retry approvals" />;
+  if (error) return <PageStatus className="space-y-6" title="All approvals" subtitle="Posts awaiting approval across your clients." error={error} onRetry={() => setRetry((value) => value + 1)} retryLabel="Retry approvals" />;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Approvals</h1>
-        <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-          {posts.length} post{posts.length === 1 ? '' : 's'} awaiting approval across your clients.
-        </p>
-      </div>
+      <SectionHeader title="All approvals" subtitle={<>{posts.length} post{posts.length === 1 ? '' : 's'} awaiting approval across your clients.</>} />
 
       {clients.length > 1 && (
         <div className="surface-tile p-1.5 flex gap-1.5 overflow-x-auto scrollbar-none" role="tablist" aria-label="Filter by client">

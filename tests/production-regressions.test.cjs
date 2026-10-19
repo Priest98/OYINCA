@@ -532,7 +532,7 @@ test('dashboard startup uses one guarded bootstrap and defers secondary data', (
   const controller = fs.readFileSync(path.join(root, 'apps/api/src/dashboard/dashboard.controller.ts'), 'utf8');
   const service = fs.readFileSync(path.join(root, 'apps/api/src/dashboard/dashboard.service.ts'), 'utf8');
   const page = fs.readFileSync(path.join(root, 'apps/web/src/app/dashboard/page.tsx'), 'utf8');
-  const layout = fs.readFileSync(path.join(root, 'apps/web/src/app/dashboard/layout.tsx'), 'utf8');
+  const layout = fs.readFileSync(path.join(root, 'apps/web/src/app/dashboard/DashboardShell.tsx'), 'utf8');
   const provider = fs.readFileSync(path.join(root, 'apps/web/src/lib/DashboardDataContext.tsx'), 'utf8');
 
   assert.match(controller, /@UseGuards\(JwtAuthGuard, BrandAccessGuard\)/);

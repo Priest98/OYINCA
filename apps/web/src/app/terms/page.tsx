@@ -1,31 +1,40 @@
+import type { Metadata } from 'next';
+import { socialPreview } from '@/lib/social-preview';
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
 
 const CONTACT_EMAIL = 'hello@oyinca.com';
 const LAST_UPDATED = 'July 30, 2026';
 
+export const metadata: Metadata = {
+  title: 'Terms of Service',
+  description: 'The terms that govern your use of Oyinca, the AI social media manager.',
+  alternates: { canonical: '/terms' },
+  ...socialPreview('Terms of Service', 'The terms that govern your use of Oyinca, the AI social media manager.', '/terms'),
+};
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-bold text-white">{title}</h2>
-      <div className="text-sm text-zinc-400 leading-relaxed space-y-3">{children}</div>
+      <h2 className="text-lg font-semibold text-[var(--text-primary)]">{title}</h2>
+      <div className="text-[15px] text-[var(--text-secondary)] leading-relaxed space-y-3">{children}</div>
     </section>
   );
 }
 
 export default function TermsOfService() {
   return (
-    <div className="min-h-screen bg-[#09090b] text-white p-8 max-w-4xl mx-auto space-y-8 font-sans pb-24">
+    <div className="min-h-screen max-w-3xl mx-auto px-6 py-12 sm:px-8 space-y-8 pb-24 text-[var(--text-primary)]">
       <div>
         <Link href="/" className="inline-block mb-6">
           <Logo className="h-9" />
         </Link>
-        <Link href="/login" className="text-xs text-blue-400 hover:underline">← Back to Oyinca</Link>
-        <h1 className="text-3xl font-bold mt-4">Oyinca Terms of Service</h1>
-        <p className="text-xs text-zinc-500 mt-2">Last updated: {LAST_UPDATED}</p>
+        <Link href="/" className="block text-sm text-[var(--accent-primary)] underline-offset-4 hover:underline">← Back to Oyinca</Link>
+        <h1 className="text-4xl font-medium tracking-tight mt-4" style={{ fontFamily: 'var(--font-display)' }}>Oyinca Terms of Service</h1>
+        <p className="text-xs text-[var(--text-muted)] mt-2">Last updated: {LAST_UPDATED}</p>
       </div>
 
-      <p className="text-sm text-zinc-300 leading-relaxed">
+      <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
         These Terms of Service ("Terms") govern your use of Oyinca, an AI-powered content
         scheduling and publishing tool provided by Turaab Technology. By creating an account or
         otherwise using Oyinca, you agree to these Terms.
@@ -78,10 +87,10 @@ export default function TermsOfService() {
       </Section>
 
       <Section title="11. Contact Us">
-        <p>Questions about these Terms? Email <a href={`mailto:${CONTACT_EMAIL}`} className="text-blue-400 hover:underline">{CONTACT_EMAIL}</a>.</p>
+        <p>Questions about these Terms? Email <a href={`mailto:${CONTACT_EMAIL}`} className="text-[var(--accent-primary)] underline underline-offset-4">{CONTACT_EMAIL}</a>.</p>
       </Section>
 
-      <p className="text-xs text-zinc-600 pt-4 border-t border-zinc-800">
+      <p className="text-xs text-[var(--text-muted)] pt-4 border-t border-[var(--border-subtle)]">
         © {new Date().getFullYear()} Turaab Technology. All rights reserved.
       </p>
     </div>

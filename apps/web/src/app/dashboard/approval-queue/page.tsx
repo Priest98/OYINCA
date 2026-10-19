@@ -7,6 +7,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { motion, AnimatePresence } from 'framer-motion';
 import { listItemExit, notice } from '@/lib/motion';
 import { apiFetch, brandFetch } from '@/lib/api';
+import RetryPanel from '@/components/ui/RetryPanel';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
 import { platformLabel } from '@/lib/platform';
@@ -26,6 +27,7 @@ import {
   Zap,
   Save,
   ListChecks,
+  X,
 } from 'lucide-react';
 
 interface QueuePost {
@@ -89,6 +91,7 @@ export default function ApprovalQueuePage() {
   const [editDate, setEditDate] = useState('');
   const [editTime, setEditTime] = useState('');
   const [message, setMessage] = useState('');
+  const [messageTone, setMessageTone] = useState<'success' | 'warning' | 'error'>('success');
   const [loadError, setLoadError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -112,7 +115,7 @@ export default function ApprovalQueuePage() {
       const data = await brandFetch<QueuePost[]>('/posts?status=NEEDS_APPROVAL');
       setPosts(Array.isArray(data) ? data : []);
     } catch (e: any) {
-      setLoadError('Your review queue could not be loaded. Try again to see which posts need approval.');
+      setLoadError('Your review queue could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -141,7 +144,12 @@ export default function ApprovalQueuePage() {
     }
   });
 
-  const flash = (msg: string) => { setMessage(msg); setTimeout(() => setMessage(''), 3500); };
+  // Successes clear themselves; warnings and errors stay until dismissed so they can be read.
+  const flash = (msg: string, tone: 'success' | 'warning' | 'error' = 'success') => {
+    setMessage(msg);
+    setMessageTone(tone);
+    if (tone === 'success') setTimeout(() => setMessage((current) => (current === msg ? '' : current)), 3500);
+  };
 
   const accountFor = (platform: string) => accounts.find((a) => a.platform === platform);
 
@@ -218,7 +226,7 @@ export default function ApprovalQueuePage() {
       flash('Post rejected and removed from the queue.');
     } catch (e: any) {
       setPosts(snapshot);
-      flash(e.message || 'Could not reject this post.');
+      flash(e.message || 'Could not reject this post.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
     }
@@ -236,7 +244,7 @@ export default function ApprovalQueuePage() {
       flash('Post approved and scheduled for publishing.');
     } catch (e: any) {
       setPosts(snapshot);
-      flash(e.message || 'Could not approve this post.');
+      flash(e.message || 'Could not approve this post.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
     }
@@ -278,9 +286,9 @@ export default function ApprovalQueuePage() {
     try {
       const updated = await brandFetch<QueuePost>(`/posts/${id}`, { method: 'PATCH', body: JSON.stringify(buildEditBody()) });
       setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updated } : p)));
-      flash('✏️ Changes saved.');
+      flash('Changes saved.');
     } catch (e: any) {
-      flash(e.message || 'Could not save your changes.');
+      flash(e.message || 'Could not save your changes.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
     }
@@ -295,10 +303,10 @@ export default function ApprovalQueuePage() {
     try {
       await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, buildEditBody())) });
       rememberChoices(snapshot.find((p) => p.id === id), true);
-      flash('📅 Post scheduled. Check Scheduled Posts.');
+      flash('Post scheduled. Check Scheduled Posts.');
     } catch (e: any) {
       setPosts(snapshot);
-      flash(e.message || 'Could not schedule this post.');
+      flash(e.message || 'Could not schedule this post.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
     }
@@ -336,16 +344,16 @@ export default function ApprovalQueuePage() {
       rememberChoices(snapshot.find((p) => p.id === id), true);
       const reasons = (result.publishErrors || []).map((e) => `${e.platform}: ${e.error}`).join(' · ');
       if (result.status === 'PUBLISHED') {
-        flash('✅ Published. Live on the connected platform(s) now.');
+        flash('Published. Live on the connected platform(s) now.');
       } else if (result.status === 'FAILED') {
         // Every target exhausted its retries — a real, terminal failure.
-        flash(`Publishing failed. ${reasons || 'Check the connected account and try again.'}`);
+        flash(`Publishing failed. ${reasons || 'Check the connected account and try again.'}`, 'error');
       } else if (reasons) {
         // Hit a retriable error on this attempt (e.g. a transient platform
         // timeout) — the backend already reverted it to SCHEDULED and will
         // retry automatically on the next publish pass, this is not a fake
         // success message.
-        flash(`Hit a temporary issue and will retry automatically. ${reasons}`);
+        flash(`Hit a temporary issue and will retry automatically. ${reasons}`, 'warning');
       } else if (tiktokByPost[id]?.mode === 'inbox') {
         flash('Sent to TikTok. Open the TikTok inbox notification to finish posting.');
       } else {
@@ -357,7 +365,7 @@ export default function ApprovalQueuePage() {
       // left NEEDS_APPROVAL server-side -- restore it rather than leaving
       // the queue showing one fewer post than actually still needs review.
       setPosts(snapshot);
-      flash(e.message || 'Could not publish this post.');
+      flash(e.message || 'Could not publish this post.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null); setLiveProgress(null);
     }
@@ -410,7 +418,8 @@ export default function ApprovalQueuePage() {
     setSelected(new Set());
     flash(failures.length
       ? `Approved ${approved} of ${batch.length}. ${failures[0]}`
-      : `${approved} ${approved === 1 ? 'post' : 'posts'} approved and scheduled for publishing.`);
+      : `${approved} ${approved === 1 ? 'post' : 'posts'} approved and scheduled for publishing.`,
+      failures.length ? 'warning' : 'success');
   };
 
   return (
@@ -422,9 +431,9 @@ export default function ApprovalQueuePage() {
 
       <AnimatePresence>
       {message && (
-        <motion.div key="notice" role="status" {...notice} className="p-3.5 rounded-[var(--radius-lg)] border text-xs font-semibold flex justify-between items-center" style={{ backgroundColor: 'var(--accent-success-subtle)', borderColor: 'var(--accent-success)', color: 'var(--accent-success)' }}>
-          <span>{message}</span>
-          <button aria-label="Dismiss message" onClick={() => setMessage('')} className="hover:opacity-70">✕</button>
+        <motion.div key="notice" role="status" {...notice} className="p-3.5 rounded-[var(--radius-lg)] border text-xs font-semibold flex justify-between items-center" style={{ backgroundColor: `var(--accent-${messageTone}-subtle)`, borderColor: `var(--accent-${messageTone})`, color: `var(--accent-${messageTone})` }}>
+          <span role={messageTone === 'error' ? 'alert' : undefined}>{message}</span>
+          <button type="button" aria-label="Dismiss message" onClick={() => setMessage('')} className="touch-target -my-2 -mr-2 inline-flex items-center justify-center hover:opacity-70"><X className="h-4 w-4" aria-hidden="true" /></button>
         </motion.div>
       )}
       </AnimatePresence>
@@ -462,7 +471,7 @@ export default function ApprovalQueuePage() {
       {INSTAGRAM_ENABLED && activeTab === 'replies' ? (
         <PendingRepliesList />
       ) : loadError ? (
-        <div role="alert" className="py-8 space-y-4"><p>{loadError}</p><button className="btn-secondary touch-target px-4" onClick={() => { setLoading(true); void loadPosts(); }}>Retry queue</button></div>
+        <RetryPanel message={loadError} onRetry={() => { setLoading(true); void loadPosts(); }} label="Retry queue" />
       ) : loading ? (
         <div className="py-16 flex items-center justify-center text-xs" style={{ color: 'var(--text-secondary)' }}>
           <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…
@@ -716,7 +725,7 @@ export default function ApprovalQueuePage() {
                           onClick={() => handlePublishNow(post.id)}
                           disabled={isBusy || !!blockedReason}
                           title={blockedReason || undefined}
-                          className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition flex items-center space-x-1.5 shadow-md btn-emerald-cta disabled:opacity-50"
+                          className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent-success)] hover:bg-[var(--accent-success)]/90 text-white transition flex items-center space-x-1.5 shadow-md btn-emerald-cta disabled:opacity-50"
                         >
                           {isBusy && busyAction === 'publish' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
                           <span>Share</span>

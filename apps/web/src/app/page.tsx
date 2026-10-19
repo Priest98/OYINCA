@@ -51,7 +51,7 @@ const DESCRIPTION =
   'Upload a video and Oyinca writes the caption and hashtags, suggests a posting time and posts to TikTok after you approve it. Start free, no card needed.';
 
 export const metadata: Metadata = {
-  title: TITLE,
+  title: { absolute: TITLE },
   description: DESCRIPTION,
   keywords: [
     'AI social media manager',
@@ -66,7 +66,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: 'https://oyinca.com',
     siteName: 'Oyinca',
-    images: [{ url: 'https://oyinca.com/app-icon.jpg', width: 1024, height: 1024, alt: 'Oyinca' }],
+    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: 'Oyinca: your content, handled. Kayo, the Oyinca character, beside the headline.' }],
     locale: 'en_US',
     type: 'website',
   },
@@ -74,7 +74,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: TITLE,
     description: DESCRIPTION,
-    images: ['https://oyinca.com/app-icon.jpg'],
+    images: ['/og.jpg'],
   },
   alternates: { canonical: 'https://oyinca.com' },
 };

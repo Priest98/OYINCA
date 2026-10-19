@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch, brandFetch, getCurrentUser, logout } from '@/lib/api';
+import PageStatus from '@/components/ui/PageStatus';
+import SectionHeader from '@/components/ui/SectionHeader';
 import { getBillingSummary, startCheckout, openBillingPortal, devSetPlan, formatBytes, getPlans, BillingSummary, PlanPricing, PlanTier as BillingPlanTier } from '@/lib/billing';
 import { detectCurrency, formatPrice, CURRENCY_SYMBOLS, type Currency } from '@/lib/currency';
 import UsageBar from '@/components/billing/UsageBar';
@@ -437,11 +439,19 @@ export default function SettingsPage() {
     }
   };
 
-  if (loadError) return <section className="p-6 space-y-4"><h1 className="text-h1">Settings</h1><p role="alert">Your settings could not be loaded. No saved brand details have been changed.</p><button className="btn-secondary touch-target px-4" onClick={() => setRetrySettings((value) => value + 1)}>Retry settings</button></section>;
-
-  if (loading) {
-    return <div className="p-10 text-center text-xs" style={{ color: 'var(--text-secondary)' }}>Loading settings…</div>;
+  if (loadError || loading) {
+    return (
+      <PageStatus
+        className="page-shell space-y-6"
+        title="Settings"
+        subtitle="Your brand knowledge, plan, profile and help."
+        error={loadError ? 'Your settings could not be loaded. No saved brand details have been changed.' : null}
+        onRetry={() => setRetrySettings((value) => value + 1)}
+        retryLabel="Retry settings"
+      />
+    );
   }
+
 
   // page-shell caps the measure at 960px (up from max-w-4xl / 896px) so
   // large monitors get a bit more usable width without the content
@@ -450,10 +460,7 @@ export default function SettingsPage() {
   // so it isn't duplicated here.
   return (
     <div className="page-shell space-y-6">
-      <div>
-        <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Settings</h1>
-        <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>Your brand knowledge, plan, profile and help.</p>
-      </div>
+      <SectionHeader title="Settings" subtitle="Your brand knowledge, plan, profile and help." />
 
       <AnimatePresence>
         {message && (

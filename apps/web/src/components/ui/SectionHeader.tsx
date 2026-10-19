@@ -2,7 +2,7 @@ import React from "react";
 
 interface SectionHeaderProps {
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   badge?: React.ReactNode;
   action?: React.ReactNode;
 }

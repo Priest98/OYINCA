@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Search, Plus, ArrowRight } from 'lucide-react';
 import { getPortfolio, createClient, Portfolio, PortfolioClient, HEALTH_META, healthColor, expiryLabel } from '@/lib/agency';
 import { setActiveClientId } from '@/lib/api';
+import SectionHeader from '@/components/ui/SectionHeader';
 import AgencyUpgradePrompt from '@/components/dashboard/AgencyUpgradePrompt';
 import Modal from '@/components/ui/Modal';
 import RetryPanel from '@/components/ui/RetryPanel';
+import PageStatus from '@/components/ui/PageStatus';
 
 /**
  * Client management. Search, triage and open a client, or add a new one.
@@ -156,7 +158,7 @@ export default function ClientsPage() {
         if (err?.status === 403) {
           setNeedsUpgrade(true);
         } else {
-          setError("Couldn't load your clients. Try again.");
+          setError("Couldn't load your clients.");
         }
       })
       .finally(() => setLoading(false));
@@ -180,7 +182,7 @@ export default function ClientsPage() {
   };
 
   if (loading) {
-    return <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading clients…</div>;
+    return <PageStatus className="space-y-6" title="Clients" subtitle="Your client workspaces." />;
   }
   if (needsUpgrade) {
     return (
@@ -191,19 +193,16 @@ export default function ClientsPage() {
     );
   }
   if (error) {
-    return <RetryPanel message={error} onRetry={load} label="Retry clients" />;
+    return <PageStatus className="space-y-6" title="Clients" subtitle="Your client workspaces." error={error} onRetry={load} retryLabel="Retry clients" />;
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Clients</h1>
-          <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-            {portfolio?.clientCount ?? 0} client{portfolio?.clientCount === 1 ? '' : 's'} in this workspace.
-          </p>
-        </div>
-        <button
+      <SectionHeader
+        title="Clients"
+        subtitle={<>{portfolio?.clientCount ?? 0} client{portfolio?.clientCount === 1 ? '' : 's'} in this workspace.</>}
+        action={
+          <button
           type="button"
           onClick={() => setAdding(true)}
           className="btn-primary-gradient px-5 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold flex items-center gap-2 touch-target"
@@ -211,7 +210,8 @@ export default function ClientsPage() {
           <Plus className="h-4 w-4" />
           <span>Add client</span>
         </button>
-      </div>
+        }
+      />
 
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">

@@ -6,7 +6,9 @@ import Modal from '@/components/ui/Modal';
 import { motion, AnimatePresence } from 'framer-motion';
 import GlassmorphicToggle from '@/components/ui/GlassmorphicToggle';
 import EngineWorkflowVisualization from '@/components/engine/EngineWorkflowVisualization';
+import PageStatus from '@/components/ui/PageStatus';
 import { brandFetch } from '@/lib/api';
+import SectionHeader from '@/components/ui/SectionHeader';
 import { useEngineEvents, EngineEvent } from '@/lib/useEngineEvents';
 import ControlCenter from '@/components/engine/ControlCenter';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
@@ -200,18 +202,23 @@ export default function AmaiEnginePage() {
     }
   };
 
-  if (loading || loadError || !config) return <section className="max-w-6xl mx-auto p-6 space-y-4" aria-busy={loading}><h1 className="text-h1">Oyinca Autopilot</h1><p role={loadError ? 'alert' : 'status'}>{loadError ? 'Publishing status could not be loaded. No settings have been changed.' : 'Loading publishing controls…'}</p>{loadError && <button className="btn-secondary touch-target px-4" onClick={() => void load()}>Retry status</button>}</section>;
+  if (loading || loadError || !config) {
+    return (
+      <PageStatus
+        title="Oyinca Autopilot"
+        subtitle="Control how Oyinca prepares, reviews and publishes your content."
+        error={!loading ? 'Publishing status could not be loaded. No settings have been changed.' : null}
+        onRetry={() => void load()}
+        retryLabel="Retry status"
+      />
+    );
+  }
 
   const isActive = config?.state === 'ACTIVE';
 
   return (
     <div className="oy-engine-console space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
-      <div>
-        <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Oyinca Autopilot</h1>
-        <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-          Control how Oyinca prepares, reviews and publishes your content.
-        </p>
-      </div>
+      <SectionHeader title="Oyinca Autopilot" subtitle="Control how Oyinca prepares, reviews and publishes your content." />
 
       {/* Live pipeline + subsystem health. Placed directly under the
           heading because "is Oyinca working right now" is the first question
@@ -248,7 +255,7 @@ export default function AmaiEnginePage() {
             className="h-10 w-10 rounded-[var(--radius-md)] flex items-center justify-center shrink-0"
             style={{ backgroundColor: isActive ? 'rgba(0,230,118,0.12)' : 'rgba(255,255,255,0.06)' }}
           >
-            {isActive ? <Zap className="h-5 w-5 text-emerald-400" /> : <Pause className="h-5 w-5 text-slate-400" />}
+            {isActive ? <Zap className="h-5 w-5 text-[var(--accent-success)]" /> : <Pause className="h-5 w-5 text-slate-400" />}
           </div>
           <div>
             <p className="text-caption">Workflow status</p>
@@ -280,7 +287,7 @@ export default function AmaiEnginePage() {
             aria-pressed={config?.approvalMode === 'MANUAL'}
             onClick={() => setApprovalMode('MANUAL')}
             className={`flex flex-col p-4 rounded-xl border text-left transition touch-target ${
-              config?.approvalMode === 'MANUAL' ? 'border-emerald-500/60 bg-emerald-500/10' : ''
+              config?.approvalMode === 'MANUAL' ? 'border-[var(--accent-success)]/60 bg-[var(--accent-success)]/10' : ''
             }`}
             style={{ backgroundColor: config?.approvalMode === 'MANUAL' ? undefined : 'var(--bg-surface-raised)', borderColor: config?.approvalMode === 'MANUAL' ? undefined : 'var(--card-border)' }}
           >
@@ -298,7 +305,7 @@ export default function AmaiEnginePage() {
             aria-pressed={config?.approvalMode === 'AUTO'}
             onClick={() => setApprovalMode('AUTO')}
             className={`flex flex-col p-4 rounded-xl border text-left transition touch-target ${
-              config?.approvalMode === 'AUTO' ? 'border-amber-500/60 bg-amber-500/10' : ''
+              config?.approvalMode === 'AUTO' ? 'border-[var(--accent-warning)]/60 bg-[var(--accent-warning)]/10' : ''
             } ${autopilotLocked ? 'opacity-70' : ''}`}
             style={{ backgroundColor: config?.approvalMode === 'AUTO' ? undefined : 'var(--bg-surface-raised)', borderColor: config?.approvalMode === 'AUTO' ? undefined : 'var(--card-border)' }}
           >
@@ -319,7 +326,7 @@ export default function AmaiEnginePage() {
             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               {autopilotLocked
                 ? 'Hands-off scheduling and publishing. Upgrade to Pro to unlock.'
-                : 'I create, schedule and publish according to your rules. TikTok posts wait for your one-tap OK.'}
+                : 'Oyinca creates, schedules and publishes according to your rules. TikTok posts wait for your one-tap OK.'}
             </p>
           </button>
         </div>

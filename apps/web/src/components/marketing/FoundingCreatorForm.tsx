@@ -271,7 +271,7 @@ export function FoundingCreatorForm() {
     <div className="w-full max-w-2xl mx-auto text-left space-y-8 sm:space-y-10">
       {/* Subtle Step Progress Header */}
       <div className="flex items-center justify-between border-b pb-4" style={{ borderColor: 'var(--lp-border)' }}>
-        <div className="text-xs font-mono font-bold tracking-widest text-[#7FB0DB]">
+        <div className="text-xs font-bold tracking-widest text-[var(--lp-cyan)]">
           0{currentStep} / 0{totalSteps}
         </div>
         <div className="flex items-center gap-1.5">
@@ -303,19 +303,19 @@ export function FoundingCreatorForm() {
         {currentStep === 1 && (
           <div className="space-y-6 animate-fadeIn">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#7FB0DB]">
+              <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
                 01 / ABOUT YOU
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
-                Creator Information
+                Creator information
               </h2>
             </div>
 
             <div className="space-y-5 pt-2">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
-                    Full Name *
+                  <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
+                    Full name *
                   </label>
                   <input
                     type="text"
@@ -330,8 +330,8 @@ export function FoundingCreatorForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
-                    Email Address *
+                  <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
+                    Email address *
                   </label>
                   <input
                     type="email"
@@ -348,7 +348,7 @@ export function FoundingCreatorForm() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
+                  <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
                     Country *
                   </label>
                   <select
@@ -358,7 +358,7 @@ export function FoundingCreatorForm() {
                     className="w-full px-4 py-4 rounded-2xl text-base outline-none cursor-pointer"
                     style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
                   >
-                    <option value="Nigeria">🇳🇬 Nigeria (Primary Market)</option>
+                    <option value="Nigeria">🇳🇬 Nigeria</option>
                     <option value="United States">🇺🇸 United States</option>
                     <option value="United Kingdom">🇬🇧 United Kingdom</option>
                     <option value="Canada">🇨🇦 Canada</option>
@@ -367,13 +367,13 @@ export function FoundingCreatorForm() {
                     <option value="Kenya">🇰🇪 Kenya</option>
                     <option value="United Arab Emirates">🇦🇪 United Arab Emirates</option>
                     <option value="Germany">🇩🇪 Germany</option>
-                    <option value="Other International">Other International</option>
+                    <option value="Other International">Other</option>
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
-                    Preferred Contact Channel *
+                  <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
+                    Preferred contact channel *
                   </label>
                   <select
                     name="preferredContact"
@@ -397,8 +397,8 @@ export function FoundingCreatorForm() {
         {currentStep === 2 && (
           <div className="space-y-6 animate-fadeIn">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#7FB0DB]">
-                02 / YOUR TIKTOK
+              <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
+                02 / Your TikTok
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
                 Your Channel Details
@@ -407,11 +407,11 @@ export function FoundingCreatorForm() {
 
             <div className="space-y-5 pt-2">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
-                  TikTok Username *
+                <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
+                  TikTok username *
                 </label>
                 <div className="relative">
-                  <span className="absolute left-4 top-4 text-sm font-mono text-slate-400">@</span>
+                  <span className="absolute left-4 top-4 text-sm text-[var(--lp-text-secondary)]">@</span>
                   <input
                     type="text"
                     name="tiktokUsername"
@@ -427,8 +427,8 @@ export function FoundingCreatorForm() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
-                    Follower Range *
+                  <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
+                    Follower range *
                   </label>
                   <select
                     name="followerRange"
@@ -448,8 +448,8 @@ export function FoundingCreatorForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
-                    Average Views *
+                  <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
+                    Average views *
                   </label>
                   <select
                     name="averageViews"
@@ -467,8 +467,8 @@ export function FoundingCreatorForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
-                    Posting Frequency *
+                  <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
+                    Posting frequency *
                   </label>
                   <select
                     name="postingFrequency"
@@ -487,8 +487,8 @@ export function FoundingCreatorForm() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
-                    Content Niche *
+                  <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
+                    Content niche *
                   </label>
                   <input
                     type="text"
@@ -503,8 +503,8 @@ export function FoundingCreatorForm() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider mb-2 text-slate-300">
-                    TikTok Accounts Managed *
+                  <label className="block text-sm font-semibold mb-2 text-[var(--lp-text-primary)]">
+                    TikTok accounts managed *
                   </label>
                   <select
                     name="accountsManagedCount"
@@ -527,8 +527,8 @@ export function FoundingCreatorForm() {
         {currentStep === 3 && (
           <div className="space-y-6 animate-fadeIn">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#7FB0DB]">
-                03 / YOUR CONTENT
+              <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
+                03 / Your content
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
                 What do you create?
@@ -547,7 +547,7 @@ export function FoundingCreatorForm() {
                   rows={3}
                   value={formData.contentType}
                   onChange={handleChange}
-                  placeholder="Describe your primary video style, themes, or creator focus..."
+                  placeholder="Your video style, themes or focus"
                   className="w-full p-4 rounded-2xl text-sm outline-none leading-relaxed"
                   style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
                 />
@@ -565,7 +565,7 @@ export function FoundingCreatorForm() {
                     required
                     value={formData.video1}
                     onChange={handleChange}
-                    placeholder="TikTok Video 1 Link *"
+                    placeholder="TikTok video link (required)"
                     className="w-full px-5 py-3.5 rounded-2xl text-sm outline-none"
                     style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
                   />
@@ -574,7 +574,7 @@ export function FoundingCreatorForm() {
                     name="video2"
                     value={formData.video2}
                     onChange={handleChange}
-                    placeholder="TikTok Video 2 Link (Optional)"
+                    placeholder="TikTok video link (optional)"
                     className="w-full px-5 py-3.5 rounded-2xl text-sm outline-none"
                     style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
                   />
@@ -583,7 +583,7 @@ export function FoundingCreatorForm() {
                     name="video3"
                     value={formData.video3}
                     onChange={handleChange}
-                    placeholder="TikTok Video 3 Link (Optional)"
+                    placeholder="TikTok video link (optional)"
                     className="w-full px-5 py-3.5 rounded-2xl text-sm outline-none"
                     style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
                   />
@@ -594,7 +594,7 @@ export function FoundingCreatorForm() {
                 <label className="block text-sm font-bold mb-1" style={{ color: 'var(--lp-text-primary)' }}>
                   What's the hardest part of keeping your TikTok running?
                 </label>
-                <p className="text-xs text-[#7FB0DB] font-mono mb-2">Select all that apply.</p>
+                <p className="text-xs text-[var(--lp-cyan)] mb-2">Select all that apply.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {HARD_PART_OPTIONS.map((opt) => {
                     const isSelected = formData.hardestParts.includes(opt);
@@ -606,13 +606,13 @@ export function FoundingCreatorForm() {
                         className="p-4 rounded-2xl text-left border transition-all flex items-center justify-between cursor-pointer"
                         style={{
                           background: isSelected ? 'var(--lp-cyan)' : 'var(--lp-bg-soft)',
-                          color: isSelected ? '#090D14' : 'var(--lp-text-primary)',
+                          color: isSelected ? 'var(--text-on-accent)' : 'var(--lp-text-primary)',
                           borderColor: isSelected ? 'var(--lp-cyan)' : 'var(--lp-border)',
                           fontWeight: isSelected ? 700 : 500,
                         }}
                       >
                         <span className="text-xs sm:text-sm">{opt}</span>
-                        {isSelected && <Check className="w-4 h-4 shrink-0 text-[#090D14]" />}
+                        {isSelected && <Check className="w-4 h-4 shrink-0 text-[var(--text-on-accent)]" />}
                       </button>
                     );
                   })}
@@ -623,7 +623,7 @@ export function FoundingCreatorForm() {
                     type="text"
                     value={formData.customHardestPart}
                     onChange={(e) => setFormData((prev) => ({ ...prev, customHardestPart: e.target.value }))}
-                    placeholder="Specify what is hardest for you..."
+                    placeholder="Specify what is hardest for you"
                     className="w-full px-5 py-3.5 rounded-2xl text-sm outline-none mt-2"
                     style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
                   />
@@ -637,7 +637,7 @@ export function FoundingCreatorForm() {
         {currentStep === 4 && (
           <div className="space-y-8 animate-fadeIn">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#7FB0DB]">
+              <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
                 04 / WHAT SHOULD OYINCA HANDLE?
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
@@ -651,7 +651,7 @@ export function FoundingCreatorForm() {
                 <h3 className="text-lg sm:text-xl font-bold" style={{ color: 'var(--lp-text-primary)' }}>
                   What takes up most of your time on TikTok?
                 </h3>
-                <p className="text-xs text-[#7FB0DB] font-mono mt-0.5">Select all that apply.</p>
+                <p className="text-xs text-[var(--lp-cyan)] mt-0.5">Select all that apply.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -665,13 +665,13 @@ export function FoundingCreatorForm() {
                       className="p-4 rounded-2xl text-left border transition-all flex items-center justify-between cursor-pointer"
                       style={{
                         background: isSelected ? 'var(--lp-cyan)' : 'var(--lp-bg-soft)',
-                        color: isSelected ? '#090D14' : 'var(--lp-text-primary)',
+                        color: isSelected ? 'var(--text-on-accent)' : 'var(--lp-text-primary)',
                         borderColor: isSelected ? 'var(--lp-cyan)' : 'var(--lp-border)',
                         fontWeight: isSelected ? 700 : 500,
                       }}
                     >
                       <span className="text-xs sm:text-sm">{opt}</span>
-                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[#090D14]" />}
+                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[var(--text-on-accent)]" />}
                     </button>
                   );
                 })}
@@ -682,7 +682,7 @@ export function FoundingCreatorForm() {
                   type="text"
                   value={formData.customTimePart}
                   onChange={(e) => setFormData((prev) => ({ ...prev, customTimePart: e.target.value }))}
-                  placeholder="Specify what takes up most of your time..."
+                  placeholder="Specify what takes up most of your time"
                   className="w-full px-5 py-3.5 rounded-2xl text-sm outline-none mt-2"
                   style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
                 />
@@ -695,7 +695,7 @@ export function FoundingCreatorForm() {
                 <h3 className="text-lg sm:text-xl font-bold" style={{ color: 'var(--lp-text-primary)' }}>
                   What would you love Oyinca to take off your plate?
                 </h3>
-                <p className="text-xs text-[#7FB0DB] font-mono mt-0.5">Select all that apply.</p>
+                <p className="text-xs text-[var(--lp-cyan)] mt-0.5">Select all that apply.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -709,13 +709,13 @@ export function FoundingCreatorForm() {
                       className="p-4 rounded-2xl text-left border transition-all flex items-center justify-between cursor-pointer"
                       style={{
                         background: isSelected ? 'var(--lp-cyan)' : 'var(--lp-bg-soft)',
-                        color: isSelected ? '#090D14' : 'var(--lp-text-primary)',
+                        color: isSelected ? 'var(--text-on-accent)' : 'var(--lp-text-primary)',
                         borderColor: isSelected ? 'var(--lp-cyan)' : 'var(--lp-border)',
                         fontWeight: isSelected ? 700 : 500,
                       }}
                     >
                       <span className="text-xs sm:text-sm">{opt}</span>
-                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[#090D14]" />}
+                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[var(--text-on-accent)]" />}
                     </button>
                   );
                 })}
@@ -728,7 +728,7 @@ export function FoundingCreatorForm() {
         {currentStep === 5 && (
           <div className="space-y-8 animate-fadeIn">
             <div>
-              <span className="text-xs font-mono uppercase tracking-widest text-[#7FB0DB]">
+              <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
                 05 / READY TO BUILD WITH US?
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
@@ -752,13 +752,13 @@ export function FoundingCreatorForm() {
                       className="p-4 rounded-2xl text-left border transition-all flex items-center justify-between cursor-pointer"
                       style={{
                         background: isSelected ? 'var(--lp-cyan)' : 'var(--lp-bg-soft)',
-                        color: isSelected ? '#090D14' : 'var(--lp-text-primary)',
+                        color: isSelected ? 'var(--text-on-accent)' : 'var(--lp-text-primary)',
                         borderColor: isSelected ? 'var(--lp-cyan)' : 'var(--lp-border)',
                         fontWeight: isSelected ? 700 : 500,
                       }}
                     >
                       <span className="text-xs sm:text-sm">{opt}</span>
-                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[#090D14]" />}
+                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[var(--text-on-accent)]" />}
                     </button>
                   );
                 })}
@@ -781,13 +781,13 @@ export function FoundingCreatorForm() {
                       className="p-4 rounded-2xl text-left border transition-all flex items-center justify-between cursor-pointer"
                       style={{
                         background: isSelected ? 'var(--lp-cyan)' : 'var(--lp-bg-soft)',
-                        color: isSelected ? '#090D14' : 'var(--lp-text-primary)',
+                        color: isSelected ? 'var(--text-on-accent)' : 'var(--lp-text-primary)',
                         borderColor: isSelected ? 'var(--lp-cyan)' : 'var(--lp-border)',
                         fontWeight: isSelected ? 700 : 500,
                       }}
                     >
                       <span className="text-xs sm:text-sm">{opt}</span>
-                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[#090D14]" />}
+                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[var(--text-on-accent)]" />}
                     </button>
                   );
                 })}
@@ -814,13 +814,13 @@ export function FoundingCreatorForm() {
                       className="p-4 rounded-2xl text-left border transition-all flex items-center justify-between cursor-pointer"
                       style={{
                         background: isSelected ? 'var(--lp-cyan)' : 'var(--lp-bg-soft)',
-                        color: isSelected ? '#090D14' : 'var(--lp-text-primary)',
+                        color: isSelected ? 'var(--text-on-accent)' : 'var(--lp-text-primary)',
                         borderColor: isSelected ? 'var(--lp-cyan)' : 'var(--lp-border)',
                         fontWeight: isSelected ? 700 : 500,
                       }}
                     >
                       <span className="text-xs sm:text-sm">{opt}</span>
-                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[#090D14]" />}
+                      {isSelected && <Check className="w-4 h-4 shrink-0 text-[var(--text-on-accent)]" />}
                     </button>
                   );
                 })}
@@ -835,10 +835,10 @@ export function FoundingCreatorForm() {
             <button
               type="button"
               onClick={handleBack}
-              className="px-6 py-3.5 rounded-full text-xs font-bold uppercase tracking-wider lp-btn-ghost transition-colors flex items-center gap-2"
+              className="ls-btn ls-btn-quiet"
             >
               <ArrowLeft className="w-4 h-4" />
-              BACK
+              Back
             </button>
           ) : (
             <div />
@@ -847,21 +847,21 @@ export function FoundingCreatorForm() {
           <button
             type="submit"
             disabled={loading}
-            className="px-8 py-4 rounded-full text-xs sm:text-sm font-bold uppercase tracking-wider lp-btn-primary transition-transform active:scale-95 flex items-center gap-2 ml-auto shadow-xl"
+            className="ls-btn ls-btn-primary ml-auto disabled:opacity-60"
           >
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                SUBMITTING...
+                Submitting…
               </>
             ) : currentStep < totalSteps ? (
               <>
-                CONTINUE
+                Continue
                 <ArrowRight className="w-4 h-4" />
               </>
             ) : (
               <>
-                SUBMIT APPLICATION →
+                Submit application
               </>
             )}
           </button>

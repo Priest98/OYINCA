@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/logo";
@@ -25,14 +25,6 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [checkingSession, setCheckingSession] = useState(true);
-  const film = useRef<HTMLVideoElement>(null);
-
-  // The background clip only moves for visitors who have not asked for reduced motion.
-  useEffect(() => {
-    const el = film.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    el.play().catch(() => {});
-  }, [checkingSession]);
 
   useEffect(() => {
     getSelectedPlan();
@@ -103,17 +95,11 @@ export default function RegisterPage() {
   };
 
   if (checkingSession) {
-    return <div className="min-h-screen w-full" style={{ backgroundColor: "#0E1210" }} />;
+    return <div className="min-h-screen w-full" style={{ backgroundColor: "var(--bg-base)" }} />;
   }
 
   return (
-    <div className="oy-auth-container" data-scene="film">
-      {/* the creator's clip, softly blurred and darkened behind the form */}
-      <div className="oy-auth-film" aria-hidden="true">
-        <video ref={film} muted loop playsInline preload="metadata" poster="/hero/oyinca-poster.jpg" tabIndex={-1}>
-          <source src="/hero/oyinca-loop.mp4" type="video/mp4" />
-        </video>
-      </div>
+    <div className="oy-auth-container">
       <PlanSelectionNotice />
 
       <div className="oy-auth-card">

@@ -100,7 +100,7 @@ export function ReferralShareCard({
           >
             {copied ? (
               <>
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <Check className="w-3.5 h-3.5 text-[var(--accent-success)]" />
                 Copied
               </>
             ) : (

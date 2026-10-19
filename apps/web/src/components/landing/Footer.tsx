@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Monogram } from "@/components/logo";
 
-export default function Footer() {
+export default function Footer({ onHome = true }: { onHome?: boolean } = {}) {
+  const p = onHome ? '' : '/';
   return (
     <footer className="ls-footer">
       <div className="ls-container">
@@ -18,10 +19,10 @@ export default function Footer() {
           <div>
             <h2>Product</h2>
             <ul>
-              <li><a href="#how-it-works">How it works</a></li>
-              <li><a href="#control">Approval</a></li>
-              <li><a href="#pricing">Pricing</a></li>
-              <li><a href="#faq">FAQ</a></li>
+              <li><a href={`${p}#how-it-works`}>How it works</a></li>
+              <li><a href={`${p}#control`}>Approval</a></li>
+              <li><a href={`${p}#pricing`}>Pricing</a></li>
+              <li><a href={`${p}#faq`}>FAQ</a></li>
             </ul>
           </div>
           <div>

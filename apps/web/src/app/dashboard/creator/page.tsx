@@ -7,8 +7,10 @@ import Link from 'next/link';
 import { getCreatorOverview, CreatorOverview, HEALTH_META, healthColor, createClient } from '@/lib/agency';
 import { getBillingSummary, BillingSummary } from '@/lib/billing';
 import { setActiveClientId } from '@/lib/api';
+import SectionHeader from '@/components/ui/SectionHeader';
 import Modal from '@/components/ui/Modal';
 import RetryPanel from '@/components/ui/RetryPanel';
+import PageStatus from '@/components/ui/PageStatus';
 
 /**
  * Inline "add second account" dialog -- deliberately NOT a link to
@@ -108,7 +110,7 @@ export default function CreatorCommandCenterPage() {
     setError(null);
     Promise.all([getCreatorOverview(), getBillingSummary()])
       .then(([o, b]) => { setOverview(o); setBilling(b); })
-      .catch(() => setError("Couldn't load your Command Center. Try again."))
+      .catch(() => setError("Couldn't load your Command Center."))
       .finally(() => setLoading(false));
   };
 
@@ -122,24 +124,19 @@ export default function CreatorCommandCenterPage() {
   };
 
   if (loading) {
-    return <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading your Command Center…</div>;
+    return <PageStatus className="space-y-6" title="Creator Command Center" subtitle="Both your accounts, at a glance." />;
   }
 
   if (error) {
     return (
-      <RetryPanel message={error} onRetry={load} label="Retry Command Center" />
+      <PageStatus className="space-y-6" title="Creator Command Center" subtitle="Both your accounts, at a glance." error={error} onRetry={load} retryLabel="Retry Command Center" />
     );
   }
 
   if (billing && !isCreator) {
     return (
       <div className="page-shell space-y-6">
-        <div>
-          <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Creator Command Center</h1>
-          <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-            Run two TikTok accounts side by side with real cross-account intelligence.
-          </p>
-        </div>
+        <SectionHeader title="Creator Command Center" subtitle="Run two TikTok accounts side by side with real cross-account intelligence." />
         <div className="exec-card card-pad space-y-4">
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
             The Command Center is part of the Creator plan. Upgrade to manage a second account and see which one is
@@ -163,12 +160,7 @@ export default function CreatorCommandCenterPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Creator Command Center</h1>
-        <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-          Both your accounts, at a glance.
-        </p>
-      </div>
+      <SectionHeader title="Creator Command Center" subtitle="Both your accounts, at a glance." />
 
       {/* Shared post budget: Creator's post limit is org-wide, not
           per-account, so this is the one number that only makes sense shown

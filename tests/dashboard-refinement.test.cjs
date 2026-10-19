@@ -96,7 +96,7 @@ test('Share label, compact search, conventional toggle, concise analytics, mobil
   const gathering = intel.slice(intel.indexOf('function GatheringData'), intel.indexOf('export default function IntelligencePage'));
   assert.doesNotMatch(intel, /Sparkles/);
   assert.doesNotMatch(gathering, /&mdash;|—/);
-  assert.match(intel, /Publish \{minRequired\} posts to unlock performance insights\. \{measuredCount\} of \{minRequired\} measured\./);
+  assert.match(intel, /Insights unlock once \{minRequired\} published posts have performance data\. \{measuredCount\} of \{minRequired\} so far\./);
   const analytics = read('apps/web/src/app/dashboard/analytics/page.tsx');
   assert.doesNotMatch(analytics, /How your content is moving through Oyinca|These totals describe publishing activity/);
 

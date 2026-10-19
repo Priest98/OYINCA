@@ -5,6 +5,8 @@ import { CalendarClock } from 'lucide-react';
 import { getAgencyCalendar, AgencyCalendarPost } from '@/lib/agency';
 import AgencyUpgradePrompt from '@/components/dashboard/AgencyUpgradePrompt';
 import RetryPanel from '@/components/ui/RetryPanel';
+import PageStatus from '@/components/ui/PageStatus';
+import SectionHeader from '@/components/ui/SectionHeader';
 
 /**
  * Portfolio calendar: what is publishing across every client, grouped by
@@ -39,7 +41,7 @@ export default function AgencyCalendarPage() {
         if (err?.status === 403) {
           setNeedsUpgrade(true);
         } else {
-          setError("Couldn't load the calendar. Try again.");
+          setError("Couldn't load the calendar.");
         }
       })
       .finally(() => setLoading(false));
@@ -71,16 +73,16 @@ export default function AgencyCalendarPage() {
     return Array.from(m, ([key, items]) => ({ key, items })).sort((a, b) => a.key.localeCompare(b.key));
   }, [posts, hidden]);
 
-  if (loading) return <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading calendar…</div>;
+  if (loading) return <PageStatus className="space-y-6" title="Client calendar" subtitle="Everything scheduled across your clients for the next 30 days." />;
   if (needsUpgrade) {
     return (
       <AgencyUpgradePrompt
-        title="All Calendar"
+        title="Client calendar"
         description="Viewing what's publishing across every client is part of the Agency plan. Upgrade to see your whole portfolio's calendar in one place."
       />
     );
   }
-  if (error) return <RetryPanel message={error} onRetry={() => setRetry((value) => value + 1)} label="Retry calendar" />;
+  if (error) return <PageStatus className="space-y-6" title="Client calendar" subtitle="Everything scheduled across your clients for the next 30 days." error={error} onRetry={() => setRetry((value) => value + 1)} retryLabel="Retry calendar" />;
 
   const todayKey = dayKey(new Date());
   const tomorrowKey = dayKey(new Date(Date.now() + DAY_MS));
@@ -93,12 +95,7 @@ export default function AgencyCalendarPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Calendar</h1>
-        <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-          Everything scheduled across your clients for the next 30 days.
-        </p>
-      </div>
+      <SectionHeader title="Client calendar" subtitle={<>Everything scheduled across your clients for the next 30 days.</>} />
 
       {clients.length > 1 && (
         <div className="exec-card card-pad">

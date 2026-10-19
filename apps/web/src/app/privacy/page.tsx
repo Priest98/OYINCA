@@ -1,31 +1,40 @@
+import type { Metadata } from 'next';
+import { socialPreview } from '@/lib/social-preview';
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
 
 const CONTACT_EMAIL = 'hello@oyinca.com';
 const LAST_UPDATED = 'October 15, 2026';
 
+export const metadata: Metadata = {
+  title: 'Privacy Policy',
+  description: 'How Oyinca collects, uses and protects your information, including data from connected TikTok, Instagram and Google Drive accounts.',
+  alternates: { canonical: '/privacy' },
+  ...socialPreview('Privacy Policy', 'How Oyinca collects, uses and protects your information, including data from connected TikTok, Instagram and Google Drive accounts.', '/privacy'),
+};
+
 function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
     <section id={id} className="space-y-3 scroll-mt-8">
-      <h2 className="text-lg font-bold text-white">{title}</h2>
-      <div className="text-sm text-zinc-400 leading-relaxed space-y-3">{children}</div>
+      <h2 className="text-lg font-semibold text-[var(--text-primary)]">{title}</h2>
+      <div className="text-[15px] text-[var(--text-secondary)] leading-relaxed space-y-3">{children}</div>
     </section>
   );
 }
 
 export default function PrivacyPolicy() {
   return (
-    <div className="min-h-screen bg-[#09090b] text-white p-8 max-w-4xl mx-auto space-y-8 font-sans pb-24">
+    <div className="min-h-screen max-w-3xl mx-auto px-6 py-12 sm:px-8 space-y-8 pb-24 text-[var(--text-primary)]">
       <div>
         <Link href="/" className="inline-block mb-6">
           <Logo className="h-9" />
         </Link>
-        <Link href="/login" className="text-xs text-blue-400 hover:underline">← Back to Oyinca</Link>
-        <h1 className="text-3xl font-bold mt-4">Oyinca Privacy Policy</h1>
-        <p className="text-xs text-zinc-500 mt-2">Last updated: {LAST_UPDATED}</p>
+        <Link href="/" className="block text-sm text-[var(--accent-primary)] underline-offset-4 hover:underline">← Back to Oyinca</Link>
+        <h1 className="text-4xl font-medium tracking-tight mt-4" style={{ fontFamily: 'var(--font-display)' }}>Oyinca Privacy Policy</h1>
+        <p className="text-xs text-[var(--text-muted)] mt-2">Last updated: {LAST_UPDATED}</p>
       </div>
 
-      <p className="text-sm text-zinc-300 leading-relaxed">
+      <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
         Oyinca is a product of Turaab Technology ("Turaab Technology," "we," "us," or "our"), providing
         an AI-powered content scheduling and publishing tool that lets you upload media,
         automatically generates captions and hashtags, and publishes or schedules that content to
@@ -35,9 +44,9 @@ export default function PrivacyPolicy() {
       </p>
 
       <Section id="tiktok-data" title="1. Information We Collect">
-        <p><strong className="text-zinc-200">Account information.</strong> When you register, we collect your email address and a securely hashed password. We never store your password in plain text.</p>
-        <p><strong className="text-zinc-200">Connected platform data.</strong> When you connect Instagram, TikTok, or Google Drive, we receive an OAuth access token (and refresh token, where the platform issues one), its expiry time, the permissions you granted, and basic profile information the platform shares with us, such as your username/handle and account ID, so we can identify which account to publish to or sync from.</p>
-        <p><strong className="text-zinc-200">TikTok data.</strong> With the permissions you approve on TikTok&apos;s own authorization screen, we receive and store:</p>
+        <p><strong className="text-[var(--text-primary)]">Account information.</strong> When you register, we collect your email address and a securely hashed password. We never store your password in plain text.</p>
+        <p><strong className="text-[var(--text-primary)]">Connected platform data.</strong> When you connect Instagram, TikTok, or Google Drive, we receive an OAuth access token (and refresh token, where the platform issues one), its expiry time, the permissions you granted, and basic profile information the platform shares with us, such as your username/handle and account ID, so we can identify which account to publish to or sync from.</p>
+        <p><strong className="text-[var(--text-primary)]">TikTok data.</strong> With the permissions you approve on TikTok&apos;s own authorization screen, we receive and store:</p>
         <ul className="list-disc list-inside space-y-1">
           <li>Your TikTok account identifiers (open ID and union ID), display name, username and profile photo URL, so we can show which account is connected and let you sign in with TikTok.</li>
           <li>Your profile statistics (follower, following, like and video counts), shown on your connected account in Oyinca.</li>
@@ -45,9 +54,9 @@ export default function PrivacyPolicy() {
           <li>Performance figures for videos published through Oyinca (views, likes, comments and shares), so we can show results and improve future drafts.</li>
         </ul>
         <p>When you view your recent TikTok videos in Oyinca, we display their titles, cover images and links without storing them. We do not access your TikTok password, your messages, or data about other TikTok users.</p>
-        <p><strong className="text-zinc-200">Media you upload.</strong> Photos and videos you upload directly or sync from a connected Google Drive folder, so Oyinca can analyze, caption, and publish them on your behalf.</p>
-        <p><strong className="text-zinc-200">AI-generated content.</strong> Captions, hashtags, and content classifications generated by our AI providers (Google Gemini and Groq) based on your uploaded media, and a log of the prompts and completions used to generate them.</p>
-        <p><strong className="text-zinc-200">Usage and activity data.</strong> Records of actions Oyinca takes on your behalf: uploads processed, posts scheduled, publish attempts and their outcomes, so we can show you an activity feed and diagnose failures.</p>
+        <p><strong className="text-[var(--text-primary)]">Media you upload.</strong> Photos and videos you upload directly or sync from a connected Google Drive folder, so Oyinca can analyze, caption, and publish them on your behalf.</p>
+        <p><strong className="text-[var(--text-primary)]">AI-generated content.</strong> Captions, hashtags, and content classifications generated by our AI providers (Google Gemini and Groq) based on your uploaded media, and a log of the prompts and completions used to generate them.</p>
+        <p><strong className="text-[var(--text-primary)]">Usage and activity data.</strong> Records of actions Oyinca takes on your behalf: uploads processed, posts scheduled, publish attempts and their outcomes, so we can show you an activity feed and diagnose failures.</p>
       </Section>
 
       <Section title="2. How We Use Your Information">
@@ -66,13 +75,13 @@ export default function PrivacyPolicy() {
       <Section title="3. Third-Party Services We Use">
         <p>Oyinca is built on top of the following third-party services, each of which processes a limited slice of your data strictly to provide the functionality described:</p>
         <ul className="list-disc list-inside space-y-1">
-          <li><strong className="text-zinc-200">Meta Graph API (Instagram)</strong>: to publish content and read basic account/page information for accounts you connect.</li>
-          <li><strong className="text-zinc-200">TikTok API (Login Kit and Content Posting API)</strong>: to sign you in, publish the posts you approve to accounts you connect, check their publishing status, and read your profile information, profile statistics and video list.</li>
-          <li><strong className="text-zinc-200">Google Drive API</strong>: to list and download files from a folder you explicitly select, read-only.</li>
-          <li><strong className="text-zinc-200">Google Gemini API</strong>: to analyze uploaded images and videos and generate captions/hashtags.</li>
-          <li><strong className="text-zinc-200">Groq API</strong>: to draft captions and hashtags from the description of your media and your brand settings.</li>
-          <li><strong className="text-zinc-200">Vercel Blob storage</strong>: to store the media files you upload.</li>
-          <li><strong className="text-zinc-200">Supabase (PostgreSQL)</strong>: our application database, storing account, content, and scheduling records.</li>
+          <li><strong className="text-[var(--text-primary)]">Meta Graph API (Instagram)</strong>: to publish content and read basic account/page information for accounts you connect.</li>
+          <li><strong className="text-[var(--text-primary)]">TikTok API (Login Kit and Content Posting API)</strong>: to sign you in, publish the posts you approve to accounts you connect, check their publishing status, and read your profile information, profile statistics and video list.</li>
+          <li><strong className="text-[var(--text-primary)]">Google Drive API</strong>: to list and download files from a folder you explicitly select, read-only.</li>
+          <li><strong className="text-[var(--text-primary)]">Google Gemini API</strong>: to analyze uploaded images and videos and generate captions/hashtags.</li>
+          <li><strong className="text-[var(--text-primary)]">Groq API</strong>: to draft captions and hashtags from the description of your media and your brand settings.</li>
+          <li><strong className="text-[var(--text-primary)]">Vercel Blob storage</strong>: to store the media files you upload.</li>
+          <li><strong className="text-[var(--text-primary)]">Supabase (PostgreSQL)</strong>: our application database, storing account, content, and scheduling records.</li>
         </ul>
         <p>Each of these providers has its own privacy policy governing how it handles data in transit to or from its service.</p>
       </Section>
@@ -104,10 +113,10 @@ export default function PrivacyPolicy() {
       </Section>
 
       <Section title="9. Contact Us">
-        <p>Questions about this policy or your data? Email <a href={`mailto:${CONTACT_EMAIL}`} className="text-blue-400 hover:underline">{CONTACT_EMAIL}</a>.</p>
+        <p>Questions about this policy or your data? Email <a href={`mailto:${CONTACT_EMAIL}`} className="text-[var(--accent-primary)] underline underline-offset-4">{CONTACT_EMAIL}</a>.</p>
       </Section>
 
-      <p className="text-xs text-zinc-600 pt-4 border-t border-zinc-800">
+      <p className="text-xs text-[var(--text-muted)] pt-4 border-t border-[var(--border-subtle)]">
         © {new Date().getFullYear()} Turaab Technology. All rights reserved.
       </p>
     </div>

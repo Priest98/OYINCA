@@ -82,9 +82,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           tokenPayload: JSON.stringify({ userId: user?.id }),
         };
       },
-      onUploadCompleted: async ({ blob }) => {
-        console.log('[media-upload-token] blob upload completed', blob.url);
-      },
+      // Registration happens in the browser's follow-up /media/register call.
+      onUploadCompleted: async () => {},
     });
     return NextResponse.json(jsonResponse);
   } catch (error: any) {

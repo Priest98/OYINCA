@@ -72,7 +72,7 @@ function SubsystemCardView({ card }: { card: SubsystemCard }) {
     <div className="exec-card card-pad space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-body-sm font-semibold capitalize" style={{ color: 'var(--text-primary)' }}>{card.subsystem.replace(/_/g, ' ')}</p>
-        <Badge variant={STATUS_VARIANT[card.status]}>{card.status === 'DOWN' ? '🔴 DOWN' : card.status === 'DEGRADED' ? '🟡 DEGRADED' : '🟢 OK'}</Badge>
+        <Badge variant={STATUS_VARIANT[card.status]}>{card.status === 'DOWN' ? 'Down' : card.status === 'DEGRADED' ? 'Degraded' : 'OK'}</Badge>
       </div>
       {card.message && <p className="text-caption" style={{ color: 'var(--text-secondary)' }}>{card.message}</p>}
       <p className="text-caption" style={{ color: 'var(--text-muted)' }}>
@@ -135,7 +135,7 @@ export default function SystemHealthPage() {
     setReportStatus(null);
     try {
       const res = await apiFetch<{ success: boolean; sent: boolean; reason?: string }>('/admin/health/send-daily-report', { method: 'POST' });
-      setReportStatus(res.sent ? 'Sent -- check Telegram.' : res.reason || 'Not sent -- unknown reason.');
+      setReportStatus(res.sent ? 'Sent. Check Telegram.' : res.reason || 'Not sent (unknown reason).');
     } catch (e: any) {
       setReportStatus(e?.message || 'Failed to send.');
     } finally {
@@ -180,7 +180,7 @@ export default function SystemHealthPage() {
             disabled={sendingReport}
             className="text-caption font-semibold px-3 py-1.5 rounded-[var(--radius-md)] border disabled:opacity-50"
             style={{ borderColor: 'var(--glass-card-border)', color: 'var(--text-primary)' }}
-            title="Sends the daily Telegram report immediately -- useful for confirming Telegram is wired up correctly"
+            title="Sends the daily Telegram report immediately. Useful for confirming Telegram is wired up correctly"
           >
             {sendingReport ? 'Sending…' : 'Send Telegram test'}
           </button>
@@ -210,13 +210,13 @@ export default function SystemHealthPage() {
           <h2 className="text-overline" style={{ color: 'var(--text-muted)' }}>Subsystems (Health Engine)</h2>
           {overallStatus && (
             <Badge variant={overallStatus === 'HEALTHY' ? 'success' : 'warning'}>
-              {overallStatus === 'CRITICAL' ? '🔴 CRITICAL' : overallStatus === 'DEGRADED' ? '🟡 DEGRADED' : '🟢 HEALTHY'}
+              {overallStatus === 'CRITICAL' ? 'Critical' : overallStatus === 'DEGRADED' ? 'Degraded' : 'Healthy'}
             </Badge>
           )}
         </div>
         {!health || health.subsystems.length === 0 ? (
           <div className="exec-card card-pad text-body-sm" style={{ color: 'var(--text-muted)' }}>
-            No health-check data yet -- runs on schedule via /api/cron/health-check, or click "Run now".
+            No health-check data yet. Runs on schedule via /api/cron/health-check, or click "Run now".
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

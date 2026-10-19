@@ -14,12 +14,13 @@ const STORAGE_KEY = "marketing_os_theme";
  * for all the others.
  */
 export function useTheme() {
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
-    setIsDark(saved !== "light");
+    // Light by default, matching the landing page; dark only when chosen.
+    setIsDark(saved === "dark");
     setMounted(true);
   }, []);
 

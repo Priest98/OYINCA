@@ -209,7 +209,7 @@ function EditPriceModal({ row, onClose, onSaved }: { row: PriceRow; onClose: () 
         </label>
 
         <label className="block">
-          <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>New-user price (leave blank for no promo -- this is the amount actually charged)</span>
+          <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>New-user price (leave blank for no promo; this is the amount actually charged)</span>
           <input aria-label="New-user price"
             type="number"
             min={0}

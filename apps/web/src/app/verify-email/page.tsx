@@ -125,7 +125,7 @@ function VerifyEmailContent() {
               <Lock className="h-8 w-8" />
             </div>
             <div className="space-y-2 text-center">
-              <h2 className="text-h1" style={{ color: 'var(--text-primary)' }}>Activate your account</h2>
+              <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Activate your account</h1>
               <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 Enter the password you chose when you signed up.
               </p>
@@ -165,7 +165,7 @@ function VerifyEmailContent() {
             <div className="h-16 w-16 rounded-full flex items-center justify-center mx-auto" style={{ backgroundColor: 'var(--accent-secondary-subtle)', color: 'var(--accent-secondary)' }}>
               <RefreshCw className="h-8 w-8 animate-spin" />
             </div>
-            <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>Verifying your email...</h2>
+            <h1 className="text-h2" style={{ color: 'var(--text-primary)' }}>Verifying your email…</h1>
             <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>Please wait while we confirm your security token.</p>
           </div>
         ) : verified ? (
@@ -174,7 +174,7 @@ function VerifyEmailContent() {
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-h1" style={{ color: 'var(--text-primary)' }}>Email verified</h2>
+              <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Email verified</h1>
               <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 Your account is active. You can now log in and access your Oyinca workspace.
               </p>
@@ -191,7 +191,7 @@ function VerifyEmailContent() {
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-h1" style={{ color: 'var(--text-primary)' }}>Check your inbox</h2>
+              <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Check your inbox</h1>
               <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 We requested a verification link for <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{maskEmail(userEmail)}</span>. Check your inbox and spam folder.
               </p>

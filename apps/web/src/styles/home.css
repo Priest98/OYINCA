@@ -376,7 +376,7 @@
   .ls-kayo-halo { top: 6%; width: 120%; }
   .ls-kayo-floor, .ls-kayo-card, .ls-hero-sub { display: none; }
   .ls-kayo-figure { left: 56%; top: max(64px, calc(env(safe-area-inset-top) + 56px)); bottom: auto; height: min(92svh, 260vw); }
-  .ls-hero-eyebrow { color: rgba(255, 255, 255, 0.78); font-size: 12px; margin-bottom: 12px; }
+  .ls-hero .ls-hero-eyebrow { color: rgba(255, 255, 255, 0.78); font-size: 12px; margin-bottom: 12px; }
   .ls-hero h1 { color: #fff; }
   .ls-hero-actions { align-items: center; margin-top: 24px; }
   .ls-hero .ls-btn-primary { background: #fff; color: #111916; }
@@ -485,4 +485,64 @@
   .ls-pricing-grid::-webkit-scrollbar { display: none; }
   .ls-plan { scroll-snap-align: start; }
   .ls-plan-for { min-height: 0; }
+}
+
+/* ---- 404: the same sage room, Kayo beside the message ---- */
+.ls-404 { min-height: 100svh; display: grid; align-items: center; background: var(--ls-canvas) url('/sculpture/landing-mobile.webp') center / cover no-repeat; }
+@media (min-width: 900px) { .ls-404 { background-image: url('/sculpture/landing-desktop.webp'); } }
+.ls-404-inner { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); align-items: center; padding-block: 48px; max-width: 880px; }
+.ls-404-kayo { height: clamp(220px, 42vh, 420px); width: auto; filter: drop-shadow(0 16px 20px rgba(24, 34, 30, 0.22)); }
+.ls-404-title { font-family: var(--ls-display); font-weight: 500; font-size: clamp(36px, 5.6vw, 64px); line-height: 1.04; letter-spacing: -0.02em; color: var(--ls-ink); }
+.ls-404-sub { margin-top: 16px; font-size: 17px; color: #33413B; max-width: 32em; }
+@media (max-width: 599px) {
+  .ls-404-inner { grid-template-columns: 1fr; text-align: left; }
+  .ls-404-kayo { height: 200px; }
+}
+
+/* ---- Campaign pages (early access, founding creators) ---- */
+.ls-campaign-hero {
+  padding: clamp(112px, 14vw, 168px) 0 clamp(48px, 7vw, 88px);
+  background: var(--ls-canvas) url('/sculpture/band-right.webp') center / cover no-repeat;
+  overflow: hidden;
+}
+.ls-campaign-grid { display: grid; gap: 40px; align-items: end; }
+.ls-campaign-title {
+  font-family: var(--ls-display); font-weight: 500; font-size: clamp(40px, 6vw, 72px);
+  line-height: 1.03; letter-spacing: -0.025em; color: var(--ls-ink); max-width: 12em;
+}
+.ls-campaign-kayo { display: none; }
+@media (min-width: 900px) {
+  .ls-campaign-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); }
+  .ls-campaign-kayo {
+    display: block; justify-self: center; width: auto; height: clamp(380px, 54vh, 540px);
+    margin-bottom: calc(-1 * clamp(48px, 7vw, 88px));
+    -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent);
+    mask-image: linear-gradient(to bottom, #000 82%, transparent);
+    filter: drop-shadow(0 18px 24px rgba(24, 34, 30, 0.2));
+  }
+}
+.ls-campaign-perks { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 16px; }
+@media (min-width: 700px) { .ls-campaign-perks { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); } }
+.ls-campaign-perks li, .ls-campaign-note {
+  background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 18px;
+  box-shadow: var(--panel-sheen), var(--elevation-1); padding: 20px 22px;
+}
+.ls-campaign-perks strong, .ls-campaign-note strong { display: block; font-size: 16px; font-weight: 600; color: var(--ls-ink); }
+.ls-campaign-perks span, .ls-campaign-note span { display: block; margin-top: 6px; font-size: 15px; line-height: 1.5; color: var(--ls-ink-2); }
+.ls-campaign-note { margin-top: 16px; }
+/* The forms keep their own markup; their lp- tokens are mapped onto the landing palette here. */
+.ls-campaign-form {
+  scroll-margin-top: 72px;
+  --lp-bg-soft: var(--ls-paper);
+  --lp-border: var(--ls-line);
+  --lp-cyan: var(--ls-navy);
+  --lp-cyan-soft: color-mix(in srgb, var(--ls-navy) 10%, transparent);
+  --lp-text-primary: var(--ls-ink);
+  --lp-text-secondary: var(--ls-ink-2);
+  --lp-text-muted: var(--ls-ink-2);
+}
+.ls-campaign-form .lp-heading-display { font-family: var(--ls-display); font-weight: 500 !important; letter-spacing: -0.02em; }
+.ls-campaign-form .lp-card {
+  background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 18px;
+  box-shadow: var(--panel-sheen), var(--elevation-4);
 }

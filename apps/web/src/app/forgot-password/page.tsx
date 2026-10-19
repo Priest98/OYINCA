@@ -62,7 +62,7 @@ export default function ForgotPasswordPage() {
           </Link>
           <div>
             <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>
-              Forgot Your Password?
+              Forgot your password?
             </h1>
             <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
               Enter your email address and we'll send you a link to reset your password.
@@ -95,7 +95,7 @@ export default function ForgotPasswordPage() {
             )}
 
             <Input
-              label="Registered Email Address"
+              label="Email address"
               type="email"
               required
               value={email}
@@ -105,7 +105,7 @@ export default function ForgotPasswordPage() {
             />
 
             <Button type="submit" variant="primary" fullWidth loading={loading} icon={<ArrowRight className="h-4 w-4" />}>
-              Send Reset Link
+              Send reset link
             </Button>
 
             <p className="text-center text-body-sm pt-2" style={{ color: 'var(--text-secondary)' }}>

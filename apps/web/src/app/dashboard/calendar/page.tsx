@@ -7,6 +7,8 @@ import SectionHeader from '@/components/ui/SectionHeader';
 import Badge from '@/components/ui/Badge';
 import CalendarInsights from '@/components/calendar/CalendarInsights';
 import { Reveal } from '@/components/ui/Reveal';
+import RetryPanel from '@/components/ui/RetryPanel';
+import PageStatus from '@/components/ui/PageStatus';
 import { brandFetch } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import {
@@ -20,6 +22,7 @@ import {
   CheckCircle2,
   GripVertical,
   CalendarClock,
+  X,
 } from 'lucide-react';
 
 type PostStatus = 'NEEDS_APPROVAL' | 'SCHEDULED' | 'PUBLISHED' | 'FAILED';
@@ -40,17 +43,17 @@ interface EngineConfig {
 }
 
 const STATUS_LABEL: Record<PostStatus, string> = {
-  NEEDS_APPROVAL: 'Awaiting Approval',
+  NEEDS_APPROVAL: 'Awaiting approval',
   SCHEDULED: 'Scheduled',
   PUBLISHED: 'Published',
   FAILED: 'Failed',
 };
 
 const STATUS_COLOR: Record<PostStatus, string> = {
-  NEEDS_APPROVAL: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
+  NEEDS_APPROVAL: 'text-[var(--accent-warning)] border-[var(--accent-warning)]/30 bg-[var(--accent-warning)]/10',
   SCHEDULED: 'text-blue-400 border-blue-500/30 bg-blue-500/10',
-  PUBLISHED: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
-  FAILED: 'text-red-400 border-red-500/30 bg-red-500/10',
+  PUBLISHED: 'text-[var(--accent-success)] border-[var(--accent-success)]/30 bg-[var(--accent-success)]/10',
+  FAILED: 'text-[var(--accent-error)] border-[var(--accent-error)]/30 bg-[var(--accent-error)]/10',
 };
 
 const DAYS_VISIBLE = 7;
@@ -95,6 +98,7 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(true);
   const [weekStart, setWeekStart] = useState(() => new Date());
   const [message, setMessage] = useState('');
+  const [messageTone, setMessageTone] = useState<'success' | 'warning' | 'error'>('success');
   const [loadError, setLoadError] = useState('');
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [editPost, setEditPost] = useState<CalendarPost | null>(null);
@@ -107,7 +111,7 @@ export default function CalendarPage() {
 
   const timeZone = config?.timeZone || 'UTC';
 
-  const flash = (msg: string) => setMessage(msg);
+  const flash = (msg: string, tone: 'success' | 'warning' | 'error' = 'success') => { setMessage(msg); setMessageTone(tone); };
 
   const load = useCallback(async () => {
     setLoadError('');
@@ -160,7 +164,7 @@ export default function CalendarPage() {
       await brandFetch(`/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: newDate.toISOString() }) });
       flash('Post moved.');
     } catch (e: any) {
-      flash(e.message || 'Could not reschedule this post.');
+      flash(e.message || 'Could not reschedule this post.', 'error');
       load();
     }
   };
@@ -197,7 +201,7 @@ export default function CalendarPage() {
       closeEdit();
       load();
     } catch (e: any) {
-      flash(e.message || 'Could not save changes.');
+      flash(e.message || 'Could not save changes.', 'error');
     } finally {
       setSaving(false);
     }
@@ -212,7 +216,7 @@ export default function CalendarPage() {
       closeEdit();
       load();
     } catch (e: any) {
-      flash(e.message || 'Could not remove this post.');
+      flash(e.message || 'Could not remove this post.', 'error');
     } finally {
       setSaving(false);
     }
@@ -228,7 +232,7 @@ export default function CalendarPage() {
       closeEdit();
       load();
     } catch (e: any) {
-      flash(e.message || 'Could not approve this post.');
+      flash(e.message || 'Could not approve this post.', 'error');
     } finally {
       setSaving(false);
     }
@@ -245,21 +249,21 @@ export default function CalendarPage() {
     <div className="space-y-6 max-w-7xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
         title="Publishing calendar"
-        subtitle="The AI-built 7-day content calendar. Drag a post to another day, or click it to edit."
-        action={
+        subtitle="Your next seven days of posts. Drag a post to another day, or click it to edit."
+        action={loadError ? undefined : (
           <Badge variant="success">
             <span className="flex items-center space-x-1">
-              <CalendarClock className="h-3 w-3 text-blue-400" />
-              <span>{totalVisible} posts this week</span>
+              <CalendarClock className="h-3 w-3" aria-hidden="true" />
+              <span>{totalVisible} {totalVisible === 1 ? 'post' : 'posts'} this week</span>
             </span>
           </Badge>
-        }
+        )}
       />
 
       {message && (
-        <div className="p-3.5 rounded-[var(--radius-lg)] border text-xs font-semibold flex justify-between items-center" style={{ backgroundColor: 'var(--accent-success-subtle)', borderColor: 'var(--accent-success)', color: 'var(--accent-success)' }}>
-          <span>{message}</span>
-          <button aria-label="Dismiss message" onClick={() => setMessage('')} className="hover:opacity-70">✕</button>
+        <div className="p-3.5 rounded-[var(--radius-lg)] border text-xs font-semibold flex justify-between items-center" style={{ backgroundColor: `var(--accent-${messageTone}-subtle)`, borderColor: `var(--accent-${messageTone})`, color: `var(--accent-${messageTone})` }}>
+          <span role={messageTone === 'error' ? 'alert' : undefined}>{message}</span>
+          <button type="button" aria-label="Dismiss message" onClick={() => setMessage('')} className="touch-target -my-2 -mr-2 inline-flex items-center justify-center hover:opacity-70"><X className="h-4 w-4" aria-hidden="true" /></button>
         </div>
       )}
 
@@ -286,7 +290,7 @@ export default function CalendarPage() {
       </div>
 
       {loadError ? (
-        <div role="alert" className="py-8 space-y-4"><p>{loadError}</p><button className="btn-secondary touch-target px-4" onClick={() => { setLoading(true); void load(); }}>Retry calendar</button></div>
+        <RetryPanel message={loadError} onRetry={() => { setLoading(true); void load(); }} label="Retry calendar" />
       ) : loading ? (
         <div className="py-16 flex items-center justify-center text-xs" style={{ color: 'var(--text-secondary)' }}>
           <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…
@@ -449,7 +453,7 @@ export default function CalendarPage() {
                 <button
                   onClick={deletePost}
                   disabled={saving}
-                  className="touch-target px-3 py-2 rounded-lg text-xs font-bold border text-red-400 border-red-500/20 bg-red-500/10 hover:bg-red-500/20 flex items-center gap-1.5 disabled:opacity-50"
+                  className="touch-target px-3 py-2 rounded-lg text-xs font-bold border text-[var(--accent-error)] border-[var(--accent-error)]/20 bg-[var(--accent-error)]/10 hover:bg-[var(--accent-error)]/20 flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Delete
                 </button>
@@ -469,7 +473,7 @@ export default function CalendarPage() {
                   onClick={approvePost}
                   disabled={saving || !!tiktokBlock || editTime !== originalTime || editCaption !== editPost.caption || editHashtags !== (editPost.hashtags?.join(' ') || '')}
                   title={tiktokBlock || undefined}
-                  className="touch-target px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-md disabled:opacity-50"
+                  className="touch-target px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent-success)] hover:bg-[var(--accent-success)]/90 text-white flex items-center gap-1.5 shadow-md disabled:opacity-50"
                 >
                   {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />} Approve
                 </button>

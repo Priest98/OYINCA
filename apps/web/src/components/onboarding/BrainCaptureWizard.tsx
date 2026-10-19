@@ -110,7 +110,7 @@ export default function BrainCaptureWizard({ tiktokIdentity, onFinish, onSkip, o
                   </h2>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                     {tiktokIdentity?.connected
-                      ? `${tiktokIdentity.username ? `@${tiktokIdentity.username.replace(/^@/, '')} · ` : ''}TikTok connected ✓ Let’s teach Oyinca how you create.`
+                      ? `${tiktokIdentity.username ? `@${tiktokIdentity.username.replace(/^@/, '')} · ` : ''}TikTok connected. Let’s teach Oyinca how you create.`
                       : 'I’m your AI Social Media Manager. Teach me the essentials so your content sounds like you.'}
                   </p>
                   <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>

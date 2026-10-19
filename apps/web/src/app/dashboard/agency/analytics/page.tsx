@@ -7,6 +7,8 @@ import { getAgencyAnalytics, AgencyAnalytics } from '@/lib/agency';
 import { setActiveClientId } from '@/lib/api';
 import AgencyUpgradePrompt from '@/components/dashboard/AgencyUpgradePrompt';
 import RetryPanel from '@/components/ui/RetryPanel';
+import PageStatus from '@/components/ui/PageStatus';
+import SectionHeader from '@/components/ui/SectionHeader';
 
 /**
  * P1 agency reporting foundation. Client-side CSV of exactly what's
@@ -80,7 +82,7 @@ export default function AgencyAnalyticsPage() {
         if (err?.status === 403) {
           setNeedsUpgrade(true);
         } else {
-          setError("Couldn't load analytics. Try again.");
+          setError("Couldn't load analytics.");
         }
       })
       .finally(() => setLoading(false));
@@ -91,29 +93,26 @@ export default function AgencyAnalyticsPage() {
     router.push('/dashboard/analytics');
   };
 
-  if (loading && !data) return <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading analytics…</div>;
+  if (loading && !data) return <PageStatus className="space-y-6" title="Portfolio analytics" subtitle="Publishing activity across your clients." />;
   if (needsUpgrade) {
     return (
       <AgencyUpgradePrompt
-        title="Portfolio Analytics"
+        title="Portfolio analytics"
         description="Aggregated analytics across every client is part of the Agency plan. Upgrade to see your whole portfolio's performance in one place."
       />
     );
   }
-  if (error) return <RetryPanel message={error} onRetry={() => setRetry((value) => value + 1)} label="Retry analytics" />;
+  if (error) return <PageStatus className="space-y-6" title="Portfolio analytics" subtitle="Publishing activity across your clients." error={error} onRetry={() => setRetry((value) => value + 1)} retryLabel="Retry analytics" />;
 
   const d = data!;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Portfolio analytics</h1>
-          <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-            Publishing activity across {d.totals.clients} client{d.totals.clients === 1 ? '' : 's'}.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+      <SectionHeader
+        title="Portfolio analytics"
+        subtitle={<>Publishing activity across {d.totals.clients} client{d.totals.clients === 1 ? '' : 's'}.</>}
+        action={
+          <div className="flex items-center gap-2">
           <div className="surface-tile p-1.5 flex gap-1.5">
             {WINDOWS.map((w) => (
               <button
@@ -138,7 +137,8 @@ export default function AgencyAnalyticsPage() {
             <span>Export CSV</span>
           </button>
         </div>
-      </div>
+        }
+      />
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <Stat label="Published" value={d.totals.published} />

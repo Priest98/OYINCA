@@ -17,6 +17,7 @@ import {
   PlayCircle,
 } from 'lucide-react';
 import { API_BASE, apiFetch, getBrandId, isAuthenticated } from '@/lib/api';
+import PageStatus from '@/components/ui/PageStatus';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
 import StatCard from '@/components/ui/StatCard';
 import EmptyState from '@/components/ui/EmptyState';
@@ -180,16 +181,15 @@ export default function ConnectedAccountsPage() {
 
         setMessage({
           text: platform.toLowerCase().includes('tiktok')
-            ? 'TikTok connected ✓ Oyinca is ready to start working.'
-            : `Successfully connected ${platform}${account ? ` (${account})` : ''}!`,
+            ? 'TikTok connected. Oyinca is ready to start working.'
+            : `${platform} connected${account ? ` (${account})` : ''}.`,
           type: 'success',
         });
         window.history.replaceState({}, document.title, window.location.pathname);
       } else if (error) {
         setMessage({
-          text: platform?.toLowerCase().includes('tiktok')
-            ? "I couldn't connect to TikTok. Check the authorization and try again."
-            : `⚠️ ${error}`,
+          // The raw provider error code (e.g. access_denied) isn't shown: it means nothing to a customer.
+          text: `Couldn't connect ${platform?.toLowerCase().includes('tiktok') ? 'TikTok' : platform || 'that account'}. Check the authorization and try again.`,
           type: 'error',
         });
         window.history.replaceState({}, document.title, window.location.pathname);
@@ -283,7 +283,17 @@ export default function ConnectedAccountsPage() {
   // changes: flipping INSTAGRAM_ENABLED back on needs zero backend work.
   const showInstagramCard = INSTAGRAM_ENABLED;
 
-  if (loading || loadError) return <section className="p-6 space-y-4" aria-busy={loading}><h1 className="text-h1">Connected accounts</h1><p role={loadError ? 'alert' : 'status'}>{loadError ? 'Account status could not be checked. Your connections have not been changed.' : 'Checking your connected accounts…'}</p>{loadError && <button className="btn-secondary touch-target px-4" onClick={fetchAccounts}>Retry connections</button>}</section>;
+  if (loading || loadError) {
+    return (
+      <PageStatus
+        title="Accounts"
+        subtitle="Connect your TikTok account to let Oyinca schedule and publish for you."
+        error={loadError ? 'Account status could not be checked. Your connections have not been changed.' : null}
+        onRetry={fetchAccounts}
+        retryLabel="Retry connections"
+      />
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -364,7 +374,7 @@ export default function ConnectedAccountsPage() {
                           className="w-full text-left px-3 py-2 rounded-lg flex items-center space-x-2 touch-target"
                           style={{ color: 'var(--text-primary)' }}
                         >
-                          <RefreshCw className="h-3.5 w-3.5 text-red-500" />
+                          <RefreshCw className="h-3.5 w-3.5 text-[var(--accent-error)]" />
                           <span>Reconnect Profile</span>
                         </button>
 
@@ -382,13 +392,13 @@ export default function ConnectedAccountsPage() {
                           className="w-full text-left px-3 py-2 rounded-lg flex items-center space-x-2 touch-target"
                           style={{ color: 'var(--text-primary)' }}
                         >
-                          <Info className="h-3.5 w-3.5 text-amber-500" />
+                          <Info className="h-3.5 w-3.5 text-[var(--accent-warning)]" />
                           <span>View Details</span>
                         </button>
 
                         <button
                           onClick={() => handleDisconnectAccount('instagram', instagramAccounts[0]?.id)}
-                          className="w-full text-left px-3 py-2 rounded-lg text-red-500 flex items-center space-x-2 touch-target"
+                          className="w-full text-left px-3 py-2 rounded-lg text-[var(--accent-error)] flex items-center space-x-2 touch-target"
                         >
                           <LogOut className="h-3.5 w-3.5" />
                           <span>Disconnect</span>
@@ -411,7 +421,7 @@ export default function ConnectedAccountsPage() {
             {isInstagramConnected ? (
               <div className="surface-tile p-3.5 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center space-x-1.5 font-bold text-emerald-500">
+                  <span className="flex items-center space-x-1.5 font-bold text-[var(--accent-success)]">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>{connectionLabel(instagramAccounts[0])}</span>
                   </span>
@@ -498,13 +508,13 @@ export default function ConnectedAccountsPage() {
                           className="w-full text-left px-3 py-2 rounded-lg flex items-center space-x-2 touch-target"
                           style={{ color: 'var(--text-primary)' }}
                         >
-                          <Info className="h-3.5 w-3.5 text-amber-500" />
+                          <Info className="h-3.5 w-3.5 text-[var(--accent-warning)]" />
                           <span>View Details</span>
                         </button>
 
                         <button
                           onClick={() => handleDisconnectAccount('tiktok', tiktokAccounts[0]?.id)}
-                          className="w-full text-left px-3 py-2 rounded-lg text-red-500 flex items-center space-x-2 touch-target"
+                          className="w-full text-left px-3 py-2 rounded-lg text-[var(--accent-error)] flex items-center space-x-2 touch-target"
                         >
                           <LogOut className="h-3.5 w-3.5" />
                           <span>Disconnect</span>
@@ -527,7 +537,7 @@ export default function ConnectedAccountsPage() {
             {isTikTokConnected ? (
               <div className="surface-tile p-3.5 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center space-x-1.5 font-bold text-emerald-500">
+                  <span className="flex items-center space-x-1.5 font-bold text-[var(--accent-success)]">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>{connectionLabel(tiktokAccounts[0])}</span>
                   </span>
@@ -576,7 +586,7 @@ export default function ConnectedAccountsPage() {
 
                 <div className="surface-tile p-3.5 flex justify-between">
                   <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>OAuth Status</span>
-                  <span className="font-bold text-emerald-500">{detailsModal.status} ✓</span>
+                  <span className="font-bold text-[var(--accent-success)]">{detailsModal.status} ✓</span>
                 </div>
 
                 <div className="surface-tile p-3.5 flex justify-between">

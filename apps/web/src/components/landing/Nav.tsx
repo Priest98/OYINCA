@@ -11,7 +11,9 @@ const NAV_LINKS = [
   { href: "#faq", label: "FAQ" },
 ];
 
-export default function Nav() {
+/** `onHome` false: section links point back to the home page (/#pricing) instead of this page. */
+export default function Nav({ onHome = true }: { onHome?: boolean } = {}) {
+  const sectionHref = (href: string) => (onHome ? href : `/${href}`);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -48,7 +50,7 @@ export default function Nav() {
             <span translate="no">OYINCA</span>
           </Link>
           <div className="ls-nav-links">
-            {NAV_LINKS.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}
+            {NAV_LINKS.map((l) => <a key={l.href} href={sectionHref(l.href)}>{l.label}</a>)}
           </div>
           <div className="ls-nav-actions">
             <Link href="/login" className="ls-nav-signin">Sign in</Link>
@@ -81,7 +83,7 @@ export default function Nav() {
           </div>
           <div id="mobile-navigation" ref={panelRef} className="ls-island-panel" inert={!open}>
             <div className="ls-island-links">
-              {NAV_LINKS.map((l) => <a key={l.href} href={l.href} onClick={close}>{l.label}</a>)}
+              {NAV_LINKS.map((l) => <a key={l.href} href={sectionHref(l.href)} onClick={close}>{l.label}</a>)}
               <Link href="/login" onClick={close}>Sign in</Link>
               <Link href="/register?plan=FREE" className="ls-island-cta" onClick={close}>Start free</Link>
             </div>

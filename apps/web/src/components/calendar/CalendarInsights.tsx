@@ -36,7 +36,7 @@ export default function CalendarInsights() {
 
   useEffect(() => {
     brandFetch<CalendarInsightsData>('/engine/calendar-insights?days=30')
-      .then(setData)
+      .then((d) => setData(d ? { ...d, categoryCounts: d.categoryCounts ?? {}, uncoveredPillars: d.uncoveredPillars ?? [], backToBackRepeats: d.backToBackRepeats ?? [] } : null))
       .catch(() => {}); // Non-critical -- the calendar itself works fine without this.
   }, []);
 

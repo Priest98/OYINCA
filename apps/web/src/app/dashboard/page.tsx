@@ -201,7 +201,7 @@ export default function DashboardPage() {
       <section aria-labelledby="briefing-title" className="exec-card oy-briefing">
         <h2 id="briefing-title" className="sr-only">Today&rsquo;s briefing</h2>
         {[
-          { label: 'Awaiting review', value: pendingCount, href: '/dashboard/approval-queue', icon: <Clock className="h-4 w-4" aria-hidden /> },
+          { label: 'Awaiting approval', value: pendingCount, href: '/dashboard/approval-queue', icon: <Clock className="h-4 w-4" aria-hidden /> },
           { label: 'Scheduled', value: scheduledCount, href: '/dashboard/scheduled', icon: <CalendarClock className="h-4 w-4" aria-hidden /> },
           { label: 'Published', value: publishedCount, href: '/dashboard/published', icon: <CheckCircle2 className="h-4 w-4" aria-hidden /> },
           { label: 'Media library', value: mediaCount, href: '/dashboard/media', icon: <Folder className="h-4 w-4" aria-hidden /> },
@@ -272,9 +272,9 @@ export default function DashboardPage() {
                 <>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <StatCard icon={<Eye className="h-4 w-4 text-sky-400" />} label="Views" value={formatCount(performance.views)} helperText={`Last ${performance.sinceDays} days`} />
-                    <StatCard icon={<Heart className="h-4 w-4 text-rose-400" />} label="Likes" value={formatCount(performance.likes)} helperText={`Last ${performance.sinceDays} days`} />
-                    <StatCard icon={<MessageCircle className="h-4 w-4 text-amber-400" />} label="Comments" value={formatCount(performance.comments)} helperText={`Last ${performance.sinceDays} days`} />
-                    <StatCard icon={<Share2 className="h-4 w-4 text-emerald-400" />} label="Shares" value={formatCount(performance.shares)} helperText={`Last ${performance.sinceDays} days`} />
+                    <StatCard icon={<Heart className="h-4 w-4 text-[var(--accent-error)]" />} label="Likes" value={formatCount(performance.likes)} helperText={`Last ${performance.sinceDays} days`} />
+                    <StatCard icon={<MessageCircle className="h-4 w-4 text-[var(--accent-warning)]" />} label="Comments" value={formatCount(performance.comments)} helperText={`Last ${performance.sinceDays} days`} />
+                    <StatCard icon={<Share2 className="h-4 w-4 text-[var(--accent-success)]" />} label="Shares" value={formatCount(performance.shares)} helperText={`Last ${performance.sinceDays} days`} />
                   </div>
                   {performance.topPost && (
                     <div className="surface-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

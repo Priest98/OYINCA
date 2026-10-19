@@ -182,15 +182,15 @@ function StageChecklist({ item }: { item: UploadItem }) {
         return (
           <li key={stage} className="flex items-center space-x-1.5 text-[11px]">
             {reached && !isCurrent ? (
-              <CheckCircle2 className="oy-stage-tick h-2.5 w-2.5 text-emerald-500 shrink-0" />
+              <CheckCircle2 className="oy-stage-tick h-2.5 w-2.5 text-[var(--accent-success)] shrink-0" />
             ) : isCurrent ? (
-              <Loader2 className="h-2.5 w-2.5 text-amber-500 animate-spin shrink-0" />
+              <Loader2 className="h-2.5 w-2.5 text-[var(--accent-warning)] animate-spin shrink-0" />
             ) : (
               <Circle className="h-2.5 w-2.5 text-slate-300 dark:text-zinc-700 shrink-0" />
             )}
             <span className={reached ? "text-slate-600 dark:text-zinc-300" : "text-slate-350 dark:text-zinc-600"}>
               {stage === "done"
-                ? (item.terminal === "scheduled" ? "Scheduled successfully ✓" : "Moved to Approval Queue ✓")
+                ? (item.terminal === "scheduled" ? "Scheduled" : "Moved to Approval Queue")
                 : STAGE_LABEL[stage]}
             </span>
           </li>
@@ -415,8 +415,8 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
         onDrop={handleDrop}
         className={`rounded-[var(--radius-lg)] border border-dashed p-6 text-center transition-colors duration-200 ${
           isDragging
-            ? "border-blue-500 bg-blue-500/5 dark:bg-blue-500/10"
-            : "hover:border-slate-400 dark:hover:border-white/20"
+            ? "border-[var(--accent-primary)] bg-[var(--accent-primary-subtle)]"
+            : "hover:border-[var(--card-hover-border)]"
         }`}
         style={!isDragging ? { backgroundColor: 'var(--surface-recessed)', borderColor: 'var(--border-interactive)' } : undefined}
       >
@@ -489,7 +489,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
               <div className="shrink-0 flex items-center space-x-2">
                 {item.status === "uploading" && (
                   <>
-                    <span className="text-amber-500 font-bold flex items-center space-x-1.5">
+                    <span className="text-[var(--accent-warning)] font-bold flex items-center space-x-1.5">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       <span>Uploading {item.progress}%</span>
                     </span>
@@ -504,14 +504,14 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
                 )}
 
                 {item.status === "processing" && (
-                  <span className="text-sky-500 font-bold flex items-center space-x-1.5">
+                  <span className="text-[var(--accent-secondary)] font-bold flex items-center space-x-1.5">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     <span>Processing</span>
                   </span>
                 )}
 
                 {item.status === "done" && (
-                  <span className="text-emerald-500 font-bold flex items-center space-x-1">
+                  <span className="text-[var(--accent-success)] font-bold flex items-center space-x-1">
                     <CheckCircle className="h-3.5 w-3.5" />
                     <span>{mode === "carousel" ? "Added to carousel" : item.terminal === "scheduled" ? "Scheduled" : "In Approval Queue"}</span>
                   </span>
@@ -519,7 +519,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
 
                 {item.status === "error" && (
                   <div className="flex items-start gap-2 min-w-0 max-w-[280px]">
-                    <span className="text-red-500 font-semibold flex items-start gap-1 min-w-0" title={item.error}>
+                    <span className="text-[var(--accent-error)] font-semibold flex items-start gap-1 min-w-0" title={item.error}>
                       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                       <span className="whitespace-normal leading-relaxed">
                         {item.assetId ? `Uploaded safely. ${item.error || "Caption generation failed."}` : item.error}
@@ -533,7 +533,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
                     <button
                       onClick={() => retryProcessing(item)}
                       disabled={item.retrying}
-                      className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-red-400 font-bold text-[11px] flex items-center space-x-1 shrink-0 disabled:opacity-50"
+                      className="p-1 rounded bg-[var(--accent-error)]/10 hover:bg-[var(--accent-error)]/20 text-[var(--accent-error)] font-bold text-[11px] flex items-center space-x-1 shrink-0 disabled:opacity-50"
                       title={item.assetId ? "Retry caption generation" : "Retry upload"}
                     >
                       <RotateCcw className="h-3 w-3" />

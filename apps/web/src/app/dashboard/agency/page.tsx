@@ -16,7 +16,9 @@ import {
 import { getPortfolio, Portfolio, PortfolioClient, HEALTH_META, healthColor, expiryLabel, getOrgMembers, OrgMember } from '@/lib/agency';
 import { getBillingSummary, BillingSummary } from '@/lib/billing';
 import { setActiveClientId } from '@/lib/api';
+import SectionHeader from '@/components/ui/SectionHeader';
 import RetryPanel from '@/components/ui/RetryPanel';
+import PageStatus from '@/components/ui/PageStatus';
 
 /**
  * Agency command centre. Answers, in order: how many clients, what needs
@@ -106,7 +108,7 @@ export default function AgencyDashboardPage() {
     setError(null);
     Promise.all([getPortfolio(), getBillingSummary()])
       .then(([p, b]) => { setPortfolio(p); setBilling(b); })
-      .catch(() => setError("Couldn't load your portfolio. Try again."))
+      .catch(() => setError("Couldn't load your portfolio."))
       .finally(() => setLoading(false));
   }, [retry]);
 
@@ -119,24 +121,19 @@ export default function AgencyDashboardPage() {
   };
 
   if (loading) {
-    return <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading portfolio…</div>;
+    return <PageStatus className="space-y-6" title="Portfolio" subtitle="Your client portfolio at a glance." />;
   }
 
   if (error) {
     return (
-      <RetryPanel message={error} onRetry={() => setRetry((value) => value + 1)} label="Retry portfolio" />
+      <PageStatus className="space-y-6" title="Portfolio" subtitle="Your client portfolio at a glance." error={error} onRetry={() => setRetry((value) => value + 1)} retryLabel="Retry portfolio" />
     );
   }
 
   if (billing && !hasAgency) {
     return (
       <div className="page-shell space-y-6">
-        <div>
-          <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Agency</h1>
-          <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-            Manage multiple clients from one workspace.
-          </p>
-        </div>
+        <SectionHeader title="Portfolio" subtitle="Manage multiple clients from one workspace." />
         <div className="exec-card card-pad space-y-4">
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
             Client management is part of the Agency plan. Upgrade to add client workspaces, switch between them and
@@ -159,21 +156,19 @@ export default function AgencyDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Agency</h1>
-          <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-            Your client portfolio at a glance.
-          </p>
-        </div>
-        <Link
+      <SectionHeader
+        title="Portfolio"
+        subtitle="Your client portfolio at a glance."
+        action={
+          <Link
           href="/dashboard/clients"
           className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold flex items-center gap-2 touch-target"
         >
           <Users className="h-4 w-4" />
           <span>All clients</span>
         </Link>
-      </div>
+        }
+      />
 
       {/* 2 cols on mobile, 5 on desktop -- metrics stay readable at 320px
           rather than being squeezed into one row. */}

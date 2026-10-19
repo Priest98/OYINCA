@@ -61,7 +61,7 @@ const COLOR_FOR: Record<string, string> = {
 
 const DEFAULT_MESSAGE: Record<string, string> = {
   PUBLISH_SUCCEEDED: "A post published successfully.",
-  PUBLISH_FAILED: "A post failed to publish -- check Scheduled Posts.",
+  PUBLISH_FAILED: "A post failed to publish. Check Scheduled Posts.",
   APPROVAL_QUEUED: "A new post is waiting in the Approval Queue.",
   ACCOUNT_DISCONNECTED: "A connected account was disconnected.",
   POST_REJECTED: "A post was rejected and needs revision.",

@@ -45,7 +45,7 @@ export default function AuditLogPage() {
       <div>
         <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Audit log</h1>
         <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-          Every privileged action taken through the Admin dashboard -- who, what, when, from where.
+          Every privileged action taken through the Admin dashboard: who, what, when, from where.
         </p>
       </div>
 

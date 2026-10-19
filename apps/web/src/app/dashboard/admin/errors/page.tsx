@@ -113,7 +113,7 @@ export default function ErrorsPage() {
         <RetryPanel message={error || 'Incidents are not available.'} onRetry={() => setRetry((value) => value + 1)} label="Retry incidents" />
       ) : data.groups.length === 0 ? (
         <div className="exec-card card-pad text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-          {showResolved ? 'No resolved errors.' : 'No unresolved errors -- clean.'}
+          {showResolved ? 'No resolved errors.' : 'No unresolved errors.'}
         </div>
       ) : (
         <div className="space-y-2">

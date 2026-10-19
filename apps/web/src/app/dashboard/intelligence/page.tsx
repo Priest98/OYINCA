@@ -7,6 +7,7 @@ import Badge from '@/components/ui/Badge';
 import StatCard from '@/components/ui/StatCard';
 import { Reveal } from '@/components/ui/Reveal';
 import { brandFetch } from '@/lib/api';
+import RetryPanel from '@/components/ui/RetryPanel';
 import { Gem, Layers, Tag, Clock3, TrendingDown, ArrowUpRight, Lock, MessageSquareText } from 'lucide-react';
 
 interface Pattern {
@@ -102,13 +103,13 @@ function LockedIntelligencePreview() {
   );
 }
 
-function GatheringData({ measuredCount, minRequired }: { measuredCount: number; minRequired: number }) {
+function GatheringData({ measuredCount = 0, minRequired }: { measuredCount?: number; minRequired: number }) {
   const pct = Math.min(100, Math.round((measuredCount / minRequired) * 100));
   return (
     <div className="exec-card p-6 sm:p-8 space-y-3">
       <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Still gathering data</h2>
       <p className="text-body-sm max-w-lg" style={{ color: 'var(--text-secondary)' }}>
-        Publish {minRequired} posts to unlock performance insights. {measuredCount} of {minRequired} measured.
+        Insights unlock once {minRequired} published posts have performance data. {measuredCount} of {minRequired} so far.
       </p>
       <div
         role="progressbar"
@@ -153,19 +154,14 @@ export default function IntelligencePage() {
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
         title="Oyinca Intelligence"
-        subtitle="Real patterns from your own published content -- what's working, what isn't, and what to do next."
+        subtitle="Real patterns from your own published content: what's working, what isn't, and what to do next."
         badge={<Gem className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />}
       />
 
       {loading ? (
         <div className="exec-card p-8 animate-pulse h-48" style={{ backgroundColor: 'var(--bg-surface-raised)' }} />
       ) : error ? (
-        <div role="alert" className="exec-card p-8 text-center space-y-3">
-          <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>Couldn't load Oyinca Intelligence. Try again.</p>
-          <button onClick={load} className="btn-secondary px-4 py-2 rounded-[var(--radius-md)] text-body-sm font-semibold touch-target">
-            Retry
-          </button>
-        </div>
+        <RetryPanel message="Couldn't load Oyinca Intelligence." onRetry={load} />
       ) : !data ? (
         <div className="exec-card p-8 animate-pulse h-48" style={{ backgroundColor: 'var(--bg-surface-raised)' }} />
       ) : 'locked' in data ? (

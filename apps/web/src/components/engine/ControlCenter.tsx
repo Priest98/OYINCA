@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, AlertTriangle, HelpCircle, Activity } from 'lucide-react';
 import { brandFetch } from '@/lib/api';
+import RetryPanel from '@/components/ui/RetryPanel';
 import { HEALTH_META, healthColor, expiryLabel, PublicConnection } from '@/lib/agency';
 
 /**
@@ -65,12 +66,20 @@ export default function ControlCenter() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = React.useCallback(() => {
+    setLoading(true);
+    setError(null);
     brandFetch<ControlCenterData>('/engine/control-center')
-      .then(setData)
-      .catch(() => setError("Couldn't load Autopilot status. Try again."))
+      .then((d) => {
+        // A partial response would crash the panel; treat it as a failed load.
+        if (!d?.pipeline || !Array.isArray(d.connections) || !d.health) throw new Error('incomplete');
+        setData(d);
+      })
+      .catch(() => setError("Couldn't load Autopilot status."))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   if (loading) {
     return (
@@ -84,11 +93,7 @@ export default function ControlCenter() {
   }
 
   if (error || !data) {
-    return (
-      <div className="exec-card card-pad text-center">
-        <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>{error}</p>
-      </div>
-    );
+    return <RetryPanel message={error ?? "Couldn't load Autopilot status."} onRetry={load} />;
   }
 
   const running = data.state === 'ACTIVE';
