@@ -615,7 +615,9 @@ export default function ConnectedAccountsPage() {
 
                 <div className="surface-tile p-3.5 flex justify-between">
                   <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>Connection</span>
-                  <span className="font-bold text-[var(--accent-success)]">{detailsModal.status} ✓</span>
+                  {/^Reconnect/.test(detailsModal.status)
+                    ? <span className="font-bold text-[var(--accent-warning)]">{detailsModal.status}</span>
+                    : <span className="font-bold text-[var(--accent-success)]">{detailsModal.status} ✓</span>}
                 </div>
 
                 <div className="surface-tile p-3.5 flex justify-between">

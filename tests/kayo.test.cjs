@@ -207,6 +207,8 @@ function memoryPrisma() {
       create: async ({ data }) => { const a = { id: id(), messageId: null, ...data }; db.attachments.push(a); return a; },
       updateMany: async ({ where, data }) => { db.attachments.filter((a) => match(a, where)).forEach((a) => Object.assign(a, data)); },
       deleteMany: async ({ where }) => { db.attachments = db.attachments.filter((a) => !match(a, where)); },
+      findFirst: async ({ where }) => db.attachments.find((a) => match(a, where)) || null,
+      delete: async ({ where }) => { db.attachments = db.attachments.filter((a) => a.id !== where.id); },
     },
   };
 }
@@ -332,4 +334,22 @@ test('the help panel is mounted on every dashboard page and offers Kayo from fai
 test('cron sweeps expired screenshots and account deletion removes them', () => {
   assert.match(read('apps/api/src/cron/cron.controller.ts'), /deleteExpiredAttachments\(\)/);
   assert.match(read('apps/api/src/auth/auth.service.ts'), /kayoAttachment/);
+});
+
+test('an unsent screenshot can be taken back: file and row deleted, and only by its owner', async () => {
+  const { svc, prisma, deleted } = makeService();
+  const c = await svc.createConversation('alice', 'brandA');
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
+  const add = () => svc.addAttachment('alice', 'brandA', c.id, { buffer: png, size: png.length, mimetype: 'image/png' });
+  const ids = [];
+  for (let i = 0; i < 4; i++) ids.push((await add()).id);
+  await assert.rejects(add(), { status: 400 }); // 4 pending is the cap
+  await assert.rejects(svc.removePendingAttachment('bob', 'brandA', c.id, ids[0]), { status: 404 });
+  await svc.removePendingAttachment('alice', 'brandA', c.id, ids[0]);
+  assert.equal(deleted.length, 1);
+  assert.equal(prisma.db.attachments.length, 3);
+  await add(); // room again after removing one
+  // a screenshot already sent with a message stays with it
+  await svc.sendMessage('alice', 'brandA', c.id, { text: 'look', attachmentIds: [ids[1]] });
+  await assert.rejects(svc.removePendingAttachment('alice', 'brandA', c.id, ids[1]), { status: 404 });
 });

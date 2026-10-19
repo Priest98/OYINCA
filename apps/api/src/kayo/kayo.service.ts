@@ -194,6 +194,16 @@ export class KayoService {
     return { id: row.id, url: row.blobUrl };
   }
 
+  /** Deletes an unsent screenshot (file, then row). Sent screenshots stay with their message. */
+  async removePendingAttachment(userId: string, brandId: string, id: string, attachmentId: string) {
+    await this.owned(userId, brandId, id);
+    const row = await this.prisma.kayoAttachment.findFirst({ where: { id: attachmentId, conversationId: id, userId, messageId: null }, select: { id: true, blobUrl: true } });
+    if (!row) throw new NotFoundException('That screenshot is already gone.');
+    await this.storage.deleteFile(row.blobUrl);
+    await this.prisma.kayoAttachment.delete({ where: { id: row.id } });
+    return { deleted: true };
+  }
+
   /** Hands the conversation to the Oyinca team by email, with the user's consent. */
   async escalate(user: { id: string; email?: string; fullName?: string | null }, brandId: string, id: string, consent: boolean, note?: string) {
     if (consent !== true) throw new BadRequestException('Confirm that Oyinca can share this conversation with the support team.');

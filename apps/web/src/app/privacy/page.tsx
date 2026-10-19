@@ -79,8 +79,8 @@ export default function PrivacyPolicy() {
           <li><strong className="text-[var(--text-primary)]">Meta Graph API (Instagram)</strong>: to publish content and read basic account/page information for accounts you connect.</li>
           <li><strong className="text-[var(--text-primary)]">TikTok API (Login Kit and Content Posting API)</strong>: to sign you in, publish the posts you approve to accounts you connect, check their publishing status, and read your profile information, profile statistics and video list.</li>
           <li><strong className="text-[var(--text-primary)]">Google Drive API</strong>: to list and download files from a folder you explicitly select, read-only.</li>
-          <li><strong className="text-[var(--text-primary)]">Google Gemini API</strong>: to analyze uploaded images and videos, generate captions/hashtags, and answer help requests (including screenshots you attach).</li>
-          <li><strong className="text-[var(--text-primary)]">Groq API</strong>: to draft captions and hashtags from the description of your media and your brand settings, and to answer text-only help requests.</li>
+          <li><strong className="text-[var(--text-primary)]">Google Gemini API</strong>: to analyze uploaded videos and, when Groq is unavailable, images; to generate captions/hashtags; and to answer help requests, including screenshots you attach.</li>
+          <li><strong className="text-[var(--text-primary)]">Groq API</strong>: to analyze uploaded images, draft captions and hashtags from your media and brand settings, and answer help requests, including screenshots you attach.</li>
           <li><strong className="text-[var(--text-primary)]">Vercel Blob storage</strong>: to store the media files and help screenshots you upload.</li>
           <li><strong className="text-[var(--text-primary)]">Supabase (PostgreSQL)</strong>: our application database, storing account, content, and scheduling records.</li>
         </ul>

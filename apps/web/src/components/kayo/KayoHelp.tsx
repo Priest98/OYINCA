@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowLeft, ImagePlus, Loader2, Send, Trash2, X, History, Plus } from 'lucide-react';
-import { API_BASE, brandFetch, getBrandId, getCurrentUser } from '@/lib/api';
+import { API_BASE, brandFetch, getBrandId, getCurrentUser, logout } from '@/lib/api';
 import { capture } from '@/lib/posthog';
 import { suggestionsFor, KAYO_OPEN_EVENT, type KayoOpenDetail } from '@/lib/kayo';
 
@@ -15,7 +15,12 @@ interface Convo { id: string; title: string | null; status: string; updatedAt: s
 interface Pending { id: string; url: string; name: string }
 
 const MAX_BYTES = 4 * 1024 * 1024;
-const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
+const statusOf = (e: unknown) => (e as { status?: number } | null)?.status;
+const errorText = (e: unknown, fallback: string) => {
+  // The rate limiter's own wording ("ThrottlerException: Too Many Requests") is not for people.
+  if (statusOf(e) === 429 && e instanceof Error && /^ThrottlerException/i.test(e.message)) return 'That’s a lot of messages at once. Wait a minute, then try again.';
+  return e instanceof Error && e.message ? e.message : fallback;
+};
 let localSeq = 0;
 
 /**
@@ -45,6 +50,17 @@ export default function KayoHelp() {
   const endRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const userEmail = getCurrentUser()?.email;
+
+  // Agency pages switch client without a reload. Conversations belong to one
+  // brand, so start fresh when the brand changes instead of sending the old
+  // conversation to the new brand (which the server rightly refuses).
+  const brandId = getBrandId();
+  const [chatBrand, setChatBrand] = useState(brandId);
+  if (brandId !== chatBrand) {
+    setChatBrand(brandId);
+    setConvoId(null); setMessages([]); setAttachments([]); setHistory([]); setError('');
+    setSupportState('idle'); setConfirmSupport(false); setRemaining(null); setFocusPostId(null);
+  }
 
   const close = useCallback(() => {
     setOpen(false);
@@ -95,12 +111,24 @@ export default function KayoHelp() {
     const sentAttachments = attachments;
     setText('');
     setAttachments([]);
+    type SendResult = { message: Msg; reply: Msg; remainingToday: number; degraded: boolean };
+    const post = (id: string) => brandFetch<SendResult>(`/kayo/conversations/${id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ text: body, page: pathname, postId: focusPostId, attachmentIds: sentAttachments.map((a) => a.id) }),
+    });
     try {
-      const id = await ensureConversation();
-      const res = await brandFetch<{ message: Msg; reply: Msg; remainingToday: number; degraded: boolean }>(`/kayo/conversations/${id}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({ text: body, page: pathname, postId: focusPostId, attachmentIds: sentAttachments.map((a) => a.id) }),
-      });
+      let res: SendResult;
+      try {
+        res = await post(await ensureConversation());
+      } catch (e) {
+        // The conversation was deleted elsewhere or belongs to another brand:
+        // start a new one and send once more (screenshots can't move across).
+        if (statusOf(e) !== 404 || !convoId || sentAttachments.length > 0) throw e;
+        const fresh = await brandFetch<Convo>('/kayo/conversations', { method: 'POST', body: '{}' });
+        setConvoId(fresh.id);
+        setMessages([]);
+        res = await post(fresh.id);
+      }
       setMessages((m) => [...m.filter((x) => x.id !== optimistic.id), res.message, res.reply]);
       setRemaining(res.remainingToday);
       setFocusPostId(null);
@@ -127,8 +155,9 @@ export default function KayoHelp() {
       const form = new FormData();
       form.append('file', file);
       const res = await fetch(`${API_BASE}/brands/${encodeURIComponent(getBrandId())}/kayo/conversations/${id}/attachments`, { method: 'POST', body: form, credentials: 'include' });
+      if (res.status === 401) { void logout(); throw new Error('You’ve been signed out. Sign in again.'); }
       const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.message || 'The screenshot didn’t upload. Try again.');
+      if (!res.ok) throw Object.assign(new Error(data?.message || 'The screenshot didn’t upload. Try again.'), { status: res.status });
       setAttachments((a) => [...a, { id: data.id, url: data.url, name: file.name }]);
     } catch (e) {
       setError(errorText(e, 'The screenshot didn’t upload. Try again.'));
@@ -136,6 +165,11 @@ export default function KayoHelp() {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = '';
     }
+  };
+
+  const removeAttachment = (attachmentId: string) => {
+    setAttachments((x) => x.filter((y) => y.id !== attachmentId));
+    if (convoId) void brandFetch(`/kayo/conversations/${convoId}/attachments/${attachmentId}`, { method: 'DELETE' }).catch(() => undefined);
   };
 
   const openHistory = async () => {
@@ -190,7 +224,7 @@ export default function KayoHelp() {
   // panel stays open beside the page so Kayo can keep guiding.
   const onAction = (id: string) => {
     capture('kayo_action', { id });
-    if (window.matchMedia('(max-width: 640px)').matches) setOpen(false);
+    if (window.matchMedia('(max-width: 640px)').matches) close();
   };
 
   const suggestions = suggestionsFor(pathname);
@@ -311,7 +345,7 @@ export default function KayoHelp() {
                         {/* eslint-disable-next-line @next/next/no-img-element -- the user's own screenshot */}
                         <img src={a.url} alt="" aria-hidden="true" />
                         <span className="sr-only">Screenshot attached: {a.name}</span>
-                        <button type="button" aria-label={`Remove screenshot ${a.name}`} onClick={() => setAttachments((x) => x.filter((y) => y.id !== a.id))}><X className="h-3 w-3" /></button>
+                        <button type="button" aria-label={`Remove screenshot ${a.name}`} onClick={() => removeAttachment(a.id)}><X className="h-3 w-3" /></button>
                       </span>
                     ))}
                   </div>

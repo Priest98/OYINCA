@@ -103,7 +103,7 @@ test('FP-06: sample captions are described as a Pro-and-up feature, matching the
 
 test('FP-07: Kayo knows how to move a post, and the question routes to that answer', () => {
   const publish = KAYO_KNOWLEDGE.find((s) => s.id === 'publish').body;
-  assert.match(publish, /Calendar, drag/);
+  assert.match(publish, /Calendar[^.]*drag/);
   const ids = selectKnowledge('How do I move a post?', '/dashboard/calendar').map((s) => s.id);
   assert.ok(ids.includes('publish'));
   assert.match(read('apps/web/src/app/dashboard/calendar/page.tsx'), /rescheduleToDay/);
@@ -117,4 +117,49 @@ test('FP-08: the snapshot never loads access tokens (and inputs stay 16px throug
   const query = ctx.match(/socialAccount\.findMany\(\{[^]*?\}\)\.catch/)[0];
   assert.match(query, /select:/);
   assert.ok(!/accessToken/.test(query));
+});
+
+// Independent review findings (R1-R9), each failed before its fix.
+test('R1: the privacy policy says Groq may analyse images and screenshots (it is first in the provider order)', () => {
+  const privacy = read('apps/web/src/app/privacy/page.tsx');
+  const groq = privacy.match(/Groq API<\/strong>:([^<]*)</)[1];
+  assert.match(groq, /analyze uploaded images/);
+  assert.match(groq, /screenshots/);
+  assert.match(read('apps/api/src/ai-layer/ai-gateway.service.ts'), /AI_PROVIDER_ORDER \|\| 'groq,gemini'/);
+});
+
+test('R2: "how do I move a post" has a working destination: an Open Calendar action', () => {
+  const { KAYO_ACTIONS } = require('../apps/api/src/kayo/kayo-actions');
+  assert.equal(KAYO_ACTIONS.open_calendar.href, '/dashboard/calendar');
+  assert.match(require('../apps/api/src/kayo/kayo-prompt').KAYO_RULES, /open_calendar/);
+  const publish = KAYO_KNOWLEDGE.find((s) => s.id === 'publish').body;
+  assert.match(publish, /on a computer, drag/);
+});
+
+test('R3: Settings tab clicks write ?tab= so a later link to the same tab is still seen', () => {
+  const page = read('apps/web/src/app/dashboard/settings/page.tsx');
+  assert.equal((page.match(/onClick=\{\(\) => selectTab\(tab\.id\)\}/g) || []).length, 2);
+  assert.match(page, /router\.replace\(`\$\{pathname\}\?\$\{params\.toString\(\)\}`, \{ scroll: false \}\)/);
+});
+
+test('R4: the account details modal does not show a reconnect state as success', () => {
+  assert.match(read('apps/web/src/app/dashboard/integrations/page.tsx'), /\/\^Reconnect\/\.test\(detailsModal\.status\)/);
+});
+
+test('R5/R7/R8: Kayo resets on a brand switch, retries a vanished conversation once, humanises 429 and signs out on 401', () => {
+  const panel = read('apps/web/src/components/kayo/KayoHelp.tsx');
+  assert.match(panel, /if \(brandId !== chatBrand\) \{[^]*?setConvoId\(null\)/);
+  assert.match(panel, /statusOf\(e\) !== 404 \|\| !convoId/);
+  assert.match(panel, /ThrottlerException/);
+  assert.match(panel, /res\.status === 401\) \{ void logout\(\)/);
+});
+
+test('R6: removing a screenshot calls the server', () => {
+  assert.match(read('apps/web/src/components/kayo/KayoHelp.tsx'), /attachments\/\$\{attachmentId\}`, \{ method: 'DELETE' \}/);
+  assert.match(read('apps/api/src/kayo/kayo.controller.ts'), /@Delete\('conversations\/:id\/attachments\/:attachmentId'\)/);
+});
+
+test('R9: Kayo chips and action buttons meet the 44px touch target', () => {
+  const css = read('apps/web/src/styles/kayo.css');
+  assert.match(css.match(/\.kayo-chip, \.kayo-action \{[^}]*\}/)[0], /min-height: 44px/);
 });

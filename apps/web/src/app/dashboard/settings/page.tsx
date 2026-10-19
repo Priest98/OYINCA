@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch, brandFetch, getCurrentUser, logout } from '@/lib/api';
 import PageStatus from '@/components/ui/PageStatus';
@@ -194,6 +194,17 @@ export default function SettingsPage() {
     setSeenTabParam(tabParam);
     if (isSettingsTab(tabParam)) setActiveTab(tabParam);
   }
+  // Tab clicks write the address too, so a later link to the same ?tab=
+  // (Kayo, "Upgrade to Pro") is still a change this page can see.
+  const router = useRouter();
+  const pathname = usePathname();
+  const selectTab = (id: SettingsTabId) => {
+    setActiveTab(id);
+    setSeenTabParam(id);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', id);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
   const onboarding = useOnboarding();
 
   const [billing, setBilling] = useState<BillingSummary | null>(null);
@@ -503,7 +514,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => selectTab(tab.id)}
                   className="w-full min-h-[48px] px-4 flex items-center gap-3 text-left text-body-sm font-semibold transition-colors"
                   style={{
                     color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
@@ -544,7 +555,7 @@ export default function SettingsPage() {
                 tabs[next]?.focus();
                 tabs[next]?.click();
               }}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
               className="relative shrink-0 md:shrink md:flex-1 py-2.5 px-3.5 rounded-[var(--radius-md)] text-body-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 touch-target whitespace-nowrap"
               style={{ color: isActive ? 'var(--text-primary)' : 'var(--text-muted)' }}
             >

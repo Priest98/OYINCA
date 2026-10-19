@@ -41,7 +41,7 @@ How to answer:
 - You can't change settings, plans, posts or connections yourself. Point to the right screen with an action.
 
 Reply with JSON only, no code fence: {"reply": "<your answer>", "actions": [<up to 2 ids>]}
-Action ids you may use: connect_tiktok, reconnect_tiktok, open_accounts, open_create, open_approval_queue, open_failed_posts, open_scheduled, open_autopilot, open_billing, open_brain, reset_password, contact_support.`;
+Action ids you may use: connect_tiktok, reconnect_tiktok, open_accounts, open_create, open_approval_queue, open_failed_posts, open_scheduled, open_calendar, open_autopilot, open_billing, open_brain, reset_password, contact_support.`;
 
 export interface HistoryTurn { role: 'USER' | 'ASSISTANT'; content: string }
 

@@ -17,6 +17,7 @@ export const KAYO_ACTIONS = {
   open_approval_queue: { label: 'Open Approval queue', href: '/dashboard/approval-queue' },
   open_failed_posts: { label: 'See posts that didn’t publish', href: '/dashboard/published' },
   open_scheduled: { label: 'Open Scheduled', href: '/dashboard/scheduled' },
+  open_calendar: { label: 'Open Calendar', href: '/dashboard/calendar' },
   open_autopilot: { label: 'Open Autopilot', href: '/dashboard/engine' },
   open_billing: { label: 'Open Billing', href: '/dashboard/settings?tab=billing' },
   open_brain: { label: 'Open Business Brain', href: '/dashboard/settings?tab=brain' },

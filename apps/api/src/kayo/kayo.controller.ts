@@ -60,6 +60,13 @@ export class KayoController {
     return this.kayo.addAttachment(req.user.id, brandId, id, file);
   }
 
+  /** Removes a screenshot the user attached but took back before sending. */
+  @Delete('conversations/:id/attachments/:attachmentId')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  removeAttachment(@Param('brandId') brandId: string, @Param('id') id: string, @Param('attachmentId') attachmentId: string, @Req() req: any) {
+    return this.kayo.removePendingAttachment(req.user.id, brandId, id, attachmentId);
+  }
+
   @Post('conversations/:id/escalate')
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @UseGuards(SameOriginJsonGuard)
