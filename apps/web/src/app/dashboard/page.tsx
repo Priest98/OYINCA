@@ -1,6 +1,7 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import StatCard from "@/components/ui/StatCard";
 import { CountUp } from "@/components/ui/CountUp";
@@ -13,6 +14,7 @@ import { platformLabel } from '@/lib/platform';
 import { pageContainer, pageItem } from '@/lib/motion';
 import { brandFetch, getCurrentUser } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
+import { ConnectionAttention, FirstRunChecklist } from '@/components/kayo/FirstRun';
 import { useDashboardData, type DashboardPostPreview } from '@/lib/DashboardDataContext';
 import UsageBar from '@/components/billing/UsageBar';
 import LockedFeature from '@/components/billing/LockedFeature';
@@ -107,6 +109,7 @@ function PostPreviewRow({ post, href }: { post: DashboardPostPreview; href: stri
 }
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { bootstrap, bootstrapLoading, bootstrapError, billing, refreshBootstrap, refreshStats } = useDashboardData();
   const [performanceError, setPerformanceError] = useState(false);
   const [firstName, setFirstName] = useState('');
@@ -195,6 +198,16 @@ export default function DashboardPage() {
         </Link>
       </header>
 
+      <ConnectionAttention accounts={connectedAccounts} />
+      {bootstrapReady && (
+        <FirstRunChecklist facts={{
+          tiktokConnected: tiktokAccounts.some((a) => a.status === 'CONNECTED'),
+          hasMedia: mediaCount > 0,
+          hasApproved: scheduledCount + publishedCount + (bootstrap?.stats.failedCount ?? 0) > 0,
+          pendingCount,
+        }} />
+      )}
+
       <FailedPosts onChange={() => void refreshStats()} />
 
       {/* Today's briefing: the four real counts on one surface, each opening its page. */}
@@ -229,10 +242,12 @@ export default function DashboardPage() {
             {pendingCount === 0 ? (
               <EmptyState
                 icon={<CheckCircle2 className="h-6 w-6" />}
-                title="All caught up"
-                description="Upload new media and Oyinca will generate posts here automatically."
+                title={mediaCount === 0 ? 'Nothing to review yet' : 'All caught up'}
+                description={mediaCount === 0
+                  ? 'Upload a video or photo and Oyinca will prepare a draft for you to review here.'
+                  : 'Upload new media and Oyinca will prepare drafts here.'}
                 actionLabel="Upload media"
-                onAction={() => { window.location.href = '/dashboard/media'; }}
+                onAction={() => router.push('/dashboard/media')}
               />
             ) : (
               <div className="space-y-2.5">
@@ -383,7 +398,8 @@ export default function DashboardPage() {
               return (
                 <ul className="space-y-2">
                   {tiktokAccounts.map((acc) => {
-                    const healthy = acc.status === 'CONNECTED';
+                    // The server's health check, not status alone: a CONNECTED row can still need reconnecting.
+                    const healthy = acc.status === 'CONNECTED' && acc.health !== 'REAUTH_REQUIRED';
                     return (
                       <li key={`${acc.platform}-${acc.handle}`} className="surface-tile p-3 flex items-center justify-between gap-3">
                         <span className="text-body-sm flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>

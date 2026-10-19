@@ -79,7 +79,7 @@ const CREATOR_ERROR_MESSAGES: Record<string, string> = {
     'TikTok is not allowing this account to post right now. Check the account in the TikTok app.',
   reached_active_user_cap:
     'Oyinca has reached TikTok’s daily posting limit for this app. Try again later.',
-  access_token_invalid: 'Your TikTok connection has expired. Reconnect TikTok in Integrations.',
+  access_token_invalid: 'Your TikTok connection has expired. Reconnect TikTok on the Accounts page.',
   scope_not_authorized: 'TikTok publishing access was not granted. Reconnect TikTok and approve posting access.',
 };
 

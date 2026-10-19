@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { listItemExit, notice } from '@/lib/motion';
 import { apiFetch, brandFetch } from '@/lib/api';
 import RetryPanel from '@/components/ui/RetryPanel';
+import { capture } from '@/lib/posthog';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
 import { platformLabel } from '@/lib/platform';
@@ -241,6 +242,7 @@ export default function ApprovalQueuePage() {
     try {
       await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, {})) });
       rememberChoices(snapshot.find((p) => p.id === id), false);
+      capture('post_approved', { via: 'approve' });
       flash('Post approved and scheduled for publishing.');
     } catch (e: any) {
       setPosts(snapshot);
@@ -303,6 +305,7 @@ export default function ApprovalQueuePage() {
     try {
       await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, buildEditBody())) });
       rememberChoices(snapshot.find((p) => p.id === id), true);
+      capture('post_approved', { via: 'schedule' });
       flash('Post scheduled. Check Scheduled Posts.');
     } catch (e: any) {
       setPosts(snapshot);
@@ -342,6 +345,9 @@ export default function ApprovalQueuePage() {
       );
 
       rememberChoices(snapshot.find((p) => p.id === id), true);
+      // The real outcome, not the click: PUBLISHED, FAILED, or a TikTok handoff still in progress.
+      capture('post_approved', { via: 'publish_now' });
+      capture('publish_result', { status: result.status, inbox: tiktokByPost[id]?.mode === 'inbox' });
       const reasons = (result.publishErrors || []).map((e) => `${e.platform}: ${e.error}`).join(' · ');
       if (result.status === 'PUBLISHED') {
         flash('Published. Live on the connected platform(s) now.');
@@ -656,7 +662,7 @@ export default function ApprovalQueuePage() {
                                 type="button"
                                 disabled={!connected}
                                 onClick={() => togglePlatform(p)}
-                                title={connected ? undefined : `Connect ${label} in Integrations first`}
+                                title={connected ? undefined : `Connect ${label} on the Accounts page first`}
                                 className={`px-3 py-1.5 rounded-lg text-xs font-bold border flex items-center space-x-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed ${
                                   selected ? 'bg-blue-500/15 text-blue-400 border-blue-500/40' : ''
                                 }`}

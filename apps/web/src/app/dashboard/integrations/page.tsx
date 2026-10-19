@@ -17,6 +17,8 @@ import {
   PlayCircle,
 } from 'lucide-react';
 import { API_BASE, apiFetch, getBrandId, isAuthenticated } from '@/lib/api';
+import { capture } from '@/lib/posthog';
+import { SETUP_RETURN_KEY } from '@/lib/setup-flow';
 import PageStatus from '@/components/ui/PageStatus';
 import { INSTAGRAM_ENABLED } from '@/lib/featureFlags';
 import StatCard from '@/components/ui/StatCard';
@@ -166,6 +168,17 @@ export default function ConnectedAccountsPage() {
       const platform = params.get('platform');
       const account = params.get('account');
 
+      // Started from first-run setup: hand the user straight back to it with the outcome.
+      let fromSetup = false;
+      try { fromSetup = sessionStorage.getItem(SETUP_RETURN_KEY) === '1'; } catch { /* storage blocked: stay here */ }
+      if (fromSetup && (success || error)) {
+        try { sessionStorage.removeItem(SETUP_RETURN_KEY); } catch { /* ignore */ }
+        if (success) capture('account_connected', { platform: (platform || '').toLowerCase(), from: 'setup' });
+        // A fixed code, never the URL's own text: setup maps it to its own words.
+        window.location.replace(success ? '/welcome?connected=1' : `/welcome?connect_error=${error === 'access_denied' ? 'denied' : 'failed'}`);
+        return;
+      }
+
       if (success && platform) {
         const handleName = account ? (account.startsWith('@') ? account : `@${account}`) : '@creator';
 
@@ -179,6 +192,7 @@ export default function ConnectedAccountsPage() {
           setLocalTikTok(ttData);
         }
 
+        capture('account_connected', { platform: platform.toLowerCase() });
         setMessage({
           text: platform.toLowerCase().includes('tiktok')
             ? 'TikTok connected. Oyinca is ready to start working.'

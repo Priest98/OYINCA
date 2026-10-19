@@ -858,7 +858,7 @@ export class PublishingService {
           });
           this.events.emit('engine.activity', warnEvent);
           throw new Error(
-            `Your ${platformName(target.platform)} connection has expired. Reconnect it in Integrations, then retry this post.`,
+            `Your ${platformName(target.platform)} connection has expired. Reconnect it on the Accounts page, then retry this post.`,
           );
         }
       }
@@ -1007,7 +1007,7 @@ export class PublishingService {
         return;
       }
       const message = isCredentialDecryptionError(error)
-        ? `Your ${platformName(target.platform)} connection needs to be reconnected before this post can publish. Reconnect it in Integrations, then retry this post.`
+        ? `Your ${platformName(target.platform)} connection needs to be reconnected before this post can publish. Reconnect it on the Accounts page, then retry this post.`
         : error?.message || 'Publish failed for an unknown reason.';
       this.logger.error(`Publish failed for target ${target.id} (${target.platform}): ${message}`);
 

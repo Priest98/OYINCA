@@ -628,7 +628,7 @@ export class EngineService {
       connectedAccounts = platformFiltered.length > 0 ? platformFiltered : allConnectedAccounts;
       const platformLabel = connectedAccounts.length > 0
         ? connectedAccounts.map((a) => a.platform).join(', ')
-        : 'Instagram & TikTok';
+        : (config.schedulingPlatform === SchedulingPlatform.INSTAGRAM ? 'Instagram' : 'TikTok'); // nothing connected yet: write for the platform Oyinca offers, not both
 
       // Generate one complete content package. This removes the former
       // caption + hashtag fan-out while retaining bounded Brain context.
@@ -1022,7 +1022,7 @@ export class EngineService {
       connectedAccounts = platformFiltered.length > 0 ? platformFiltered : allConnectedAccounts;
       const platformLabel = connectedAccounts.length > 0
         ? connectedAccounts.map((a) => a.platform).join(', ')
-        : 'Instagram & TikTok';
+        : (config.schedulingPlatform === SchedulingPlatform.INSTAGRAM ? 'Instagram' : 'TikTok'); // nothing connected yet: write for the platform Oyinca offers, not both
 
       // One structured content package for the entire carousel.
       const decision = await this.oyincaBrain.decide(brandId, {
@@ -1641,13 +1641,13 @@ export class EngineService {
       issues.push(
         anyConnected > 0
           ? 'No platform is selected for this post. Choose at least one connected account.'
-          : 'No social account is connected for this brand yet. Connect one in Integrations first.',
+          : 'No social account is connected for this brand yet. Connect TikTok on the Accounts page first.',
       );
     } else {
       for (const target of targets) {
         const health = deriveConnectionHealth(target.socialAccount);
         if (health.health === 'REAUTH_REQUIRED' && !target.socialAccount.refreshToken) {
-          issues.push(`${target.platform} needs to be reconnected before this post can publish. Reconnect it in Integrations.`);
+          issues.push(`${target.platform} needs to be reconnected before this post can publish. Reconnect it on the Accounts page.`);
         }
       }
     }

@@ -1179,15 +1179,31 @@ export default function SettingsPage() {
         <div className="exec-card card-pad space-y-5">
           <div className="space-y-1">
             <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Help & Support</h3>
-            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>New to Oyinca, or just want a refresher? Replay the guided product tour any time.</p>
+            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>New to Oyinca, or want a refresher? Go through setup again with Kayo, or replay the tour of the dashboard.</p>
           </div>
+          <div className="flex flex-wrap gap-3">
           <button
+            type="button"
+            onClick={() => { void apiFetch('/auth/onboarding', { method: 'PATCH', body: JSON.stringify({ restart: true }) }).finally(() => { window.location.href = '/welcome'; }); }}
+            className="btn-primary-gradient px-4 py-2.5 rounded-[var(--radius-md)] text-xs font-bold touch-target"
+          >
+            Run setup again
+          </button>
+          <button
+            type="button"
             onClick={() => onboarding?.restartTour()}
-            className="btn-primary-gradient px-4 py-2.5 rounded-[var(--radius-md)] text-xs font-bold flex items-center space-x-2 touch-target"
+            className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-xs font-bold flex items-center space-x-2 touch-target"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Replay Product Tour</span>
+            <span>Replay the tour</span>
           </button>
+          </div>
+          <div className="pt-4 border-t space-y-1" style={{ borderColor: 'var(--card-border)' }}>
+            <h4 className="text-body-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Need a person?</h4>
+            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+              Email <a href="mailto:hello@oyinca.com" className="font-semibold underline underline-offset-4" style={{ color: 'var(--text-primary)' }}>hello@oyinca.com</a>. Tell us what you were trying to do and what you saw; a screenshot helps.
+            </p>
+          </div>
         </div>
       )}
     </div>

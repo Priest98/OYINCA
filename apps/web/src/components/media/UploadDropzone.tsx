@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { API_BASE, getBrandId, isAuthenticated } from "@/lib/api";
 import { useEngineEvents } from "@/lib/useEngineEvents";
+import { capture } from "@/lib/posthog";
 import {
   checkFile, contentTypeOf, friendlyUploadError, uploadPathname, MULTIPART_THRESHOLD_BYTES, type UploadPolicy,
 } from "@/lib/upload-file";
@@ -215,9 +216,11 @@ interface UploadDropzoneProps {
    */
   mode?: 'single' | 'carousel';
   onCarouselAssetReady?: (asset: { id: string; filename: string; blobUrl: string; mimeType: string }) => void;
+  /** Called once per upload when Oyinca has finished preparing it: a draft in the Approval Queue, or already scheduled (Autopilot). */
+  onDraftReady?: (result: { assetId: string; terminal: "approval" | "scheduled" }) => void;
 }
 
-export default function UploadDropzone({ onUploaded, mode = 'single', onCarouselAssetReady }: UploadDropzoneProps) {
+export default function UploadDropzone({ onUploaded, mode = 'single', onCarouselAssetReady, onDraftReady }: UploadDropzoneProps) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -241,6 +244,19 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
       };
     }));
   });
+
+  // Report each finished single upload once (funnel tracking + the setup flow's next step).
+  const reportedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (mode !== "single") return;
+    for (const item of items) {
+      if (item.status !== "done" || !item.assetId || reportedRef.current.has(item.assetId)) continue;
+      reportedRef.current.add(item.assetId);
+      const terminal = item.terminal ?? "approval";
+      capture("draft_ready", { terminal });
+      onDraftReady?.({ assetId: item.assetId, terminal });
+    }
+  }, [items, mode, onDraftReady]);
 
   const nudgedRef = useRef<Set<string>>(new Set());
   // Watch uploads that are processing, plus failed ones the server will

@@ -27,7 +27,7 @@ export interface DashboardBootstrap {
   engine: { state: 'ACTIVE' | 'PAUSED'; approvalMode: 'MANUAL' | 'AUTO' };
   stats: DashboardStats;
   accounts: {
-    socialAccounts: { platform: string; handle: string; status: string }[];
+    socialAccounts: { platform: string; handle: string; status: string; health?: string; daysUntilExpiry?: number | null; needsReauth?: boolean }[];
     googleDrive: { status?: string } | null;
   };
   billing: {

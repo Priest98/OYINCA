@@ -1,0 +1,12 @@
+/* Kayo's line: avatar + one short sentence. Shared by setup and dashboard guide cards. */
+.kayo-says { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.kayo-says-avatar {
+  flex: none; border-radius: 999px; object-fit: cover;
+  background: var(--accent-primary-subtle); border: 1px solid var(--card-border);
+}
+.kayo-says-line {
+  margin: 0; padding: 10px 14px; border-radius: 4px 14px 14px 14px;
+  background: var(--accent-primary-subtle); color: var(--text-primary);
+  font-size: 15px; line-height: 1.5; max-width: 40em;
+}
+

@@ -962,7 +962,7 @@ export class OAuthService {
       return { directPostEnabled, contentAudited, creator };
     } catch (error: any) {
       if (isCredentialDecryptionError(error)) {
-        throw new BadRequestException('Your TikTok connection needs to be reconnected. Reconnect it in Integrations.');
+        throw new BadRequestException('Your TikTok connection needs to be reconnected. Reconnect it on the Accounts page.');
       }
       if (/not found/i.test(error?.message || '')) throw new NotFoundException('TikTok account not found for this brand.');
       this.logger.warn(`TikTok creator info failed for ${accountId}: ${error?.message || error}`);
