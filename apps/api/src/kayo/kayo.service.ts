@@ -13,9 +13,9 @@ export const KAYO_MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 export const KAYO_ATTACHMENT_DAYS = 30;
 const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
-/** Daily message limits per user; numbers are configuration, not code. */
+/** Message limits per user per rolling 24 hours; numbers are configuration, not code. */
 export function dailyLimitFor(planName: string | null | undefined): number {
-  const free = Number(process.env.KAYO_DAILY_LIMIT_FREE) || 30;
+  const free = Number(process.env.KAYO_DAILY_LIMIT_FREE) || 15;
   const paid = Number(process.env.KAYO_DAILY_LIMIT_PAID) || 100;
   return !planName || planName === 'FREE' ? free : paid;
 }
@@ -116,7 +116,13 @@ export class KayoService {
     const snapshot = await this.context.snapshot(userId, brandId, page, postId);
     const limit = dailyLimitFor(snapshot.plan?.name);
     if ((await this.messagesToday(userId)) >= limit) {
-      throw new HttpException(`You’ve reached today’s limit of ${limit} messages to Kayo. You can still email hello@oyinca.com.`, HttpStatus.TOO_MANY_REQUESTS);
+      // Rolling 24 hours: the oldest message in the window frees up first.
+      const oldest = await this.prisma.kayoMessage.findFirst({
+        where: { role: KayoMessageRole.USER, createdAt: { gte: new Date(Date.now() - 86_400_000) }, conversation: { userId } },
+        orderBy: { createdAt: 'asc' }, select: { createdAt: true },
+      }).catch(() => null);
+      const hours = oldest ? Math.max(1, Math.ceil((oldest.createdAt.getTime() + 86_400_000 - Date.now()) / 3_600_000)) : 24;
+      throw new HttpException(`You’ve used your ${limit} messages to Kayo for the last 24 hours. You can send more in about ${hours} ${hours === 1 ? 'hour' : 'hours'}, or email hello@oyinca.com.`, HttpStatus.TOO_MANY_REQUESTS);
     }
 
     // Only this user's unused screenshots in this conversation.

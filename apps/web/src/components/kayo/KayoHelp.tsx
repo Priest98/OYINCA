@@ -329,7 +329,7 @@ export default function KayoHelp() {
                   </button>
                 </div>
                 <p className="kayo-note">
-                  Screenshots are deleted after 30 days.{remaining !== null && remaining <= 5 ? ` ${remaining} ${remaining === 1 ? 'message' : 'messages'} left today.` : ''}
+                  Screenshots are deleted after 30 days.{remaining !== null && remaining <= 5 ? ` ${remaining} ${remaining === 1 ? 'message' : 'messages'} left in the next 24 hours.` : ''}
                 </p>
               </form>
             </>

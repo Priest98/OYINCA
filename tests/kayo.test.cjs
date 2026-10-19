@@ -150,8 +150,8 @@ test('screenshots are checked by their bytes, not their name', () => {
 test('daily limits come from configuration, with defaults', () => {
   const saved = { ...process.env };
   delete process.env.KAYO_DAILY_LIMIT_FREE; delete process.env.KAYO_DAILY_LIMIT_PAID;
-  assert.equal(service.dailyLimitFor('FREE'), 30);
-  assert.equal(service.dailyLimitFor(null), 30);
+  assert.equal(service.dailyLimitFor('FREE'), 15);
+  assert.equal(service.dailyLimitFor(null), 15);
   assert.equal(service.dailyLimitFor('PRO'), 100);
   process.env.KAYO_DAILY_LIMIT_FREE = '5';
   assert.equal(service.dailyLimitFor('FREE'), 5);
@@ -197,6 +197,7 @@ function memoryPrisma() {
     },
     kayoMessage: {
       count: async ({ where }) => db.messages.filter((m) => match(m, where)).length,
+      findFirst: async ({ where }) => db.messages.filter((m) => match(m, where)).sort((a, b) => a.createdAt - b.createdAt)[0] || null,
       create: async ({ data }) => { const m = { id: id(), createdAt: new Date(), actions: [], ...data }; db.messages.push(m); return m; },
       findMany: async ({ where }) => db.messages.filter((m) => match(m, where)).map((m) => ({ ...m, attachments: [] })),
     },
@@ -258,7 +259,7 @@ test('the daily limit stops further messages with a 429', async () => {
     const { svc } = makeService({ snapshot: snap() });
     const c = await svc.createConversation('alice', 'brandA');
     await svc.sendMessage('alice', 'brandA', c.id, { text: 'one' });
-    await assert.rejects(svc.sendMessage('alice', 'brandA', c.id, { text: 'two' }), { status: 429 });
+    await assert.rejects(svc.sendMessage('alice', 'brandA', c.id, { text: 'two' }), (e) => e.status === 429 && /about 24 hours/.test(e.message));
   } finally {
     if (saved === undefined) delete process.env.KAYO_DAILY_LIMIT_FREE; else process.env.KAYO_DAILY_LIMIT_FREE = saved;
   }
