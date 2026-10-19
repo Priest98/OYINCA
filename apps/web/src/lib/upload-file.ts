@@ -106,5 +106,5 @@ export function friendlyUploadError(err: any, cancelledByUser = false): string {
   if (err?.name === 'AbortError' || /aborted|fetch|network|timed? ?out/i.test(message) || err instanceof TypeError) {
     return 'The upload was interrupted (weak or changing connection). Keep this page open and tap Retry upload.';
   }
-  return message.replace(/^Vercel Blob:\s*/i, '') || 'Upload failed. Please try again.';
+  return message.replace(/^Vercel Blob:\s*/i, '') || 'Upload failed. Try again.';
 }

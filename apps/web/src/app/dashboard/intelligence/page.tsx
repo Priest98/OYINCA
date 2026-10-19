@@ -82,21 +82,19 @@ function LockedIntelligencePreview() {
           style={{ backgroundColor: 'var(--accent-warning-subtle)', color: 'var(--accent-warning)' }}
         >
           <Lock className="h-3 w-3" />
-          Pro Insight
+          Pro
         </span>
         <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>
-          Oyinca has been watching how your content performs.
+          See what works on your account.
         </h2>
         <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          Once you're on Pro, Oyinca analyzes your own published posts to find your strongest content format,
-          your best-performing topic, the posting window that actually works for your audience, and a concrete
-          recommendation for what to make next. Real patterns from your real content, not a generic tip list.
+          On Pro, Oyinca reads your published posts and shows your best format, topic and posting time, with one recommendation for what to make next.
         </p>
         <Link
           href="/dashboard/settings?tab=billing"
           className="inline-flex btn-primary-gradient px-5 py-2.5 rounded-[var(--radius-md)] text-sm font-bold touch-target"
         >
-          See What Pro Can Do
+          See Pro plans
         </Link>
       </div>
     </div>
@@ -186,7 +184,7 @@ export default function IntelligencePage() {
             {data.bestFormat && (
               <StatCard
                 icon={<Layers className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />}
-                label="Best Format"
+                label="Best format"
                 value={data.bestFormat.label}
                 helperText={`${fmt(data.bestFormat.avgEngagement)} avg engagement · ${data.bestFormat.postCount} posts`}
               />
@@ -194,7 +192,7 @@ export default function IntelligencePage() {
             {data.bestCategory && (
               <StatCard
                 icon={<Tag className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />}
-                label="Strongest Topic"
+                label="Best topic"
                 value={data.bestCategory.label}
                 helperText={`${fmt(data.bestCategory.avgEngagement)} avg engagement · ${data.bestCategory.postCount} posts`}
               />
@@ -202,7 +200,7 @@ export default function IntelligencePage() {
             {data.bestWindow && (
               <StatCard
                 icon={<Clock3 className="h-4 w-4" style={{ color: 'var(--accent-warning)' }} />}
-                label="Best Posting Window"
+                label="Best time to post"
                 value={data.bestWindow.label}
                 helperText={`${fmt(data.bestWindow.avgEngagement)} avg engagement · ${data.bestWindow.postCount} posts`}
               />
@@ -214,7 +212,7 @@ export default function IntelligencePage() {
               <TrendingDown className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
               <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
                 <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{data.weakestFormat.label}</span>
-                {' '}is your weakest-performing format right now &mdash; {fmt(data.weakestFormat.avgEngagement)} avg engagement across {data.weakestFormat.postCount} posts, below your {fmt(data.overallAvgEngagement || 0)} overall average.
+                {' '}is your weakest format. It averages {fmt(data.weakestFormat.avgEngagement)} engagement across {data.weakestFormat.postCount} posts, against {fmt(data.overallAvgEngagement || 0)} overall.
               </p>
             </Reveal>
           )}
@@ -241,7 +239,7 @@ export default function IntelligencePage() {
               <MessageSquareText className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-secondary)' }} />
               <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
                 <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{data.bestHook.label}</span>
-                {' '}average {fmt(data.bestHook.avgEngagement)} engagement per post across {data.bestHook.postCount} posts &mdash; how a caption opens seems to matter for this brand.
+                {' '}average {fmt(data.bestHook.avgEngagement)} engagement per post across {data.bestHook.postCount} posts. How you open a caption matters on your account.
               </p>
             </Reveal>
           )}

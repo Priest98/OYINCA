@@ -31,8 +31,8 @@ export default function PlanSelectionNotice({
     >
       <strong>{plan} selected.</strong>{" "}
       {dashboard
-        ? "Review your chosen plan in Billing. Selection does not change your subscription."
-        : "Your account starts on Free. You can review this paid plan after signing in."}{" "}
+        ? "Review it in Billing. Choosing a plan doesn’t change your subscription."
+        : "You start on Free. Review this plan after you sign in."}{" "}
       {dashboard && (
         <Link
           href={"/dashboard/settings?tab=billing&plan=" + plan}

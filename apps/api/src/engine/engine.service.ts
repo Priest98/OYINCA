@@ -1556,7 +1556,7 @@ export class EngineService {
       try {
         creator = await this.publishingService.getTikTokCreatorInfoForAccount(target.socialAccountId, brandId);
       } catch {
-        throw new BadRequestException('TikTok account details could not be loaded. Check the TikTok connection, then try again.');
+        throw new BadRequestException('TikTok account details couldn’t load. Check your TikTok connection on the Accounts page, then try again.');
       }
       const result = validateTikTokPostSettings(input, creator, mediaKind, {
         caption: tiktokCaption,

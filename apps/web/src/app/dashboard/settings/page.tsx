@@ -176,9 +176,9 @@ type SettingsTabId = 'publishing' | 'brain' | 'billing' | 'profile' | 'help';
 const SETTINGS_TABS: { id: SettingsTabId; label: string; icon: React.ElementType }[] = [
   { id: 'publishing', label: 'Publishing', icon: Zap },
   { id: 'brain', label: 'Business Brain', icon: Brain },
-  { id: 'billing', label: 'Billing & Plan', icon: CreditCard },
+  { id: 'billing', label: 'Billing', icon: CreditCard },
   { id: 'profile', label: 'Profile', icon: User },
-  { id: 'help', label: 'Help & Support', icon: LifeBuoy },
+  { id: 'help', label: 'Help', icon: LifeBuoy },
 ];
 
 export default function SettingsPage() {
@@ -242,7 +242,7 @@ export default function SettingsPage() {
       await devSetPlan(plan);
       loadBilling();
     } catch (e: any) {
-      flash(e.message || 'Could not switch plan.');
+      flash(e.message || 'Couldn’t switch plans. Try again.');
     } finally {
       setDevPlanLoading(false);
     }
@@ -265,7 +265,7 @@ export default function SettingsPage() {
     try {
       await startCheckout(plan, checkoutCurrency, checkoutInterval);
     } catch (e: any) {
-      flash(e.message || 'Could not start checkout.');
+      flash(e.message || 'Couldn’t start checkout. Try again.');
       setCheckoutLoading(null);
     }
   };
@@ -275,7 +275,7 @@ export default function SettingsPage() {
     try {
       await openBillingPortal();
     } catch (e: any) {
-      flash(e.message || 'Could not open billing portal.');
+      flash(e.message || 'Couldn’t open billing. Try again.');
       setPortalLoading(false);
     }
   };
@@ -359,7 +359,7 @@ export default function SettingsPage() {
       };
       const updated = await brandFetch<BusinessBrain>('/business-brain', { method: 'PATCH', body: JSON.stringify(dto) });
       setBrain(updated);
-      flash('Changes saved. Oyinca will use this for every new caption and hashtag set.');
+      flash('Saved. New captions will use this.');
     } catch (e: any) {
       flash("Couldn't save changes. Try again.");
     } finally {
@@ -380,7 +380,7 @@ export default function SettingsPage() {
       anchor.download = `oyinca-data-${new Date().toISOString().slice(0, 10)}.json`;
       anchor.click();
       URL.revokeObjectURL(url);
-      flash('Your Oyinca data export has been downloaded.');
+      flash('Your data is downloaded.');
     } catch (error: any) {
       flash(error.message || "Couldn't export your data.");
     } finally {
@@ -406,7 +406,7 @@ export default function SettingsPage() {
     setMemoryEntries((entries) => entries.filter((entry) => entry.id !== id));
     try {
       await brandFetch(`/business-brain/memory/${id}/dismiss`, { method: 'POST', body: JSON.stringify({}) });
-      flash('Memory removed. Oyinca will stop using it in future content.');
+      flash('Removed. Oyinca won’t use it again.');
     } catch {
       setMemoryEntries(previous);
       flash("Couldn't remove that memory. Try again.");
@@ -429,7 +429,7 @@ export default function SettingsPage() {
       );
       setContentIdeas(result.ideas);
       if (result.ideas.length === 0) {
-        setIdeasMessage(result.reason || "Couldn't generate ideas right now. Try again in a moment.");
+        setIdeasMessage(result.reason || "Couldn’t get ideas. Try again in a minute.");
       }
     } catch (e: any) {
       setContentIdeas(null);
@@ -445,7 +445,7 @@ export default function SettingsPage() {
         className="page-shell space-y-6"
         title="Settings"
         subtitle="Your brand knowledge, plan, profile and help."
-        error={loadError ? 'Your settings could not be loaded. No saved brand details have been changed.' : null}
+        error={loadError ? 'Your settings couldn’t load. Your saved details are unchanged.' : null}
         onRetry={() => setRetrySettings((value) => value + 1)}
         retryLabel="Retry settings"
       />
@@ -591,7 +591,7 @@ export default function SettingsPage() {
             <div>
               <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Business Brain</h3>
               <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-                Tell Oyinca about your business once. It uses this context to create better content and recommendations.
+                Tell Oyinca about your business once. Every caption uses it.
               </p>
             </div>
 
@@ -642,7 +642,7 @@ export default function SettingsPage() {
                   />
                 </BrainField>
 
-                <BrainField id="bb-audience-details" label="Audience details" optional helper="Age range and location, if you know them. Sharper targeting than the description above.">
+                <BrainField id="bb-audience-details" label="Audience details" optional helper="Age range and location, if you know them.">
                   <div className="flex gap-3">
                     <input
                       id="bb-audience-details"
@@ -663,7 +663,7 @@ export default function SettingsPage() {
                   </div>
                 </BrainField>
 
-                <BrainField id="bb-website" label="Website URL" optional helper="Used for extra context. Leave blank if you don't have one.">
+                <BrainField id="bb-website" label="Website URL" optional helper="Optional.">
                   <input
                     id="bb-website"
                     aria-describedby="bb-website-helper"
@@ -702,7 +702,7 @@ export default function SettingsPage() {
                   />
                 </BrainField>
 
-                <BrainField id="bb-writing-samples" label="Sample posts" optional locked={businessBrainLocked} helper="Paste 2-3 of your best past captions, separated by a blank line. Oyinca matches this voice more closely than any description can.">
+                <BrainField id="bb-writing-samples" label="Sample posts" optional locked={businessBrainLocked} helper="Paste 2 or 3 of your best captions, with a blank line between each. Oyinca copies their voice.">
                   <textarea
                     id="bb-writing-samples"
                     aria-describedby="bb-writing-samples-helper"
@@ -777,7 +777,7 @@ export default function SettingsPage() {
                   />
                 </BrainField>
 
-                <BrainField id="bb-competitors" label="Competitors" optional locked={businessBrainLocked} helper="Names or handles Oyinca should recognize (won't name-drop them unless the post is explicitly a comparison).">
+                <BrainField id="bb-competitors" label="Competitors" optional locked={businessBrainLocked} helper="Names or handles Oyinca should know. It mentions them only in comparison posts.">
                   <input
                     id="bb-competitors"
                     aria-describedby="bb-competitors-helper"
@@ -814,7 +814,7 @@ export default function SettingsPage() {
                       checked={brain.useEmojis}
                       onChange={(e) => setBrain({ ...brain, useEmojis: e.target.checked })}
                     />
-                    Use emojis where they fit naturally
+                    Use emojis where they fit
                   </label>
                 </BrainField>
 
@@ -833,18 +833,18 @@ export default function SettingsPage() {
 
               <BrainSection title="Products &amp; services">
                 <p className="text-body-sm -mt-2" style={{ color: 'var(--text-secondary)' }}>
-                  What you actually sell, so Oyinca can reference real products, prices, and offers instead of generic ones.
+                  What you sell, so captions can mention real products, prices and offers.
                 </p>
                 <ProductsManager />
               </BrainSection>
 
               <BrainSection title="What Oyinca has learned">
                 <p className="text-body-sm -mt-2" style={{ color: 'var(--text-secondary)' }}>
-                  Corrections and preferences learned from your approvals. Remove anything that should no longer guide future posts.
+                  What Oyinca picked up from your edits and approvals. Remove anything that no longer applies.
                 </p>
                 {memoryEntries.length === 0 ? (
                   <div className="surface-tile p-4 text-body-sm" style={{ color: 'var(--text-muted)' }}>
-                    No learned preferences yet. Oyinca learns when you edit, approve, or reject generated posts.
+                    Nothing yet. Oyinca learns when you edit, approve or reject drafts.
                   </div>
                 ) : (
                   <ul className="space-y-2">
@@ -927,7 +927,7 @@ export default function SettingsPage() {
                 <span>{brainSaving ? 'Saving…' : 'Save changes'}</span>
               </button>
               <span aria-live="polite" className="text-body-sm" style={{ color: 'var(--text-muted)' }}>
-                {brainSaving ? 'Saving your changes…' : ''}
+                {brainSaving ? 'Saving…' : ''}
               </span>
             </div>
           </div>
@@ -940,7 +940,7 @@ export default function SettingsPage() {
             <div className="exec-card p-8 text-center text-xs" style={{ color: 'var(--text-secondary)' }}>Loading billing…</div>
           )}
 
-          {!billingLoading && billingError && <div role="alert" className="exec-card p-6 space-y-3"><p>Billing details could not be loaded. No plan or payment changes have been made.</p><button className="btn-secondary touch-target px-4" onClick={loadBilling}>Retry billing</button></div>}
+          {!billingLoading && billingError && <div role="alert" className="exec-card p-6 space-y-3"><p>Billing couldn’t load. Your plan and payments are unchanged.</p><button className="btn-secondary touch-target px-4" onClick={loadBilling}>Retry billing</button></div>}
           {!billingLoading && !billingError && billing && (
             <>
               {billing.status === 'PAST_DUE' && (
@@ -950,7 +950,7 @@ export default function SettingsPage() {
                     <p className="text-caption mt-0.5" style={{ color: 'var(--text-secondary)' }}>Update your payment method to keep {billing.entitlements.displayName} features active.</p>
                   </div>
                   <button onClick={handleManageBilling} disabled={portalLoading} className="btn-primary-gradient px-4 py-2 rounded-[var(--radius-md)] text-xs font-bold whitespace-nowrap touch-target disabled:opacity-60">
-                    {portalLoading ? 'Opening…' : 'Update Billing'}
+                    {portalLoading ? 'Opening…' : 'Update billing'}
                   </button>
                 </div>
               )}
@@ -981,7 +981,7 @@ export default function SettingsPage() {
                   </div>
                   {billing.plan !== 'FREE' && (
                     <button onClick={handleManageBilling} disabled={portalLoading} className="btn-secondary px-4 py-2 rounded-[var(--radius-md)] text-xs font-bold whitespace-nowrap touch-target disabled:opacity-60">
-                      {portalLoading ? 'Opening…' : 'Manage Billing'}
+                      {portalLoading ? 'Opening…' : 'Manage billing'}
                     </button>
                   )}
                 </div>
@@ -1035,7 +1035,7 @@ export default function SettingsPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Upgrade your plan</h3>
-                      <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>More capacity, more automation, more intelligence.</p>
+                      <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>More posts, more accounts, more insight.</p>
                     </div>
                     {/* Explicit, visible currency choice -- not a silent
                         guess. detectCurrency() only picks the default
@@ -1160,7 +1160,7 @@ export default function SettingsPage() {
         <div className="exec-card card-pad space-y-5">
           <div>
             <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Privacy &amp; data</h3>
-            <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>Download a portable copy of your workspace or permanently delete your account.</p>
+            <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>Download your data or delete your account.</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <button type="button" onClick={exportMyData} disabled={privacyAction !== null} className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target disabled:opacity-60">
@@ -1170,7 +1170,7 @@ export default function SettingsPage() {
               {privacyAction === 'delete' ? 'Deleting…' : 'Delete account'}
             </button>
           </div>
-          <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Paid subscriptions must be cancelled first. Shared workspaces must be transferred or emptied before deletion.</p>
+          <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Cancel any paid plan first. Transfer or empty shared workspaces before you delete.</p>
         </div>
         </div>
       )}
@@ -1178,8 +1178,8 @@ export default function SettingsPage() {
       {activeTab === 'help' && (
         <div className="exec-card card-pad space-y-5">
           <div className="space-y-1">
-            <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Help & Support</h3>
-            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>New to Oyinca, or want a refresher? Go through setup again with Kayo, or replay the tour of the dashboard.</p>
+            <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Help</h3>
+            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>Run setup again with Kayo, or replay the dashboard tour.</p>
           </div>
           <div className="flex flex-wrap gap-3">
           <button

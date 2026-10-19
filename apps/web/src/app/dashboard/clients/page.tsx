@@ -47,7 +47,7 @@ function AddClientDialog({ onClose, onCreated }: { onClose: () => void; onCreate
     <Modal open onClose={onClose} title="Add client" maxWidth="448px">
       <div className="space-y-5">
         <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-          You can connect their social accounts after creating them.
+          You can connect their accounts after this.
         </p>
 
         <form onSubmit={submit} className="space-y-4">
@@ -188,7 +188,7 @@ export default function ClientsPage() {
     return (
       <AgencyUpgradePrompt
         title="Clients"
-        description="Client management is part of the Agency plan. Upgrade to add client workspaces, switch between them and see your whole portfolio in one place."
+        description="Clients are on the Agency plan. Upgrade to add client workspaces and see them in one place."
       />
     );
   }
@@ -247,7 +247,7 @@ export default function ClientsPage() {
         <div className="exec-card card-pad text-center">
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
             {portfolio?.clients.length === 0
-              ? 'No clients yet. Add your first client to get started.'
+              ? 'No clients yet. Add your first client.'
               : 'No clients match this search.'}
           </p>
         </div>

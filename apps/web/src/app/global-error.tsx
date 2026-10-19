@@ -25,9 +25,9 @@ export default function GlobalError({
       <body className="antialiased bg-[#09090b] text-white">
         <div className="min-h-screen flex items-center justify-center p-8">
           <div className="max-w-md text-center space-y-4">
-            <h1 className="text-xl font-bold">Something went wrong</h1>
+            <h1 className="text-xl font-bold">This page didn’t load</h1>
             <p className="text-sm text-zinc-400">
-              An unexpected error occurred. It's been reported automatically. Try again, and if it keeps happening, let us know.
+              We’ve been told about it. Try again, and if it keeps happening, email hello@oyinca.com.
             </p>
             <button
               onClick={() => reset()}

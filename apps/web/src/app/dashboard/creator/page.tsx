@@ -50,7 +50,7 @@ function AddAccountDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     <Modal open onClose={onClose} title="Add your second account" maxWidth="448px">
       <div className="space-y-5">
         <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-          You'll connect its TikTok account and start posting separately from your first one right after.
+          Next, you’ll connect its TikTok account. It posts separately from your first.
         </p>
 
         <form onSubmit={submit} className="space-y-4">
@@ -136,7 +136,7 @@ export default function CreatorCommandCenterPage() {
   if (billing && !isCreator) {
     return (
       <div className="page-shell space-y-6">
-        <SectionHeader title="Creator Command Center" subtitle="Run two TikTok accounts side by side with real cross-account intelligence." />
+        <SectionHeader title="Creator Command Center" subtitle="Run two TikTok accounts side by side and see which performs better." />
         <div className="exec-card card-pad space-y-4">
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
             The Command Center is part of the Creator plan. Upgrade to manage a second account and see which one is
@@ -183,14 +183,14 @@ export default function CreatorCommandCenterPage() {
         )}
       </div>
 
-      {/* Cross-account intelligence: only ever names a real, computed
+      {/* Account comparison: only ever names a real, computed
           winner (see BrandsService.getCreatorOverview) -- if there isn't
           enough measured data yet, it says exactly that instead of a
           plausible-sounding guess. */}
       <div className="exec-card card-pad">
         <div className="flex items-center gap-2">
           <Gem className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-secondary)' }} />
-          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Cross-account intelligence</h2>
+          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Account comparison</h2>
         </div>
         {o.hasEnoughDataForComparison && o.crossAccountRecommendation ? (
           <p className="text-body-sm mt-2 leading-relaxed" style={{ color: 'var(--text-primary)' }}>
@@ -198,8 +198,7 @@ export default function CreatorCommandCenterPage() {
           </p>
         ) : (
           <p className="text-body-sm mt-2 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            Oyinca will compare your two accounts once both have published and had a few posts measured. Check back
-            soon.
+            Oyinca compares your two accounts once each has a few measured posts.
           </p>
         )}
       </div>
@@ -250,7 +249,7 @@ export default function CreatorCommandCenterPage() {
                   <p className="text-body font-bold mt-0.5" style={{ color: 'var(--text-primary)' }}>{acc.publishedCount}</p>
                 </div>
                 <div>
-                  <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Avg. engagement/post</p>
+                  <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Average engagement per post</p>
                   <p className="text-body font-bold mt-0.5 flex items-center gap-1" style={{ color: 'var(--text-primary)' }}>
                     {avgEngagement != null ? (
                       <>

@@ -37,7 +37,7 @@ function VerifyEmailContent() {
   const [needsNewSignup, setNeedsNewSignup] = useState(false);
   const [verified, setVerified] = useState(false);
   const [error, setError] = useState(deliveryFailed
-    ? 'Your account was created, but the email provider did not accept the verification message. Try again shortly.'
+    ? 'Your account is saved, but the verification email didn’t send. Resend it in a minute.'
     : '');
 
   const [resending, setResending] = useState(false);
@@ -69,10 +69,10 @@ function VerifyEmailContent() {
         router.replace(planDestination());
       } else {
         setNeedsNewSignup(data.code === 'PASSWORD_MISMATCH');
-        setError(data.message || 'This verification link is invalid or has expired.');
+        setError(data.message || 'This link has expired or was already used. Sign in to get a new one.');
       }
     } catch (e) {
-      setError('Unable to reach the server. Please check your connection and try again.');
+      setError('Can’t reach Oyinca. Check your connection and try again.');
     } finally {
       setVerifying(false);
     }
@@ -91,13 +91,13 @@ function VerifyEmailContent() {
       });
       const data = await res.json();
       if (res.ok) {
-        setResendMessage(data.message || 'If the account is eligible, a new verification link has been requested.');
+        setResendMessage(data.message || 'If that account still needs verifying, a new link is on its way.');
         setCooldown(RESEND_COOLDOWN_SECONDS);
       } else {
-        setError(data.message || 'Could not resend the verification email. Please try again.');
+        setError(data.message || 'Couldn’t resend the email. Try again in a minute.');
       }
     } catch (e) {
-      setError('Unable to reach the server. Please check your connection and try again.');
+      setError('Can’t reach Oyinca. Check your connection and try again.');
     } finally {
       setResending(false);
     }
@@ -166,7 +166,7 @@ function VerifyEmailContent() {
               <RefreshCw className="h-8 w-8 animate-spin" />
             </div>
             <h1 className="text-h2" style={{ color: 'var(--text-primary)' }}>Verifying your email…</h1>
-            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>Please wait while we confirm your security token.</p>
+            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>This takes a few seconds.</p>
           </div>
         ) : verified ? (
           <div className="space-y-6">
@@ -176,12 +176,12 @@ function VerifyEmailContent() {
             <div className="space-y-2">
               <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Email verified</h1>
               <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Your account is active. You can now log in and access your Oyinca workspace.
+                Your account is ready.
               </p>
             </div>
 
             <Link href="/login">
-              <Button variant="primary" fullWidth icon={<ArrowRight className="h-4 w-4" />}>Continue to Sign In</Button>
+              <Button variant="primary" fullWidth icon={<ArrowRight className="h-4 w-4" />}>Sign in</Button>
             </Link>
           </div>
         ) : (
@@ -193,7 +193,7 @@ function VerifyEmailContent() {
             <div className="space-y-2">
               <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Check your inbox</h1>
               <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                We requested a verification link for <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{maskEmail(userEmail)}</span>. Check your inbox and spam folder.
+                A verification link is on its way to <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{maskEmail(userEmail)}</span>. Check your inbox and spam folder.
               </p>
             </div>
 
@@ -212,7 +212,7 @@ function VerifyEmailContent() {
 
             <div className="space-y-3 pt-2">
               <a href="https://mail.google.com" target="_blank" rel="noreferrer">
-                <Button variant="secondary" fullWidth icon={<ExternalLink className="h-3.5 w-3.5" />}>Open Email Inbox</Button>
+                <Button variant="secondary" fullWidth icon={<ExternalLink className="h-3.5 w-3.5" />}>Open Gmail</Button>
               </a>
 
               <Button
@@ -223,12 +223,12 @@ function VerifyEmailContent() {
                 disabled={resending || cooldown > 0 || userEmail === 'your email'}
                 icon={<RefreshCw className="h-3.5 w-3.5" />}
               >
-                {resending ? 'Requesting...' : cooldown > 0 ? `Resend available in ${cooldown}s` : 'Resend verification email'}
+                {resending ? 'Sending…' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend email'}
               </Button>
 
               <div className="pt-2">
                 <Link href="/register" className="text-xs font-semibold hover:underline" style={{ color: 'var(--accent-secondary)' }}>
-                  Wrong email address? Change Email
+                  Wrong email? Sign up again
                 </Link>
               </div>
             </div>

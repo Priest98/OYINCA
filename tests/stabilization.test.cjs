@@ -299,8 +299,8 @@ test('Instagram/Google OAuth state only completes in the browser that started it
     const nonce = service.createOAuthNonce();
     const state = service.buildState('b1', nonce);
     assert.equal(service.parseState(state, nonce).brandId, 'b1');
-    assert.throws(() => service.parseState(state, ''), /different browser session/);
-    assert.throws(() => service.parseState(state, service.createOAuthNonce()), /different browser session/);
+    assert.throws(() => service.parseState(state, ''), /started in another browser/);
+    assert.throws(() => service.parseState(state, service.createOAuthNonce()), /started in another browser/);
     // A state minted without a nonce cannot be used at a callback.
     assert.throws(() => service.parseState(service.buildState('b1'), ''), /CSRF/);
   });

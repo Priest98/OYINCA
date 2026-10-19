@@ -136,8 +136,7 @@ export default function AgencyDashboardPage() {
         <SectionHeader title="Portfolio" subtitle="Manage multiple clients from one workspace." />
         <div className="exec-card card-pad space-y-4">
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-            Client management is part of the Agency plan. Upgrade to add client workspaces, switch between them and
-            see your whole portfolio in one place.
+            Clients are on the Agency plan. Upgrade to add client workspaces and see them in one place.
           </p>
           <Link
             href="/dashboard/settings?tab=billing"
@@ -189,7 +188,7 @@ export default function AgencyDashboardPage() {
             <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Needs attention</h2>
           </div>
           <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-            These connections will stop scheduled posts from publishing if they lapse.
+            Scheduled posts won’t publish if these connections lapse.
           </p>
           <div className="mt-3">
             {clientsNeedingAttention.map((c) => <ConnectionRow key={c.id} client={c} />)}

@@ -113,8 +113,8 @@ export default function ControlCenter() {
           </div>
           <p className="text-body-sm mt-1.5" style={{ color: 'var(--text-secondary)' }}>
             {data.approvalMode === 'AUTO'
-              ? 'Posts publish automatically at AI-selected times.'
-              : 'Posts wait in your Approval Queue before publishing.'}
+              ? 'Posts publish at suggested times without review.'
+              : 'Posts wait for your approval before they go out.'}
           </p>
         </div>
         {data.nextScheduledAt && (

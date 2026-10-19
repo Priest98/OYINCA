@@ -249,7 +249,7 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
     // the UI in a half-authenticated state showing failed requests.
     if (res.status === 401) {
       logout();
-      throw new Error('Your session has expired. Please sign in again.');
+      throw new Error('You’ve been signed out. Sign in again.');
     }
 
     let data: any = null;

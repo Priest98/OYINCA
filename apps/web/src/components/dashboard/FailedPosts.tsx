@@ -61,7 +61,7 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
       if (err) {
         setMessages((m) => ({ ...m, [id]: { tone: "error", text: err.error } }));
       } else {
-        setMessages((m) => ({ ...m, [id]: { tone: "ok", text: result?.status === "PUBLISHED" ? "Published." : "Sent again. Oyinca will confirm when it is live." } }));
+        setMessages((m) => ({ ...m, [id]: { tone: "ok", text: result?.status === "PUBLISHED" ? "Published." : "Sent again. You’ll see it here once it’s live." } }));
         setTimeout(() => { setPosts((p) => p?.filter((x) => x.id !== id) ?? null); onChange?.(); }, 1800);
       }
     } catch (e) {
@@ -103,7 +103,7 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
             {posts.length === 1 ? "1 post didn't publish" : `${posts.length} posts didn't publish`}
           </h2>
           <p className="text-body-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-            Fix the reason shown, then retry, or delete the post. If a post may already be live, check your account first.
+            Fix the reason shown and retry, or delete the post. If it might already be live, check TikTok first.
           </p>
         </div>
       </div>

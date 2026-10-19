@@ -50,11 +50,11 @@ type StageKey = typeof STAGE_ORDER[number] | "idle";
 
 const STAGE_LABEL: Record<Exclude<StageKey, "idle">, string> = {
   uploaded: "Upload complete",
-  analyzing: "Oyinca analyzing media…",
+  analyzing: "Looking at your media…",
   caption: "Generating caption…",
   hashtags: "Generating hashtags…",
-  scheduling: "Calculating content score & best posting time…",
-  done: "Workflow complete",
+  scheduling: "Picking a posting time…",
+  done: "Done",
 };
 
 /**
@@ -78,7 +78,7 @@ async function uploadAndRegister(
   // (fail fast with a clear message instead of a confusing 401 partway
   // through an upload), it just checks the cached user snapshot instead of
   // a raw token now.
-  if (!isAuthenticated()) throw new Error("You are not signed in. Please log in and try again.");
+  if (!isAuthenticated()) throw new Error("You’re signed out. Sign in and try again.");
 
   // Check against this brand's live limits (storage left, video cap) before
   // sending any bytes, so the creator sees a clear reason instead of Blob's.
@@ -86,7 +86,7 @@ async function uploadAndRegister(
   let policyBody: any = null;
   try { policyBody = await policyRes.json(); } catch {}
   if (!policyRes.ok) {
-    if (policyRes.status === 401) throw new Error("Your session has expired. Please sign in again.");
+    if (policyRes.status === 401) throw new Error("You’ve been signed out. Sign in again.");
     const message = policyBody?.message;
     throw new Error((Array.isArray(message) ? message.join(", ") : message) || "Upload not allowed. Check your brand access and storage limit.");
   }
@@ -128,10 +128,10 @@ async function uploadAndRegister(
   try { body = await res.json(); } catch {}
 
   if (!res.ok) {
-    if (res.status === 401) throw new Error("Your session has expired. Please sign in again.");
+    if (res.status === 401) throw new Error("You’ve been signed out. Sign in again.");
     const message = body?.message
       ? (Array.isArray(body.message) ? body.message.join(", ") : body.message)
-      : "Upload succeeded but registering the file failed.";
+      : "The file uploaded but didn’t save to your library. Retry it.";
     throw new Error(message);
   }
 
@@ -154,11 +154,11 @@ async function triggerProcessing(brandId: string, assetId: string, automatic = f
   let body: any = null;
   try { body = await res.json(); } catch {}
   if (!res.ok) {
-    const message = body?.message || "Oyinca failed to start for this file.";
+    const message = body?.message || "This file didn’t start processing. Retry it.";
     throw new Error(Array.isArray(message) ? message.join(", ") : message);
   }
   if (body?.status === "FAILED") {
-    throw new Error(body.lastErrorMessage || "Content generation failed. Please retry.");
+    throw new Error(body.lastErrorMessage || "The caption didn’t generate. Retry it.");
   }
   return body;
 }
@@ -191,7 +191,7 @@ function StageChecklist({ item }: { item: UploadItem }) {
             )}
             <span className={reached ? "text-slate-600 dark:text-zinc-300" : "text-slate-350 dark:text-zinc-600"}>
               {stage === "done"
-                ? (item.terminal === "scheduled" ? "Scheduled" : "Moved to Approval Queue")
+                ? (item.terminal === "scheduled" ? "Scheduled" : "Ready for review")
                 : STAGE_LABEL[stage]}
             </span>
           </li>
@@ -304,7 +304,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
             if (!asset) return item;
             if (asset.status === "FAILED") {
               const autoRetryAt = asset.processingNextAttemptAt ? new Date(asset.processingNextAttemptAt).getTime() : undefined;
-              return { ...item, status: "error", error: asset.lastErrorMessage || "Processing failed. Please retry.", autoRetryAt };
+              return { ...item, status: "error", error: asset.lastErrorMessage || "Processing failed. Retry it.", autoRetryAt };
             }
             if (asset.status === "PENDING" || asset.status === "PROCESSING") {
               if (item.status === "error") return { ...item, status: "processing", error: undefined, autoRetryAt: undefined, stage: "uploaded" };
@@ -454,7 +454,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
             className="px-4 rounded-[var(--radius-md)] text-xs font-semibold transition flex items-center space-x-1.5 touch-target btn-primary-gradient"
           >
             <FileUp className="h-3.5 w-3.5" />
-            <span>Choose Files</span>
+            <span>Choose files</span>
           </button>
 
           <button
@@ -463,7 +463,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
             className="px-4 rounded-[var(--radius-md)] text-xs font-semibold transition flex items-center space-x-1.5 touch-target btn-secondary"
           >
             <FolderUp className="h-3.5 w-3.5" />
-            <span>Choose Folder</span>
+            <span>Choose folder</span>
           </button>
         </div>
 
@@ -529,7 +529,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
                 {item.status === "done" && (
                   <span className="text-[var(--accent-success)] font-bold flex items-center space-x-1">
                     <CheckCircle className="h-3.5 w-3.5" />
-                    <span>{mode === "carousel" ? "Added to carousel" : item.terminal === "scheduled" ? "Scheduled" : "In Approval Queue"}</span>
+                    <span>{mode === "carousel" ? "Added to carousel" : item.terminal === "scheduled" ? "Scheduled" : "Ready for review"}</span>
                   </span>
                 )}
 

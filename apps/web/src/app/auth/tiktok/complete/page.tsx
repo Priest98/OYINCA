@@ -32,7 +32,7 @@ export default function TikTokAuthCompletePage() {
       <div className="oy-auth-panel w-full max-w-sm rounded-[var(--radius-xl)] p-8 text-center">
         <Logo className="mx-auto w-fit" />
         <h1 className="mt-6 text-xl font-bold">Setting up your Oyinca workspace</h1>
-        <p className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>Connecting your TikTok identity securely…</p>
+        <p className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>Signing you in with TikTok…</p>
         <div className="mx-auto mt-6 h-8 w-8 animate-spin rounded-full border-2 border-current border-t-transparent" aria-label="Loading" />
       </div>
     </main>

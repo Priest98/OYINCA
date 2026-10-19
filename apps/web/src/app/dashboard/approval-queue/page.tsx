@@ -227,7 +227,7 @@ export default function ApprovalQueuePage() {
       flash('Post rejected and removed from the queue.');
     } catch (e: any) {
       setPosts(snapshot);
-      flash(e.message || 'Could not reject this post.', 'error');
+      flash(e.message || 'Couldn’t reject this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
     }
@@ -243,10 +243,10 @@ export default function ApprovalQueuePage() {
       await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, {})) });
       rememberChoices(snapshot.find((p) => p.id === id), false);
       capture('post_approved', { via: 'approve' });
-      flash('Post approved and scheduled for publishing.');
+      flash('Post approved and scheduled.');
     } catch (e: any) {
       setPosts(snapshot);
-      flash(e.message || 'Could not approve this post.', 'error');
+      flash(e.message || 'Couldn’t approve this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
     }
@@ -290,7 +290,7 @@ export default function ApprovalQueuePage() {
       setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updated } : p)));
       flash('Changes saved.');
     } catch (e: any) {
-      flash(e.message || 'Could not save your changes.', 'error');
+      flash(e.message || 'Couldn’t save your changes. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
     }
@@ -306,10 +306,10 @@ export default function ApprovalQueuePage() {
       await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, buildEditBody())) });
       rememberChoices(snapshot.find((p) => p.id === id), true);
       capture('post_approved', { via: 'schedule' });
-      flash('Post scheduled. Check Scheduled Posts.');
+      flash('Post scheduled.');
     } catch (e: any) {
       setPosts(snapshot);
-      flash(e.message || 'Could not schedule this post.', 'error');
+      flash(e.message || 'Couldn’t schedule this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
     }
@@ -337,7 +337,7 @@ export default function ApprovalQueuePage() {
     setPosts((prev) => prev.filter((p) => p.id !== id));
     setEditingPostId((cur) => (cur === id ? null : cur));
     setBusyId(id); setBusyAction('publish');
-    setLiveProgress('Starting Oyinca…');
+    setLiveProgress('Sending…');
     try {
       const result = await brandFetch<{ status: string; publishErrors?: { platform: string; error: string }[] }>(
         `/posts/${id}/approve`,
@@ -350,20 +350,20 @@ export default function ApprovalQueuePage() {
       capture('publish_result', { status: result.status, inbox: tiktokByPost[id]?.mode === 'inbox' });
       const reasons = (result.publishErrors || []).map((e) => `${e.platform}: ${e.error}`).join(' · ');
       if (result.status === 'PUBLISHED') {
-        flash('Published. Live on the connected platform(s) now.');
+        flash('Published. It’s live on TikTok.');
       } else if (result.status === 'FAILED') {
         // Every target exhausted its retries — a real, terminal failure.
-        flash(`Publishing failed. ${reasons || 'Check the connected account and try again.'}`, 'error');
+        flash(`Publishing failed. ${reasons || 'Check your TikTok connection on the Accounts page and try again.'}`, 'error');
       } else if (reasons) {
         // Hit a retriable error on this attempt (e.g. a transient platform
         // timeout) — the backend already reverted it to SCHEDULED and will
         // retry automatically on the next publish pass, this is not a fake
         // success message.
-        flash(`Hit a temporary issue and will retry automatically. ${reasons}`, 'warning');
+        flash(`Oyinca will retry this post on its next run. ${reasons}`, 'warning');
       } else if (tiktokByPost[id]?.mode === 'inbox') {
-        flash('Sent to TikTok. Open the TikTok inbox notification to finish posting.');
+        flash('Sent to your TikTok inbox. Open the notification in TikTok to finish posting.');
       } else {
-        flash('Sent to TikTok. Processing can take a few minutes. Check Scheduled Posts for status.');
+        flash('Sent to TikTok. It can take a few minutes to go live.');
       }
     } catch (e: any) {
       // A genuine request-level failure (network error, 500 before the
@@ -371,7 +371,7 @@ export default function ApprovalQueuePage() {
       // left NEEDS_APPROVAL server-side -- restore it rather than leaving
       // the queue showing one fewer post than actually still needs review.
       setPosts(snapshot);
-      flash(e.message || 'Could not publish this post.', 'error');
+      flash(e.message || 'Couldn’t publish this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null); setLiveProgress(null);
     }
@@ -415,7 +415,7 @@ export default function ApprovalQueuePage() {
         approved += 1;
         setPosts((prev) => prev.filter((p) => p.id !== post.id));
       } catch (e: unknown) {
-        failures.push(e instanceof Error && e.message ? e.message : 'Could not approve this post.');
+        failures.push(e instanceof Error && e.message ? e.message : 'Couldn’t approve this post. Try again.');
       }
       setBatchProgress({ done: approved + failures.length, total: batch.length });
     }
@@ -424,7 +424,7 @@ export default function ApprovalQueuePage() {
     setSelected(new Set());
     flash(failures.length
       ? `Approved ${approved} of ${batch.length}. ${failures[0]}`
-      : `${approved} ${approved === 1 ? 'post' : 'posts'} approved and scheduled for publishing.`,
+      : `${approved} ${approved === 1 ? 'post' : 'posts'} approved and scheduled.`,
       failures.length ? 'warning' : 'success');
   };
 
@@ -432,7 +432,7 @@ export default function ApprovalQueuePage() {
     <div className="space-y-6 max-w-6xl mx-auto">
       <SectionHeader
         title="Approval queue"
-        subtitle="Review prepared posts before they move to publishing."
+        subtitle="Check each draft, then approve it."
       />
 
       <AnimatePresence>
@@ -469,7 +469,7 @@ export default function ApprovalQueuePage() {
             : { color: 'var(--text-muted)', borderColor: 'transparent' }}
         >
           <Gem className="h-3.5 w-3.5" />
-          <span>AI Comment Replies</span>
+          <span>Comment replies</span>
         </button>
       </div>
       )}
@@ -489,7 +489,7 @@ export default function ApprovalQueuePage() {
               <EmptyState
                 icon={<CheckCircle2 className="h-6 w-6" />}
                 title="All caught up"
-                description="Upload media and I'll prepare new TikToks here for your review."
+                description="Upload a video or photo and Oyinca prepares a draft here for you to review."
               />
             </div>
           ) : (
@@ -515,7 +515,7 @@ export default function ApprovalQueuePage() {
               const platform = post.targets?.[0]?.platform || 'TIKTOK';
               const scheduledLabel = post.scheduledAt
                 ? new Date(post.scheduledAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' })
-                : 'AI-selected best time';
+                : 'Suggested time';
               const isEditing = editingPostId === post.id;
               const isBusy = busyId === post.id;
               const tiktokAccountId = tiktokAccountFor(post, isEditing);
@@ -638,12 +638,12 @@ export default function ApprovalQueuePage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Call To Action</label>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Call to action</label>
                           <input
                             type="text"
                             aria-label="Call to action" value={editCta}
                             onChange={(e) => setEditCta(e.target.value)}
-                            placeholder="Link in bio!"
+                            placeholder="Link in bio"
                             className="w-full rounded-xl p-2.5 text-xs border outline-none focus:border-blue-500/50 transition"
                             style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}
                           />
@@ -651,7 +651,7 @@ export default function ApprovalQueuePage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Target Platform(s)</label>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Post to</label>
                         <div className="flex items-center gap-2">
                           {EDITABLE_PLATFORMS.map(({ platform: p, label, icon: Icon }) => {
                             const connected = !!accountFor(p);
@@ -679,7 +679,7 @@ export default function ApprovalQueuePage() {
 
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Publish Date</label>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Date</label>
                           <input
                             type="date"
                             aria-label="Publish date" value={editDate}
@@ -689,7 +689,7 @@ export default function ApprovalQueuePage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Publish Time</label>
+                          <label className="block text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>Time</label>
                           <input
                             type="time"
                             aria-label="Publish time" value={editTime}
@@ -716,7 +716,7 @@ export default function ApprovalQueuePage() {
                           style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}
                         >
                           {isBusy && busyAction === 'save' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                          <span>Save Changes</span>
+                          <span>Save changes</span>
                         </button>
                         <button
                           onClick={() => handleSchedule(post.id)}
@@ -797,7 +797,7 @@ export default function ApprovalQueuePage() {
                         className="touch-target px-5 rounded-[var(--radius-md)] text-xs font-semibold text-white transition flex items-center space-x-1.5 btn-emerald-cta disabled:opacity-50"
                       >
                         {isBusy && busyAction === 'approve' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                        <span>Approve &amp; Continue</span>
+                        <span>Approve</span>
                       </button>
                     </div>
                   )}
@@ -855,7 +855,7 @@ export default function ApprovalQueuePage() {
               onChange={setBatchState}
             />
           ) : (
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>These posts will be scheduled for their planned times.</p>
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Each post is scheduled for its suggested time.</p>
           )}
           {batchAccountId && batchTikTokPosts.length < selectedPosts.length && (
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>

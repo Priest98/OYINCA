@@ -20,7 +20,7 @@ export default function ForgotPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) {
-      setError('Please enter your registered email address.');
+      setError('Enter the email you signed up with.');
       return;
     }
 
@@ -38,10 +38,10 @@ export default function ForgotPasswordPage() {
         setSubmitted(true);
       } else {
         const data = await res.json().catch(() => null);
-        setError(data?.message || 'Something went wrong. Please try again.');
+        setError(data?.message || 'Couldn’t send the link. Try again.');
       }
     } catch (err) {
-      setError('Unable to reach the server. Please check your connection and try again.');
+      setError('Can’t reach Oyinca. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -65,7 +65,7 @@ export default function ForgotPasswordPage() {
               Forgot your password?
             </h1>
             <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-              Enter your email address and we'll send you a link to reset your password.
+              Enter your email and we’ll send you a reset link.
             </p>
           </div>
         </div>
@@ -76,13 +76,13 @@ export default function ForgotPasswordPage() {
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>Password Reset Email Sent</h2>
+              <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>Check your email</h2>
               <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                If an account exists for <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{email}</span>, you will receive a password reset link shortly.
+                If <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{email}</span> has an Oyinca account, a reset link is on its way.
               </p>
             </div>
             <Link href="/login">
-              <Button variant="secondary" fullWidth>Back to Sign In</Button>
+              <Button variant="secondary" fullWidth>Back to sign in</Button>
             </Link>
           </div>
         ) : (

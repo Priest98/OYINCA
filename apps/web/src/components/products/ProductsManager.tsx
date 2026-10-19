@@ -56,12 +56,12 @@ export default function ProductsManager() {
   useEffect(load, []);
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Remove this product? Oyinca will stop referencing it in new content.')) return;
+    if (!confirm('Remove this product? New captions won’t mention it.')) return;
     try {
       await brandFetch(`/products/${id}`, { method: 'DELETE' });
       load();
     } catch (e: any) {
-      alert(e?.message || 'Could not remove this product.');
+      alert(e?.message || 'Couldn’t remove this product. Try again.');
     }
   };
 
@@ -172,7 +172,7 @@ function ProductModal({ product, onClose, onSaved }: { product: Product | null; 
       }
       onSaved();
     } catch (e: any) {
-      setError(e?.message || 'Could not save this product.');
+      setError(e?.message || 'Couldn’t save this product. Try again.');
     } finally {
       setSaving(false);
     }
@@ -215,12 +215,12 @@ function ProductModal({ product, onClose, onSaved }: { product: Product | null; 
         </label>
 
         <label className="block">
-          <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Key features (comma-separated)</span>
+          <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Key features, separated by commas</span>
           <input value={features} onChange={(e) => setFeatures(e.target.value)} className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-body-sm" style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)', color: 'var(--text-primary)' }} />
         </label>
 
         <label className="block">
-          <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Key benefits (comma-separated)</span>
+          <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Key benefits, separated by commas</span>
           <input value={benefits} onChange={(e) => setBenefits(e.target.value)} className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-body-sm" style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)', color: 'var(--text-primary)' }} />
         </label>
 

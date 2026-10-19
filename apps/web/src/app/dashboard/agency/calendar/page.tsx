@@ -78,7 +78,7 @@ export default function AgencyCalendarPage() {
     return (
       <AgencyUpgradePrompt
         title="Client calendar"
-        description="Viewing what's publishing across every client is part of the Agency plan. Upgrade to see your whole portfolio's calendar in one place."
+        description="One calendar for every client is on the Agency plan."
       />
     );
   }

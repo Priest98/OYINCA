@@ -22,8 +22,8 @@ export default function ThemeToggle({ className = "" }: ThemeToggleProps) {
       onClick={toggleTheme}
       className={`btn-icon-glass h-8 w-8 flex items-center justify-center touch-target shrink-0 ${className}`}
       style={{ color: "var(--text-primary)", visibility: mounted ? "visible" : "hidden" }}
-      title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      aria-label={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+      title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {isDark ? (
         <Sun className="h-3.5 w-3.5" style={{ color: "var(--accent-warning)" }} />

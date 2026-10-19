@@ -75,7 +75,7 @@ export default function AgencyApprovalsPage() {
     return (
       <AgencyUpgradePrompt
         title="All approvals"
-        description="Reviewing every client's approval queue in one place is part of the Agency plan. Upgrade to triage posts across your whole portfolio."
+        description="Reviewing every client’s drafts in one place is on the Agency plan."
       />
     );
   }
@@ -108,7 +108,7 @@ export default function AgencyApprovalsPage() {
       {grouped.length === 0 ? (
         <div className="exec-card card-pad text-center">
           <CheckSquare className="h-6 w-6 mx-auto mb-3" style={{ color: 'var(--text-muted)' }} />
-          <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>Nothing awaiting approval.</p>
+          <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>Nothing waiting for approval.</p>
         </div>
       ) : (
         grouped.map((g) => (

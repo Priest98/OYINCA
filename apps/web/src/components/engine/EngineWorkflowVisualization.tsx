@@ -43,12 +43,12 @@ interface Stage {
 }
 
 const STAGES: Stage[] = [
-  { key: "observe", label: "Observing new content", icon: Eye, matches: ["MEDIA_UPLOADED"] },
+  { key: "observe", label: "New upload", icon: Eye, matches: ["MEDIA_UPLOADED"] },
   { key: "analyze", label: "Analyzing", icon: Wand2, matches: ["ANALYSIS_STARTED"] },
-  { key: "strategize", label: "Strategizing timing", icon: Target, matches: ["BEST_TIME_DETERMINED"] },
-  { key: "create", label: "Creating caption & tags", icon: PenLine, matches: ["CAPTION_GENERATED", "HASHTAGS_GENERATED"] },
+  { key: "strategize", label: "Picking a time", icon: Target, matches: ["BEST_TIME_DETERMINED"] },
+  { key: "create", label: "Writing caption", icon: PenLine, matches: ["CAPTION_GENERATED", "HASHTAGS_GENERATED"] },
   { key: "schedule", label: "Scheduling", icon: CalendarClock, matches: ["AUTO_SCHEDULED", "POSTING_SCHEDULE_UPDATED"] },
-  { key: "review", label: "Awaiting your review", icon: ShieldCheck, matches: ["APPROVAL_QUEUED", "POST_APPROVED"] },
+  { key: "review", label: "Waiting for review", icon: ShieldCheck, matches: ["APPROVAL_QUEUED", "POST_APPROVED"] },
   { key: "publish", label: "Publishing", icon: Send, matches: ["PUBLISH_STARTED", "PUBLISH_UPLOADING", "PUBLISH_SUCCEEDED"] },
 ];
 
@@ -105,7 +105,7 @@ export default function EngineWorkflowVisualization() {
           <h3 className="text-h3" style={{ color: "var(--text-primary)" }}>
             Oyinca
           </h3>
-          <p className="text-caption mt-0.5">Live automation pipeline</p>
+          <p className="text-caption mt-0.5">Live progress</p>
         </div>
         <div className="flex items-center gap-1.5">
           <span
@@ -200,7 +200,7 @@ export default function EngineWorkflowVisualization() {
         style={{ color: "var(--text-muted)", borderColor: "var(--card-border)" }}
       >
         <Gem className="h-3 w-3 shrink-0" />
-        <span>Every published post feeds Oyinca Intelligence, so it keeps learning what actually works for this brand.</span>
+        <span>Each published post teaches Oyinca what works for your brand.</span>
       </div>
     </div>
   );

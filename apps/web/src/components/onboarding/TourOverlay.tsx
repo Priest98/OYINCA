@@ -98,7 +98,7 @@ export default function TourOverlay({ step, stepIndex, totalSteps, onNext, onPre
                 className="w-full py-3.5 px-6 rounded-2xl text-white font-bold text-sm shadow-xl transition touch-target"
                 style={{ background: 'var(--gradient-primary-cta)', boxShadow: '0 10px 25px -5px rgba(124, 58, 237, 0.4)' }}
               >
-                Start Using Oyinca
+                Done
               </button>
             </div>
           </motion.div>
@@ -144,7 +144,7 @@ export default function TourOverlay({ step, stepIndex, totalSteps, onNext, onPre
             onClick={onSkip}
             className="absolute top-3 right-3 h-7 w-7 rounded-lg flex items-center justify-center transition"
             style={{ color: 'var(--text-muted)' }}
-            title="Skip Tour"
+            title="Skip tour"
           >
             <X className="h-4 w-4" />
           </button>
@@ -186,7 +186,7 @@ export default function TourOverlay({ step, stepIndex, totalSteps, onNext, onPre
               className="text-xs font-semibold underline underline-offset-2 hidden sm:inline"
               style={{ color: 'var(--text-muted)' }}
             >
-              Skip Tour
+              Skip tour
             </button>
 
             <button

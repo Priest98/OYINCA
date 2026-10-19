@@ -190,14 +190,14 @@ function MediaSourceSection() {
     try {
       const result = await brandFetch<{ ingested: number; connected: boolean }>('/engine/sync-drive', { method: 'POST' });
       if (!result.connected) {
-        setMessage({ text: 'Connect a Drive folder first, then sync.', type: 'error' });
+        setMessage({ text: 'Connect a Drive folder first.', type: 'error' });
       } else if (result.ingested > 0) {
-        setMessage({ text: `Synced. Pulled in ${result.ingested} new file${result.ingested === 1 ? '' : 's'}.`, type: 'success' });
+        setMessage({ text: `Synced. Imported ${result.ingested} new file${result.ingested === 1 ? '' : 's'}.`, type: 'success' });
       } else {
-        setMessage({ text: 'Synced. No new files since last check.', type: 'success' });
+        setMessage({ text: 'Synced. No new files.', type: 'success' });
       }
     } catch (e: any) {
-      setMessage({ text: e.message || 'Sync failed. Please try again.', type: 'error' });
+      setMessage({ text: e.message || 'Sync failed. Try again.', type: 'error' });
     } finally {
       setSyncing(false);
     }
@@ -228,7 +228,7 @@ function MediaSourceSection() {
       setMessage({ text: `Watching folder "${chosen.name}".`, type: 'success' });
       fetchDriveStatus();
     } catch (e: any) {
-      setMessage({ text: e.message || 'Could not update the folder.', type: 'error' });
+      setMessage({ text: e.message || 'Couldn’t change the folder. Try again.', type: 'error' });
     } finally {
       setUpdatingFolder(false);
     }
@@ -236,7 +236,7 @@ function MediaSourceSection() {
 
   return (
     <div className="exec-card p-5 sm:p-6">
-      <h2 className="text-h3 mb-4" style={{ color: 'var(--text-primary)' }}>Import automatically</h2>
+      <h2 className="text-h3 mb-4" style={{ color: 'var(--text-primary)' }}>Import new files</h2>
 
       <AnimatePresence>
         {message && (
@@ -268,7 +268,7 @@ function MediaSourceSection() {
               </div>
               <div>
                 <p className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>Google Drive</p>
-                <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>Auto-sync a watched folder</p>
+                <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>Sync a folder</p>
               </div>
             </div>
 
@@ -297,7 +297,7 @@ function MediaSourceSection() {
                         style={{ color: 'var(--text-primary)' }}
                       >
                         <RefreshCw className={`h-3.5 w-3.5 text-blue-500 ${syncing ? 'animate-spin' : ''}`} />
-                        <span>{syncing ? 'Syncing…' : 'Sync Now'}</span>
+                        <span>{syncing ? 'Syncing…' : 'Sync now'}</span>
                       </button>
                       <button
                         onClick={handleChooseFolder}
@@ -306,7 +306,7 @@ function MediaSourceSection() {
                         style={{ color: 'var(--text-primary)' }}
                       >
                         <FolderSync className="h-3.5 w-3.5 text-blue-500" />
-                        <span>{updatingFolder ? 'Opening picker…' : 'Change Folder'}</span>
+                        <span>{updatingFolder ? 'Opening picker…' : 'Change folder'}</span>
                       </button>
                       <button
                         onClick={handleDisconnect}
@@ -342,7 +342,7 @@ function MediaSourceSection() {
             </div>
           ) : (
             <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              Connect a folder and Oyinca pulls in new files automatically, same as a direct upload.
+              Connect a folder and Oyinca imports new files from it.
             </p>
           )}
         </div>
@@ -372,7 +372,7 @@ export default function MediaLibraryPage() {
   // pipeline (1 image -> 1 caption -> 1 hashtag set -> 1 post). 'carousel'
   // routes through the new manual composer below: photos and videos (any
   // mix) are staged, not auto-posted, until the user explicitly hits
-  // "Create Carousel Post" -- that's what makes "upload 5 files" mean ONE
+  // "Create carousel" -- that's what makes "upload 5 files" mean ONE
   // post with 5 items instead of 5 separate posts.
   const [composerMode, setComposerMode] = useState<'single' | 'carousel'>('single');
   const [carouselItems, setCarouselItems] = useState<CarouselItem[]>([]);
@@ -445,7 +445,7 @@ export default function MediaLibraryPage() {
       await brandFetch(`/media/assets/${id}`, { method: 'DELETE' });
     } catch (e: any) {
       setAssets(prev); // revert on failure
-      setError(e.message || 'Could not delete that file.');
+      setError(e.message || 'Couldn’t delete that file. Try again.');
     }
   };
 
@@ -459,13 +459,13 @@ export default function MediaLibraryPage() {
       const updated = await brandFetch<MediaAsset>(`/media/assets/${asset.id}/process`, { method: 'POST' });
       setAssets((prev) => prev.map((item) => item.id === asset.id ? { ...item, ...updated } : item));
       if (updated.status === 'FAILED') {
-        setError(updated.lastErrorMessage || 'Media is safe, but caption generation is still unavailable. Try again shortly.');
+        setError(updated.lastErrorMessage || 'Your file is saved, but captions are unavailable right now. Try again in a few minutes.');
       }
     } catch (e: any) {
       setAssets((prev) => prev.map((item) => item.id === asset.id
         ? { ...item, status: 'FAILED', lastErrorMessage: e.message || asset.lastErrorMessage }
         : item));
-      setError(e.message || 'Media is safe, but caption generation could not be retried.');
+      setError(e.message || 'Your file is saved, but the caption couldn’t be retried. Try again.');
     } finally {
       setRetryingAssetIds((prev) => {
         const next = new Set(prev);
@@ -483,7 +483,7 @@ export default function MediaLibraryPage() {
     setCarouselItems((prev) => {
       if (prev.some((i) => i.id === asset.id)) return prev;
       if (prev.length >= MAX_CAROUSEL_ITEMS) {
-        setComposeMessage({ text: 'You can add up to 5 items per post.', type: 'error' });
+        setComposeMessage({ text: 'A carousel holds up to 5 items.', type: 'error' });
         return prev;
       }
       return [...prev, asset];
@@ -500,7 +500,7 @@ export default function MediaLibraryPage() {
         return prev.filter((i) => i.id !== asset.id);
       }
       if (prev.length >= MAX_CAROUSEL_ITEMS) {
-        setComposeMessage({ text: 'You can add up to 5 items per post.', type: 'error' });
+        setComposeMessage({ text: 'A carousel holds up to 5 items.', type: 'error' });
         return prev;
       }
       return [...prev, { id: asset.id, filename: asset.filename, blobUrl: asset.blobUrl!, mimeType: asset.mimeType }];
@@ -530,11 +530,11 @@ export default function MediaLibraryPage() {
         method: 'POST',
         body: JSON.stringify({ mediaAssetIds: carouselItems.map((i) => i.id), postType: 'CAROUSEL' }),
       });
-      setComposeMessage({ text: `Carousel post created with ${carouselItems.length} items. It's ready for your review in the Approval Queue.`, type: 'success' });
+      setComposeMessage({ text: `Carousel created with ${carouselItems.length} items. It’s in the Approval queue.`, type: 'success' });
       setCarouselItems([]);
       fetchMediaAssets();
     } catch (e: any) {
-      setComposeMessage({ text: e.message || 'Could not create the carousel post.', type: 'error' });
+      setComposeMessage({ text: e.message || 'Couldn’t create the carousel. Try again.', type: 'error' });
     } finally {
       setComposing(false);
     }
@@ -590,7 +590,7 @@ export default function MediaLibraryPage() {
           </p>
         ) : (
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-            Upload 2–5 photos and/or videos, in any mix and order (or select from the library below) to combine into ONE post with one caption and one hashtag set.
+            Combine 2 to 5 photos into one post with one caption. Upload them here or pick them from your library below.
           </p>
         )}
 
@@ -634,7 +634,7 @@ export default function MediaLibraryPage() {
 
             {carouselItems.length === 0 ? (
               <p className="text-[11px] text-center py-3" style={{ color: 'var(--text-muted)' }}>
-                Upload photos/videos above or click eligible items in the library below to add them here, in order.
+                Upload above or pick from your library below. Items post in this order.
               </p>
             ) : (
               <div className="flex flex-wrap gap-2">
@@ -686,7 +686,7 @@ export default function MediaLibraryPage() {
                 return (
                   <div className="p-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-2 border bg-[var(--accent-warning)]/10 text-[var(--accent-warning)] border-[var(--accent-warning)]/20">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                    <span>TikTok can&apos;t publish a carousel that mixes photos and videos. Use all photos, or a single video, instead.</span>
+                    <span>TikTok can&apos;t post a carousel that mixes photos and videos. Use all photos or one video.</span>
                   </div>
                 );
               }
@@ -694,7 +694,7 @@ export default function MediaLibraryPage() {
                 return (
                   <div className="p-2.5 rounded-lg text-[11px] font-semibold flex items-center gap-2 border bg-[var(--accent-warning)]/10 text-[var(--accent-warning)] border-[var(--accent-warning)]/20">
                     <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                    <span>TikTok can&apos;t publish more than one video per post. Remove all but one video, or publish each separately.</span>
+                    <span>TikTok allows one video per post. Keep one video, or post them separately.</span>
                   </div>
                 );
               }
@@ -703,7 +703,7 @@ export default function MediaLibraryPage() {
 
             <div className="flex items-center justify-between pt-1">
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                {carouselItems.length < 2 ? 'Add at least 2 items to create a carousel post.' : 'Items publish in this order. TikTok requires all-photo carousels or a single video.'}
+                {carouselItems.length < 2 ? 'Add at least 2 items to make a carousel.' : 'Items post in this order. TikTok carousels are photos only.'}
               </p>
               <button
                 onClick={handleComposeCarousel}
@@ -711,7 +711,7 @@ export default function MediaLibraryPage() {
                 className="px-4 py-2 rounded-xl text-xs font-bold text-white transition flex items-center space-x-1.5 shadow-md btn-emerald-cta disabled:opacity-40"
               >
                 {composing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                <span>Create Carousel Post</span>
+                <span>Create carousel</span>
               </button>
             </div>
           </div>
@@ -756,13 +756,13 @@ export default function MediaLibraryPage() {
           <EmptyState
             icon={<Upload className="h-6 w-6" />}
             title="No media yet"
-            description="Drag and drop files above to see them appear here instantly."
+            description="Files you upload appear here."
           />
         ) : filteredAssets.length === 0 ? (
           <EmptyState
             icon={<Upload className="h-6 w-6" />}
             title="No matches"
-            description="Nothing in your library matches that search yet."
+            description="Nothing matches that search."
           />
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
@@ -882,7 +882,7 @@ export default function MediaLibraryPage() {
                         onClick={(e) => { e.stopPropagation(); void handleRetryGeneration(asset); }}
                         disabled={retryingAssetIds.has(asset.id)}
                         className="px-2.5 py-2 rounded-xl bg-[var(--accent-warning)] text-zinc-950 shadow-lg hover:scale-105 transition touch-target disabled:opacity-60"
-                        title="Retry caption generation without uploading again"
+                        title="Retry the caption without uploading again"
                       >
                         {retryingAssetIds.has(asset.id) ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                         <span className="sr-only">Retry caption</span>

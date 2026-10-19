@@ -30,9 +30,8 @@ export default function PendingRepliesList() {
     try {
       const data = await brandFetch<PendingCommentReplyResponse[]>('/growth/pending-replies');
       setReplies(data);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unknown error';
-      setError(`Failed to fetch pending replies: ${msg}`);
+    } catch {
+      setError('Replies couldn’t load. Try again.');
     } finally {
       setLoading(false);
     }
@@ -48,7 +47,7 @@ export default function PendingRepliesList() {
       await brandFetch(`/growth/replies/${id}/approve`, { method: 'POST' });
       setReplies((prev) => prev.filter((r) => r.id !== id));
     } catch (err) {
-      alert('Failed to approve reply. Please try again.');
+      alert('Couldn’t approve the reply. Try again.');
     } finally {
       setActionLoading(null);
     }
@@ -60,7 +59,7 @@ export default function PendingRepliesList() {
       await brandFetch(`/growth/replies/${id}/reject`, { method: 'POST' });
       setReplies((prev) => prev.filter((r) => r.id !== id));
     } catch (err) {
-      alert('Failed to reject reply. Please try again.');
+      alert('Couldn’t reject the reply. Try again.');
     } finally {
       setActionLoading(null);
     }
@@ -101,8 +100,8 @@ export default function PendingRepliesList() {
       <div className="exec-card">
         <EmptyState
           icon={<MessageSquare className="w-6 h-6" />}
-          title="All caught up!"
-          description="There are no pending AI replies waiting for your approval."
+          title="All caught up"
+          description="No replies are waiting for review."
           actionLabel="Refresh"
           onAction={fetchReplies}
         />
@@ -135,7 +134,7 @@ export default function PendingRepliesList() {
             </div>
 
             <div className="mb-4">
-              <p className="text-overline mb-1">User comment</p>
+              <p className="text-overline mb-1">Comment</p>
               <p className="text-body-sm italic border-l-2 pl-3 py-1" style={{ color: 'var(--text-primary)', borderColor: 'var(--card-border)' }}>
                 &ldquo;{reply.originalCommentText}&rdquo;
               </p>
@@ -143,7 +142,7 @@ export default function PendingRepliesList() {
 
             <div>
               <p className="text-overline mb-1 flex items-center gap-2" style={{ color: 'var(--accent-secondary)' }}>
-                AI Generated Reply
+                Suggested reply
               </p>
               <div className="surface-tile p-3 text-body-sm" style={{ backgroundColor: 'var(--accent-secondary-subtle)', borderColor: 'var(--accent-secondary)', color: 'var(--text-primary)' }}>
                 {reply.aiGeneratedReply}

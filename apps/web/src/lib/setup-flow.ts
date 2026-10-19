@@ -99,7 +99,7 @@ export function firstRunLine(f: FirstRunFacts): string | null {
   if (next.key === 'upload') return "Upload a video or photo and I'll write the caption and hashtags.";
   return f.pendingCount > 0
     ? 'Your draft is ready. Check the caption, then approve it.'
-    : "Your upload is being prepared. I'll put the draft in the Approval Queue when it's ready.";
+    : "Your upload is being prepared. The draft will appear in the Approval queue.";
 }
 
 export interface AccountHealth { platform: string; status: string; health?: string; daysUntilExpiry?: number | null; handle?: string }

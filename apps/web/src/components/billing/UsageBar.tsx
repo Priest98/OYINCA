@@ -52,14 +52,14 @@ export default function UsageBar({ label, used, limit, formatValue, planName, un
       </div>
       {stage && (
         <p className="mt-1.5 text-caption" style={{ color: stage === 'reached' ? 'var(--accent-error)' : 'var(--text-muted)' }}>
-          {stage === 'approaching' && `You're approaching your ${planName || 'plan'} limit.`}
+          {stage === 'approaching' && `You’re close to your ${planName || 'plan'} limit.`}
           {stage === 'near' && (
             unitLabel ? (
               `${fmt(used)} / ${fmt(limit)} ${unitLabel} used. ${fmt(remaining!)} ${unitLabel} remaining this month.`
             ) : (
               <>
                 You've used {fmt(used)} of {fmt(limit)} this month.{' '}
-                <Link href="/dashboard/settings?tab=billing" className="underline font-semibold">Explore Pro</Link>
+                <Link href="/dashboard/settings?tab=billing" className="underline font-semibold">See Pro</Link>
               </>
             )
           )}
@@ -74,7 +74,7 @@ export default function UsageBar({ label, used, limit, formatValue, planName, un
             ) : (
               <>
                 You've reached your {planName || 'plan'} limit.{' '}
-                <Link href="/dashboard/settings?tab=billing" className="underline font-semibold">View plan options</Link>
+                <Link href="/dashboard/settings?tab=billing" className="underline font-semibold">See plans</Link>
               </>
             )
           )}

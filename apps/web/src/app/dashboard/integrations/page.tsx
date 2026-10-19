@@ -117,7 +117,7 @@ export default function ConnectedAccountsPage() {
       const data = await apiFetch<{ videos?: TikTokVideo[] }>(`/oauth/tiktok/${accountId}/videos`);
       setTiktokVideos(data.videos || []);
     } catch (err) {
-      setVideosError(err instanceof Error ? err.message : 'Failed to load recent videos.');
+      setVideosError(err instanceof Error ? err.message : 'Recent videos couldn’t load.');
     } finally {
       setVideosLoading(false);
     }
@@ -195,7 +195,7 @@ export default function ConnectedAccountsPage() {
         capture('account_connected', { platform: platform.toLowerCase() });
         setMessage({
           text: platform.toLowerCase().includes('tiktok')
-            ? 'TikTok connected. Oyinca is ready to start working.'
+            ? 'TikTok connected.'
             : `${platform} connected${account ? ` (${account})` : ''}.`,
           type: 'success',
         });
@@ -203,7 +203,7 @@ export default function ConnectedAccountsPage() {
       } else if (error) {
         setMessage({
           // The raw provider error code (e.g. access_denied) isn't shown: it means nothing to a customer.
-          text: `Couldn't connect ${platform?.toLowerCase().includes('tiktok') ? 'TikTok' : platform || 'that account'}. Check the authorization and try again.`,
+          text: `Couldn't connect ${platform?.toLowerCase().includes('tiktok') ? 'TikTok' : platform || 'that account'}. Try again, and allow access when TikTok asks.`,
           type: 'error',
         });
         window.history.replaceState({}, document.title, window.location.pathname);
@@ -257,7 +257,7 @@ export default function ConnectedAccountsPage() {
       if (accountId) {
         await apiFetch(`/oauth/accounts/${accountId}?brandId=${encodeURIComponent(getBrandId())}`, { method: 'DELETE' });
       }
-      setMessage({ text: 'Account disconnected successfully.', type: 'success' });
+      setMessage({ text: 'Account disconnected.', type: 'success' });
       await fetchAccounts();
     } catch (err) {
       setAccounts(accountsSnapshot);
@@ -268,7 +268,7 @@ export default function ConnectedAccountsPage() {
         if (localSnapshot) { localStorage.setItem('amai_connected_tiktok', JSON.stringify(localSnapshot)); }
         setLocalTikTok(localSnapshot);
       }
-      const message = err instanceof Error ? err.message : 'Failed to disconnect account.';
+      const message = err instanceof Error ? err.message : 'Couldn’t disconnect the account. Try again.';
       setMessage({ text: message, type: 'error' });
     }
   };
@@ -284,11 +284,11 @@ export default function ConnectedAccountsPage() {
   const connectionLabel = (account?: ConnectedAccount) => {
     if (account?.needsReauth || account?.status === 'EXPIRED') return 'Reconnect required';
     if (account?.health === 'EXPIRING_SOON') return 'Reconnect soon';
-    if (account?.readiness && !account.readiness.productionApproved) return 'Approval pending';
-    if (account?.readiness && !account.readiness.tested) return 'Connected · test required';
-    if (account?.readiness?.ready) return 'Ready ✓';
-    if (account?.health === 'UNKNOWN') return 'Connection unverified';
-    return 'Connected ✓';
+    if (account?.readiness && !account.readiness.productionApproved) return 'Awaiting TikTok approval';
+    if (account?.readiness && !account.readiness.tested) return 'Connected · no posts yet';
+    if (account?.readiness?.ready) return 'Ready';
+    if (account?.health === 'UNKNOWN') return 'Connected · not checked';
+    return 'Connected';
   };
 
   // Hiding everything related to Instagram for now, including already-
@@ -302,7 +302,7 @@ export default function ConnectedAccountsPage() {
       <PageStatus
         title="Accounts"
         subtitle="Connect your TikTok account to let Oyinca schedule and publish for you."
-        error={loadError ? 'Account status could not be checked. Your connections have not been changed.' : null}
+        error={loadError ? 'Couldn’t check your accounts. Your connections are unchanged.' : null}
         onRetry={fetchAccounts}
         retryLabel="Retry connections"
       />
@@ -314,7 +314,7 @@ export default function ConnectedAccountsPage() {
       {/* Header */}
       <SectionHeader
         title="Accounts"
-        subtitle={showInstagramCard ? 'Tap any platform icon below to authorize and link your accounts instantly.' : 'Connect your TikTok account to let Oyinca schedule and publish for you.'}
+        subtitle={showInstagramCard ? 'Connect an account below.' : 'Connect your TikTok account to let Oyinca schedule and publish for you.'}
       />
 
       {/* Toast Alert */}
@@ -354,7 +354,7 @@ export default function ConnectedAccountsPage() {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-base tracking-tight" style={{ color: 'var(--text-primary)' }}>Instagram</h3>
-                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Reels & Post Creator</p>
+                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Reels and posts</p>
                 </div>
               </div>
 
@@ -389,17 +389,17 @@ export default function ConnectedAccountsPage() {
                           style={{ color: 'var(--text-primary)' }}
                         >
                           <RefreshCw className="h-3.5 w-3.5 text-[var(--accent-error)]" />
-                          <span>Reconnect Profile</span>
+                          <span>Reconnect</span>
                         </button>
 
                         <button
                           onClick={() => {
                             setActiveMenu(null);
                             setDetailsModal({
-                              title: 'Instagram Account',
+                              title: 'Instagram account',
                               handle: instagramHandle,
                               status: connectionLabel(instagramAccounts[0]),
-                              type: 'Creator Profile',
+                              type: 'Creator profile',
                               lastSynced: 'Just now',
                             });
                           }}
@@ -407,7 +407,7 @@ export default function ConnectedAccountsPage() {
                           style={{ color: 'var(--text-primary)' }}
                         >
                           <Info className="h-3.5 w-3.5 text-[var(--accent-warning)]" />
-                          <span>View Details</span>
+                          <span>View details</span>
                         </button>
 
                         <button
@@ -427,7 +427,7 @@ export default function ConnectedAccountsPage() {
                   onClick={() => handleConnect('instagram')}
                   className="px-3 py-1.5 rounded-lg text-xs font-bold transition shadow-sm btn-gold-cta touch-target"
                 >
-                  Tap to Connect
+                  Connect
                 </button>
               )}
             </div>
@@ -441,11 +441,11 @@ export default function ConnectedAccountsPage() {
                   </span>
                   <span className="font-bold truncate max-w-[140px]" style={{ color: 'var(--text-primary)' }}>{instagramHandle}</span>
                 </div>
-                <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>Creator Profile • Token Active</p>
+                <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>Creator profile</p>
               </div>
             ) : (
               <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Tap to authorize your Instagram Creator profile for automated reel and post publishing.
+                Connect your Instagram creator profile to post reels and photos.
               </p>
             )}
           </div>
@@ -464,7 +464,7 @@ export default function ConnectedAccountsPage() {
                 </div>
                 <div>
                   <h3 className="font-extrabold text-base tracking-tight" style={{ color: 'var(--text-primary)' }}>TikTok</h3>
-                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Short Video Uploads</p>
+                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Short videos</p>
                 </div>
               </div>
 
@@ -499,7 +499,7 @@ export default function ConnectedAccountsPage() {
                           style={{ color: 'var(--text-primary)' }}
                         >
                           <RefreshCw className="h-3.5 w-3.5 text-blue-500" />
-                          <span>Reconnect Profile</span>
+                          <span>Reconnect</span>
                         </button>
 
                         <button
@@ -507,7 +507,7 @@ export default function ConnectedAccountsPage() {
                             setActiveMenu(null);
                             const account = tiktokAccounts[0];
                             setDetailsModal({
-                              title: 'TikTok Account',
+                              title: 'TikTok account',
                               handle: tiktokHandle,
                               status: connectionLabel(tiktokAccounts[0]),
                               type: 'TikTok Creator',
@@ -523,7 +523,7 @@ export default function ConnectedAccountsPage() {
                           style={{ color: 'var(--text-primary)' }}
                         >
                           <Info className="h-3.5 w-3.5 text-[var(--accent-warning)]" />
-                          <span>View Details</span>
+                          <span>View details</span>
                         </button>
 
                         <button
@@ -557,11 +557,11 @@ export default function ConnectedAccountsPage() {
                   </span>
                   <span className="font-bold truncate max-w-[140px]" style={{ color: 'var(--text-primary)' }}>{tiktokHandle}</span>
                 </div>
-                <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>TikTok Creator • Permission Active</p>
+                <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>TikTok creator account</p>
               </div>
             ) : (
               <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                Give Oyinca permission to manage your TikTok content.
+                Connect TikTok so Oyinca can send the posts you approve.
               </p>
             )}
 
@@ -571,10 +571,10 @@ export default function ConnectedAccountsPage() {
             >
               <Info className="h-3.5 w-3.5 flex-shrink-0 mt-0.5" style={{ color: 'var(--accent-warning)' }} />
               <span>
-                <strong style={{ color: 'var(--text-primary)' }}>TikTok upload is available.</strong>{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>How posting works.</strong>{' '}
                 {tiktokAccounts[0]?.capabilities?.requiresTikTokCompletion !== false
-                  ? 'Oyinca sends your content to TikTok, then you review and finish publishing from the TikTok inbox notification.'
-                  : 'Direct publishing is active for this connection.'}
+                  ? 'Oyinca sends each approved post to your TikTok inbox. Open the notification in TikTok to finish posting.'
+                  : 'Oyinca posts approved videos to TikTok for you.'}
               </span>
             </div>
           </div>
@@ -589,22 +589,22 @@ export default function ConnectedAccountsPage() {
 
               <div className="space-y-3 text-xs">
                 <div className="surface-tile p-3.5 flex justify-between">
-                  <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>Account / Handle</span>
+                  <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>Account</span>
                   <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{detailsModal.handle}</span>
                 </div>
 
                 <div className="surface-tile p-3.5 flex justify-between">
-                  <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>Account Type</span>
+                  <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>Type</span>
                   <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{detailsModal.type}</span>
                 </div>
 
                 <div className="surface-tile p-3.5 flex justify-between">
-                  <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>OAuth Status</span>
+                  <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>Connection</span>
                   <span className="font-bold text-[var(--accent-success)]">{detailsModal.status} ✓</span>
                 </div>
 
                 <div className="surface-tile p-3.5 flex justify-between">
-                  <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>Last Synchronization</span>
+                  <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>Last synced</span>
                   <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{detailsModal.lastSynced}</span>
                 </div>
               </div>
@@ -631,7 +631,7 @@ export default function ConnectedAccountsPage() {
                     />
                     <StatCard
                       icon={<Heart className="h-4 w-4" style={{ color: 'var(--text-secondary)' }} />}
-                      label="Total Likes"
+                      label="Total likes"
                       value={String(detailsModal.stats?.likesCount ?? 0)}
                       helperText="Across all videos"
                     />
@@ -644,7 +644,7 @@ export default function ConnectedAccountsPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>Recent Videos</h4>
+                    <h4 className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>Recent videos</h4>
                     {videosLoading ? (
                       <SkeletonListRows count={3} />
                     ) : videosError ? (
@@ -653,7 +653,7 @@ export default function ConnectedAccountsPage() {
                       <EmptyState
                         icon={<PlayCircle className="h-6 w-6" style={{ color: 'var(--text-secondary)' }} />}
                         title="No videos yet"
-                        description="Videos published to this TikTok account will show up here."
+                        description="Videos on this TikTok account appear here."
                       />
                     ) : (
                       <div className="space-y-2 max-h-64 overflow-y-auto pr-1">

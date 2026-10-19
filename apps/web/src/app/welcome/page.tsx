@@ -257,7 +257,7 @@ function Welcome() {
             <UploadDropzone onDraftReady={onDraftReady} />
           </div>
           <div className="welcome-actions">
-            <button type="button" className="welcome-quiet" disabled={saving} onClick={() => void finish('skipped', '/dashboard')}>I&apos;ll do this later</button>
+            <button type="button" className="welcome-quiet" disabled={saving} onClick={() => void finish('skipped', '/dashboard')}>Do this later</button>
             <BackButton onClick={() => setStep(tiktok.connected ? 'about' : 'connect')} />
           </div>
         </>

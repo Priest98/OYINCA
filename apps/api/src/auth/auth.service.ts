@@ -88,7 +88,7 @@ export class AuthService {
     const candidate = await this.prisma.pendingRegistration.findUnique({ where: { tokenHash } });
     if (!candidate) return null;
     if (candidate.expiresAt < new Date()) {
-      throw new BadRequestException('This verification link has expired. Please request a new one.');
+      throw new BadRequestException('This link has expired. Request a new one.');
     }
     // Anyone can (re)register an unverified email, which replaces the pending
     // password. Clicking the link proves inbox control but not who chose the
@@ -113,7 +113,7 @@ export class AuthService {
         throw new BadRequestException('This verification link is invalid or has already been used.');
       }
       if (pending.expiresAt < new Date()) {
-        throw new BadRequestException('This verification link has expired. Please request a new one.');
+        throw new BadRequestException('This link has expired. Request a new one.');
       }
 
       const existingUser = await tx.user.findUnique({ where: { email: pending.email } });
@@ -366,7 +366,7 @@ export class AuthService {
       }
 
       if (user.verificationTokenExpiresAt && user.verificationTokenExpiresAt < new Date()) {
-        throw new BadRequestException('This verification link has expired. Please request a new one.');
+        throw new BadRequestException('This link has expired. Request a new one.');
       }
 
       const verifiedUser = await this.prisma.user.update({
@@ -390,7 +390,7 @@ export class AuthService {
     } catch (e) {
       if (e instanceof BadRequestException) throw e;
       this.logger.warn(`Verify email error: ${e}`);
-      throw new BadRequestException('We could not verify your email right now. Please try again.');
+      throw new BadRequestException('Couldn’t verify your email. Try again.');
     }
 
   }
@@ -513,7 +513,7 @@ export class AuthService {
     });
 
     if (!user || !user.passwordResetExpiresAt || user.passwordResetExpiresAt < new Date()) {
-      throw new BadRequestException('This password reset link is invalid or has expired. Please request a new one.');
+      throw new BadRequestException('This reset link has expired or was already used. Request a new one.');
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -546,7 +546,7 @@ export class AuthService {
       });
     } catch (err: any) {
       this.logger.error(`Prisma login lookup error: ${err.message}`);
-      throw new BadRequestException('Login is temporarily unavailable. Please try again in a moment.');
+      throw new BadRequestException('Sign-in isn’t available right now. Try again in a minute.');
     }
 
     if (!user) {
@@ -559,7 +559,7 @@ export class AuthService {
     }
 
     if (!user.emailVerified) {
-      throw new ForbiddenException('UNVERIFIED_EMAIL: Please verify your email address before logging in.');
+      throw new ForbiddenException('UNVERIFIED_EMAIL: Verify your email before you sign in.');
     }
 
     await this.prisma.user.update({

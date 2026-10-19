@@ -340,7 +340,7 @@ test('unreadable upload bytes do not create a record or delete the source', asyn
     inspectUpload: async () => ({ url, pathname: 'mine/file.png', size: 999, contentType: 'image/png' }),
   });
   service.fetchLeadingBytes = async () => null;
-  await assert.rejects(service.registerUploadedAsset('mine', { url, mimeType: 'image/png', filename: 'file.png', size: 1 }), /Unable to verify/);
+  await assert.rejects(service.registerUploadedAsset('mine', { url, mimeType: 'image/png', filename: 'file.png', size: 1 }), /Couldn’t check this file/);
 });
 
 test('registration rejects another brand before storage lookup or deletion', async () => {
@@ -523,9 +523,9 @@ test('integration readiness distinguishes connection, approval, testing, and rea
   const ui = fs.readFileSync(path.join(root, 'apps/web/src/app/dashboard/integrations/page.tsx'), 'utf8');
   assert.match(api, /productionApproved:/);
   assert.match(api, /testedAccountIds\.has\(acc\.id\)/);
-  assert.match(ui, /Approval pending/);
-  assert.match(ui, /Connected · test required/);
-  assert.match(ui, /Ready ✓/);
+  assert.match(ui, /Awaiting TikTok approval/);
+  assert.match(ui, /Connected · no posts yet/);
+  assert.match(ui, /'Ready'/);
 });
 
 test('dashboard startup uses one guarded bootstrap and defers secondary data', () => {

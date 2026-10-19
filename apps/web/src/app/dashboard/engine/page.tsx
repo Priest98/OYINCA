@@ -121,9 +121,9 @@ export default function AmaiEnginePage() {
     try {
       await brandFetch('/engine/state', { method: 'PATCH', body: JSON.stringify({ state: next }) });
       setConfig({ ...config, state: next });
-      showToast(next === 'ACTIVE' ? 'Oyinca is now Active.' : 'Oyinca is now Paused.');
+      showToast(next === 'ACTIVE' ? 'Oyinca is on.' : 'Oyinca is paused.');
     } catch (e: any) {
-      showToast(e.message || 'Could not update Oyinca.');
+      showToast(e.message || 'Couldn’t change that. Try again.');
       setConfig(config); // revert on failure
     } finally {
       setSaving(false);
@@ -138,9 +138,9 @@ export default function AmaiEnginePage() {
       await brandFetch('/engine/approval-mode', { method: 'PATCH', body: JSON.stringify({ approvalMode: mode }) });
       setConfig({ ...config, approvalMode: mode });
       setShowAutoConfirm(false);
-      showToast(mode === 'AUTO' ? 'Autopilot enabled.' : 'Assistant mode enabled.');
+      showToast(mode === 'AUTO' ? 'Autopilot is on.' : 'Assistant mode is on.');
     } catch (e: any) {
-      showToast(e.message || 'Could not update approval mode.');
+      showToast(e.message || 'Couldn’t change the mode. Try again.');
       setConfig((c) => (c ? { ...c, approvalMode: previous } : c)); // revert the optimistic flip -- e.g. a Free plan 403
     } finally {
       setSaving(false);
@@ -151,7 +151,7 @@ export default function AmaiEnginePage() {
     if (saving) return;
     if (mode === 'AUTO' && !billing) { showToast('Plan details could not be verified. Reload the page before enabling Autopilot.'); return; }
     if (mode === 'AUTO' && autopilotLocked) {
-      showToast("Autopilot is a Pro feature. Upgrade to let Oyinca schedule and publish for you.");
+      showToast("Autopilot is on Pro. Upgrade to let Oyinca schedule and publish for you.");
       return;
     }
     if (mode === 'AUTO' && config?.approvalMode !== 'AUTO') {
@@ -169,7 +169,7 @@ export default function AmaiEnginePage() {
       await brandFetch('/engine/config', { method: 'PATCH', body: JSON.stringify({ defaultTone: tone }) });
       setConfig({ ...config, defaultTone: tone });
     } catch (e: any) {
-      showToast(e.message || 'Could not update persona.');
+      showToast(e.message || 'Couldn’t save the persona. Try again.');
     } finally { setSaving(false); }
   };
 
@@ -195,7 +195,7 @@ export default function AmaiEnginePage() {
     try {
       await brandFetch('/engine/posting-schedule', { method: 'PATCH', body: JSON.stringify(patch) });
     } catch (e: any) {
-      showToast(e.message || 'Could not update the Posting Schedule.');
+      showToast(e.message || 'Couldn’t save the schedule. Try again.');
       setConfig(config); // revert on failure
     } finally {
       setSaving(false);
@@ -207,7 +207,7 @@ export default function AmaiEnginePage() {
       <PageStatus
         title="Oyinca Autopilot"
         subtitle="Control how Oyinca prepares, reviews and publishes your content."
-        error={!loading ? 'Publishing status could not be loaded. No settings have been changed.' : null}
+        error={!loading ? 'Autopilot status couldn’t load. Your settings are unchanged.' : null}
         onRetry={() => void load()}
         retryLabel="Retry status"
       />
@@ -223,8 +223,8 @@ export default function AmaiEnginePage() {
       {/* Live pipeline + subsystem health. Placed directly under the
           heading because "is Oyinca working right now" is the first question
           this page exists to answer. */}
-      {saving && <p className="text-body-sm" role="status">Saving settings…</p>}
-      {!billing && <p role="status" className="text-sm">Plan details are unavailable. Reload to verify access before enabling Autopilot.</p>}
+      {saving && <p className="text-body-sm" role="status">Saving…</p>}
+      {!billing && <p role="status" className="text-sm">Your plan didn’t load. Reload the page before turning on Autopilot.</p>}
       <ControlCenter />
 
       <AnimatePresence>
@@ -266,7 +266,7 @@ export default function AmaiEnginePage() {
         <GlassmorphicToggle
           checked={isActive}
           onChange={toggleState}
-          ariaLabel="Toggle Oyinca"
+          ariaLabel="Turn Oyinca on or off"
         />
       </div>
 
@@ -277,7 +277,7 @@ export default function AmaiEnginePage() {
         <div>
           <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Publishing mode</h3>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-            Decide whether every prepared post needs your review, or publishes automatically.
+            Choose whether you review each post or Oyinca publishes on its own.
           </p>
         </div>
 
@@ -296,7 +296,7 @@ export default function AmaiEnginePage() {
               {config?.approvalMode === 'MANUAL' && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-success)' }} />}
             </div>
             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              I prepare your content. You approve it before publishing.
+              Oyinca prepares each post. You approve it before it goes out.
             </p>
           </button>
 
@@ -325,8 +325,8 @@ export default function AmaiEnginePage() {
             </div>
             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               {autopilotLocked
-                ? 'Hands-off scheduling and publishing. Upgrade to Pro to unlock.'
-                : 'Oyinca creates, schedules and publishes according to your rules. TikTok posts wait for your one-tap OK.'}
+                ? 'Oyinca schedules and publishes for you. Available on Pro.'
+                : 'Oyinca schedules and publishes on your rules. TikTok posts still wait for your OK.'}
             </p>
           </button>
         </div>
@@ -345,7 +345,7 @@ export default function AmaiEnginePage() {
         <div>
           <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Brand persona</h3>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-            Shapes the tone, vocabulary, and hashtags Oyinca uses when writing your captions.
+            Sets the tone, words and hashtags in your captions.
           </p>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -373,7 +373,7 @@ export default function AmaiEnginePage() {
           <div>
             <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Posting schedule</h3>
             <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-              How many posts to publish per day and when. Oyinca builds the full calendar automatically as you upload media.
+              How many posts go out each day, and when. Oyinca fills the calendar as you upload.
             </p>
           </div>
         </div>
@@ -396,7 +396,7 @@ export default function AmaiEnginePage() {
               );
             })}
           </div>
-          <p className="text-[11px] mt-1.5" style={{ color: 'var(--text-muted)' }}>Maximum 5 posts per day.</p>
+          <p className="text-[11px] mt-1.5" style={{ color: 'var(--text-muted)' }}>Up to 5 posts a day.</p>
         </div>
 
         {/* Start scheduling from */}
@@ -412,7 +412,7 @@ export default function AmaiEnginePage() {
                   className={`py-2.5 px-2 rounded-xl border text-xs font-semibold transition touch-target ${active ? 'choice-active' : ''}`}
                   style={{ backgroundColor: active ? undefined : 'var(--bg-surface-raised)', borderColor: active ? undefined : 'var(--card-border)', color: active ? undefined : 'var(--text-primary)' }}
                 >
-                  {opt === 'TODAY' ? 'Today' : opt === 'TOMORROW' ? 'Tomorrow' : 'Custom Date'}
+                  {opt === 'TODAY' ? 'Today' : opt === 'TOMORROW' ? 'Tomorrow' : 'Pick a date'}
                 </button>
               );
             })}
@@ -470,7 +470,7 @@ export default function AmaiEnginePage() {
                 })}
               </div>
               <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                "Both" alternates between Instagram's and TikTok's best-time tables across your calendar.
+                "Both" alternates between Instagram and TikTok posting times.
               </p>
             </>
           ) : (
@@ -485,11 +485,11 @@ export default function AmaiEnginePage() {
       <div className="exec-card p-5 sm:p-6 space-y-3">
         <div className="flex items-center space-x-2">
           <Activity className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />
-          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>What Oyinca has been doing</h3>
+          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Recent activity</h3>
         </div>
         {activity.length === 0 ? (
           <p className="text-body-sm py-4 text-center" style={{ color: 'var(--text-secondary)' }}>
-            Nothing yet. Upload media and I&rsquo;ll start working.
+            Nothing yet. Upload a video or photo to start.
           </p>
         ) : (
           <ul className="space-y-1 max-h-80 overflow-y-auto">
@@ -520,13 +520,13 @@ export default function AmaiEnginePage() {
         )}
       </div>
 
-      <Modal open={showAutoConfirm} onClose={() => { if (!saving) setShowAutoConfirm(false); }} title="Enable Autopilot?">
-        <p className="text-body-sm mb-4">New posts will publish automatically according to your schedule, without a review step. You can switch back to Assistant mode anytime.</p>
+      <Modal open={showAutoConfirm} onClose={() => { if (!saving) setShowAutoConfirm(false); }} title="Turn on Autopilot?">
+        <p className="text-body-sm mb-4">New posts publish on your schedule without review. TikTok posts still wait for your OK. You can switch back to Assistant mode any time.</p>
         <p className="text-sm mb-4">Schedule: {config.postsPerDay} posts per day · {config.timeZone} · {config.schedulingPlatform}</p>
         {message && <p role="status" className="text-sm mb-4">{message}</p>}
         <div className="flex flex-wrap justify-end gap-3">
           <button disabled={saving} onClick={() => setShowAutoConfirm(false)} className="btn-secondary touch-target px-4">Cancel</button>
-          <button disabled={saving} aria-busy={saving} onClick={() => applyApprovalMode('AUTO')} className="btn-primary-gradient touch-target px-4">{saving ? 'Saving…' : 'Enable Autopilot'}</button>
+          <button disabled={saving} aria-busy={saving} onClick={() => applyApprovalMode('AUTO')} className="btn-primary-gradient touch-target px-4">{saving ? 'Saving…' : 'Turn on Autopilot'}</button>
         </div>
       </Modal>
     </div>

@@ -151,7 +151,7 @@ export class OAuthService {
       const expectedNonce = Buffer.from(parsedPayload.n, 'hex');
       const providedNonce = Buffer.from(nonce ? this.hashNonce(nonce) : '', 'hex');
       if (expectedNonce.length !== providedNonce.length || !crypto.timingSafeEqual(expectedNonce, providedNonce)) {
-        throw new BadRequestException('This connection was started in a different browser session. Please start the connection again.');
+        throw new BadRequestException('This connection started in another browser. Start again here.');
       }
     } else if (nonce !== undefined) {
       throw new BadRequestException('Invalid OAuth state. CSRF verification failed.');
@@ -159,7 +159,7 @@ export class OAuthService {
     // A signed state is only meant to survive one consent round trip.
     const issuedAt = Number(parsedPayload.ts);
     if (!Number.isFinite(issuedAt) || Date.now() - issuedAt > OAUTH_STATE_TTL_MS || issuedAt - Date.now() > 60_000) {
-      throw new BadRequestException('This connection link has expired. Please start the connection again.');
+      throw new BadRequestException('This connection link expired. Start again.');
     }
     return { brandId: parsedPayload.brandId };
   }
@@ -246,7 +246,7 @@ export class OAuthService {
     if (!tokenRes.ok) {
       const err = await tokenRes.text();
       this.logger.error(`Google token exchange failed: ${err}`);
-      throw new BadRequestException('Google token exchange failed. Please try again.');
+      throw new BadRequestException('Google Drive didn’t connect. Try again.');
     }
 
     const tokens = await tokenRes.json();
@@ -682,7 +682,7 @@ export class OAuthService {
     const stateHash = this.hashOAuthState(stateStr || '');
     const transaction = await this.prisma.oAuthTransaction.findUnique({ where: { stateHash } });
     if (!transaction || transaction.provider !== 'TIKTOK' || transaction.consumedAt || transaction.expiresAt <= new Date()) {
-      throw new BadRequestException('This TikTok sign-in request is invalid or has expired. Please start again.');
+      throw new BadRequestException('This TikTok sign-in expired. Start again.');
     }
     // Bind the callback to the browser that started the flow (same rule as
     // Google/Instagram). Otherwise a LINK authorize URL could attach a
@@ -918,7 +918,7 @@ export class OAuthService {
     if (!res.ok) {
       const err = await res.text();
       this.logger.error(`TikTok stats fetch failed for ${accountId}: ${err}`);
-      throw new BadRequestException('Failed to fetch TikTok stats. The connection may need to be refreshed.');
+      throw new BadRequestException('TikTok stats couldn’t load. Try reconnecting TikTok on the Accounts page.');
     }
 
     const data = await res.json();
@@ -966,7 +966,7 @@ export class OAuthService {
       }
       if (/not found/i.test(error?.message || '')) throw new NotFoundException('TikTok account not found for this brand.');
       this.logger.warn(`TikTok creator info failed for ${accountId}: ${error?.message || error}`);
-      throw new BadRequestException('TikTok account details could not be loaded. Try again shortly.');
+      throw new BadRequestException('TikTok account details couldn’t load. Try again in a minute.');
     }
   }
 
@@ -998,7 +998,7 @@ export class OAuthService {
     if (!res.ok) {
       const err = await res.text();
       this.logger.error(`TikTok video list fetch failed for ${accountId}: ${err}`);
-      throw new BadRequestException('Failed to fetch recent TikTok videos. The connection may need to be refreshed.');
+      throw new BadRequestException('Recent TikTok videos couldn’t load. Try reconnecting TikTok on the Accounts page.');
     }
 
     const data = await res.json();

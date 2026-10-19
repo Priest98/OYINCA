@@ -39,7 +39,7 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      setError("Please enter your email address and password.");
+      setError("Enter your email and password.");
       return;
     }
 
@@ -73,9 +73,9 @@ export default function LoginPage() {
         return;
       }
 
-      setError(data.message || "Invalid email address or password.");
+      setError(data.message || "That email and password don’t match. Try again or reset your password.");
     } catch {
-      setError("Unable to reach the server. Please check your connection and try again.");
+      setError("Can’t reach Oyinca. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -93,7 +93,7 @@ export default function LoginPage() {
         {/* Brand Header */}
         <div className="oy-auth-header">
           <div>
-            <Link href="/" className="inline-block focus:outline-none" aria-label="Oyinca Homepage">
+            <Link href="/" className="inline-block focus:outline-none" aria-label="Oyinca home">
               <Logo className="h-8" />
             </Link>
             <h1 className="oy-auth-heading">
@@ -102,7 +102,7 @@ export default function LoginPage() {
               handled.
             </h1>
             <p className="oy-auth-sub">
-              Sign in to manage and review your content pipeline.
+              Sign in to review and schedule your posts.
             </p>
           </div>
           <ThemeToggle />
@@ -122,7 +122,7 @@ export default function LoginPage() {
         {/* Divider */}
         <div className="oy-auth-divider" aria-hidden="true">
           <div className="oy-auth-divider-line" />
-          <span className="oy-auth-divider-text">or continue with email</span>
+          <span className="oy-auth-divider-text">or use email</span>
           <div className="oy-auth-divider-line" />
         </div>
 
@@ -194,7 +194,7 @@ export default function LoginPage() {
                 className="rounded h-4 w-4"
                 style={{ accentColor: "var(--accent-secondary)" }}
               />
-              <span>Remember me for 30 days</span>
+              <span>Keep me signed in for 30 days</span>
             </label>
           </div>
 
@@ -216,7 +216,7 @@ export default function LoginPage() {
 
         {/* Footer Link */}
         <p className="oy-auth-footer">
-          Don&apos;t have an Oyinca account yet?
+          New to Oyinca?
           <Link href="/register" className="oy-auth-switch-link">
             Sign up
           </Link>

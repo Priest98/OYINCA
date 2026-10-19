@@ -175,7 +175,7 @@ export default function DashboardPage() {
       {bootstrapError && (
         <div className="exec-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" role="alert">
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-            We could not refresh your workspace. Your posts and settings have not changed.
+            Couldn’t refresh your dashboard. Your posts and settings are unchanged.
           </p>
           <button className="btn-primary-gradient touch-target px-5" onClick={() => void refreshBootstrap()}>Try again</button>
         </div>
@@ -190,7 +190,7 @@ export default function DashboardPage() {
             {greeting}{firstName ? `, ${firstName}` : ''}.
           </h1>
           <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-            {bootstrapLoading ? 'Loading your latest publishing status…' : pendingCount > 0 ? `${pendingCount} ${pendingCount === 1 ? 'post needs' : 'posts need'} your review.` : scheduledCount > 0 ? `${scheduledCount} ${scheduledCount === 1 ? 'post is' : 'posts are'} scheduled.` : mediaCount === 0 ? 'Upload a photo or video to begin.' : 'Choose content from your library to prepare a post.'}
+            {bootstrapLoading ? 'Loading your latest publishing status…' : pendingCount > 0 ? `${pendingCount} ${pendingCount === 1 ? 'post needs' : 'posts need'} your review.` : scheduledCount > 0 ? `${scheduledCount} ${scheduledCount === 1 ? 'post is' : 'posts are'} scheduled.` : mediaCount === 0 ? 'Upload a video or photo to start.' : 'Choose content from your library to prepare a post.'}
           </p>
         </div>
         <Link className="btn-primary-gradient touch-target px-5 py-3 shrink-0 self-start sm:self-auto" href={pendingCount > 0 ? '/dashboard/approval-queue' : scheduledCount > 0 ? '/dashboard/calendar' : '/dashboard/media'}>
@@ -245,7 +245,7 @@ export default function DashboardPage() {
                 title={mediaCount === 0 ? 'Nothing to review yet' : 'All caught up'}
                 description={mediaCount === 0
                   ? 'Upload a video or photo and Oyinca will prepare a draft for you to review here.'
-                  : 'Upload new media and Oyinca will prepare drafts here.'}
+                  : 'Upload a video or photo and Oyinca will prepare a draft here.'}
                 actionLabel="Upload media"
                 onAction={() => router.push('/dashboard/media')}
               />
@@ -268,7 +268,7 @@ export default function DashboardPage() {
             <motion.div variants={itemVariants}>
               <LockedFeature
                 title="Performance this week"
-                description="Real week-over-week views, likes, comments and shares growth, plus your top-performing post. See what's actually landing with your audience, not just what you posted."
+                description="Views, likes, comments and shares compared with last week, and your best post."
                 requiredPlan={performance.requiredPlan}
               />
             </motion.div>
@@ -281,7 +281,7 @@ export default function DashboardPage() {
 
               {!performance || !performance.hasData ? (
                 <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-                  {performanceError ? 'Performance could not be loaded. Refresh the page to try again.' : 'Performance appears after published posts have synced their results.'}
+                  {performanceError ? 'Results couldn’t load. Refresh the page to try again.' : 'Results appear here after your published posts sync.'}
                 </p>
               ) : (
                 <>
@@ -323,12 +323,11 @@ export default function DashboardPage() {
 
             {!insights || insights.totalScheduled === 0 ? (
               <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-                I need a little more data before I can make a reliable recommendation. Schedule a few posts
-                and I&rsquo;ll start flagging gaps and repeats in your content calendar.
+                Schedule a few posts and Oyinca will flag gaps and repeats in your calendar here.
               </p>
             ) : insights.uncoveredPillars.length === 0 && insights.backToBackRepeats.length === 0 ? (
               <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-                Your content calendar looks balanced for the next 30 days &mdash; nothing to flag right now.
+                Your next 30 days look balanced. Nothing to flag.
               </p>
             ) : (
               <div className="space-y-2.5">
@@ -430,7 +429,7 @@ export default function DashboardPage() {
                   </p>
                 ))}
                 {googleDriveConnected && (
-                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Google Drive: Connected</p>
+                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Google Drive connected</p>
                 )}
               </div>
             )}

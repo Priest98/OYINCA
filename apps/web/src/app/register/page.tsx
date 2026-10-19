@@ -41,17 +41,17 @@ export default function RegisterPage() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName || !email || !password) {
-      setError("Please fill in all required fields.");
+      setError("Fill in every field.");
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError("The passwords don’t match.");
       return;
     }
 
     if (!isPasswordLong) {
-      setError("Password must be at least 8 characters long.");
+      setError("Use at least 8 characters.");
       return;
     }
 
@@ -86,9 +86,9 @@ export default function RegisterPage() {
         return;
       }
 
-      setError(data.message || "Failed to create account. Please try again.");
+      setError(data.message || "Couldn’t create your account. Try again.");
     } catch {
-      setError("Unable to reach the server. Please check your connection and try again.");
+      setError("Can’t reach Oyinca. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -106,14 +106,14 @@ export default function RegisterPage() {
         {/* Brand Header */}
         <div className="oy-auth-header">
           <div>
-            <Link href="/" className="inline-block focus:outline-none" aria-label="Oyinca Homepage">
+            <Link href="/" className="inline-block focus:outline-none" aria-label="Oyinca home">
               <Logo className="h-8" />
             </Link>
             <h1 className="oy-auth-heading">
-              Meet your social media manager
+              Create your account
             </h1>
             <p className="oy-auth-sub">
-              Give your content an AI manager. Start free in seconds.
+              Start free. No card needed.
             </p>
           </div>
           <ThemeToggle />
@@ -133,7 +133,7 @@ export default function RegisterPage() {
         {/* Divider */}
         <div className="oy-auth-divider" aria-hidden="true">
           <div className="oy-auth-divider-line" />
-          <span className="oy-auth-divider-text">or create account with email</span>
+          <span className="oy-auth-divider-text">or use email</span>
           <div className="oy-auth-divider-line" />
         </div>
 
@@ -247,8 +247,8 @@ export default function RegisterPage() {
                 {isPasswordStrong
                   ? "Strong password"
                   : isPasswordLong
-                  ? "Add a number for a stronger password"
-                  : "Minimum 8 characters required"}
+                  ? "Add a number to make it stronger"
+                  : "At least 8 characters"}
               </p>
             </div>
           )}

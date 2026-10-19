@@ -30,7 +30,7 @@ export default function ScheduledPostsPage() {
       const data = await brandFetch<ScheduledPost[]>('/posts?status=SCHEDULED');
       setPosts(Array.isArray(data) ? data : []);
     } catch (e: any) {
-      setError('Your scheduled posts could not be loaded.');
+      setError('Your scheduled posts couldn’t load.');
     } finally {
       setLoading(false);
     }
@@ -45,7 +45,7 @@ export default function ScheduledPostsPage() {
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
         title="Scheduled posts"
-        subtitle="Everything Oyinca will publish automatically, in order."
+        subtitle="Approved posts, in the order they go out."
         action={error ? undefined : (
           <Badge variant="purple">
             <span className="flex items-center space-x-1">
@@ -65,7 +65,7 @@ export default function ScheduledPostsPage() {
           <EmptyState
             icon={<Calendar className="h-6 w-6" />}
             title="Nothing scheduled yet"
-            description="Approved posts appear here, in the order they'll go live."
+            description="Approve a draft and it appears here."
           />
         </div>
       ) : (

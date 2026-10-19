@@ -17,7 +17,7 @@ const EVENT_LABEL: Record<string, string> = {
   CAPTION_GENERATED: 'Caption generated',
   HASHTAGS_GENERATED: 'Hashtags generated',
   BEST_TIME_DETERMINED: 'Best time determined',
-  APPROVAL_QUEUED: 'Sent to Approval Queue',
+  APPROVAL_QUEUED: 'Sent for review',
   AUTO_SCHEDULED: 'Auto-scheduled',
   POST_APPROVED: 'Post approved',
   POST_REJECTED: 'Post rejected',
@@ -69,8 +69,8 @@ export default function AnalyticsPage() {
     return (
       <PageStatus
         title="Analytics"
-        subtitle="What's been published, what's waiting and what needs attention."
-        error={loadError ? 'Analytics could not be loaded.' : null}
+        subtitle="What’s published, what’s waiting and what needs you."
+        error={loadError ? 'Analytics couldn’t load.' : null}
         onRetry={() => { setLoading(true); void load(); }}
         retryLabel="Retry analytics"
       />
@@ -79,11 +79,11 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
-      <SectionHeader title="Analytics" subtitle="What's been published, what's waiting and what needs attention." />
+      <SectionHeader title="Analytics" subtitle="What’s published, what’s waiting and what needs you." />
 
       <section className="border-y py-5 space-y-3" style={{ borderColor: 'var(--card-border)' }}>
-        <h2 className="text-h3">{counts.failed > 1 ? 'Some posts need attention' : counts.failed === 1 ? 'A post needs attention' : counts.pending > 0 ? 'Your next step is review' : counts.scheduled > 0 ? 'Your publishing plan is moving' : 'Build your publishing history'}</h2>
-        <p className="text-body-sm">{counts.failed > 0 ? `${counts.failed} ${counts.failed === 1 ? 'post' : 'posts'} failed. Review ${counts.failed === 1 ? 'its' : 'their'} status before retrying.` : counts.pending > 0 ? `${counts.pending} ${counts.pending === 1 ? 'post is' : 'posts are'} waiting for approval.` : counts.scheduled > 0 ? `${counts.scheduled} ${counts.scheduled === 1 ? 'post is' : 'posts are'} scheduled.` : 'Upload content to prepare your next posts.'}</p>
+        <h2 className="text-h3">{counts.failed > 1 ? 'Some posts need attention' : counts.failed === 1 ? 'A post needs attention' : counts.pending > 0 ? 'Drafts are ready' : counts.scheduled > 0 ? 'Posts are scheduled' : 'Nothing posted yet'}</h2>
+        <p className="text-body-sm">{counts.failed > 0 ? `${counts.failed} ${counts.failed === 1 ? 'post' : 'posts'} failed. Check why before you retry.` : counts.pending > 0 ? `${counts.pending} ${counts.pending === 1 ? 'post is' : 'posts are'} waiting for approval.` : counts.scheduled > 0 ? `${counts.scheduled} ${counts.scheduled === 1 ? 'post is' : 'posts are'} scheduled.` : 'Upload a video or photo to start.'}</p>
         <Link className="touch-target inline-flex underline font-semibold" href={counts.failed > 0 ? '/dashboard/calendar' : counts.pending > 0 ? '/dashboard/approval-queue' : counts.scheduled > 0 ? '/dashboard/calendar' : '/dashboard/media'}>{counts.failed > 0 ? 'Review calendar' : counts.pending > 0 ? 'Review posts' : counts.scheduled > 0 ? 'View calendar' : 'Upload content'}</Link>
       </section>
 
@@ -109,7 +109,7 @@ export default function AnalyticsPage() {
           <EmptyState
             icon={<Activity className="h-6 w-6" />}
             title="No activity yet"
-            description="Activity appears here once you upload media."
+            description="Upload a video or photo and its progress shows here."
           />
         ) : (
           <>

@@ -104,31 +104,31 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
 
     if (currentStep === 1) {
       if (!formData.fullName.trim() || !formData.email.trim()) {
-        setError('Please enter your full name and email address.');
+        setError('Enter your name and email.');
         return;
       }
     } else if (currentStep === 2) {
       if (!formData.tiktokUsername.trim()) {
-        setError('Please enter your TikTok username.');
+        setError('Enter your TikTok username.');
         return;
       }
     } else if (currentStep === 3) {
       if (!formData.contentType.trim()) {
-        setError('Please briefly describe the kind of content you create.');
+        setError('Describe your content in a sentence or two.');
         return;
       }
     } else if (currentStep === 4) {
       if (formData.timeConsumingParts.length === 0) {
-        setError('Please select at least one option for what takes up most of your time.');
+        setError('Pick at least one.');
         return;
       }
       if (formData.handleWishes.length === 0) {
-        setError('Please select at least one feature you would love Oyinca to handle.');
+        setError('Pick at least one.');
         return;
       }
     } else if (currentStep === 5) {
       if (formData.sources.length === 0) {
-        setError('Please select how you discovered Oyinca.');
+        setError('Tell us how you found Oyinca.');
         return;
       }
     }
@@ -191,12 +191,12 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.message || 'Failed to register for Early Access.');
+        throw new Error(data.message || 'Couldn’t join the list. Try again.');
       }
 
       setSuccessResult(data);
     } catch (err: any) {
-      setError(err.message || 'Something went wrong. Please try again.');
+      setError(err.message || 'That didn’t go through. Try again.');
     } finally {
       setLoading(false);
     }
@@ -209,7 +209,7 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
           You&rsquo;re already on the list
         </h2>
         <p className="text-sm max-w-md mx-auto" style={{ color: 'var(--lp-text-secondary)' }}>
-          {successResult.message || 'This email is already on the Oyinca Early Access waitlist.'}
+          {successResult.message || 'This email is already on the list.'}
         </p>
       </div>
     );
@@ -265,13 +265,13 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
           <div className="space-y-6 animate-fadeIn">
             <div>
               <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
-                01 / ABOUT YOU
+                01 / About you
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
-                Let's start with the basics.
+                Start with the basics.
               </h2>
               <p className="text-xs sm:text-sm mt-1.5" style={{ color: 'var(--lp-text-secondary)' }}>
-                Just a few details. We'll take it from here.
+                A few details to start.
               </p>
             </div>
 
@@ -355,7 +355,7 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
                     className="w-full px-4 py-4 rounded-2xl text-base outline-none cursor-pointer"
                     style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
                   >
-                    <option value="Under 1K">Under 1K (Getting Started)</option>
+                    <option value="Under 1K">Under 1K</option>
                     <option value="1K–5K">1K–5K</option>
                     <option value="5K–10K">5K–10K</option>
                     <option value="10K–50K">10K–50K</option>
@@ -460,7 +460,7 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
                 rows={4}
                 value={formData.contentType}
                 onChange={handleChange}
-                placeholder="e.g. Talking-head videos explaining business strategies, product breakdowns, and daily founder vlogs..."
+                placeholder="e.g. Talking-head videos about running a small business"
                 className="w-full p-5 rounded-2xl text-base outline-none leading-relaxed transition-all"
                 style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
               />
@@ -473,10 +473,10 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
           <div className="space-y-8 animate-fadeIn">
             <div>
               <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
-                04 / WHAT SHOULD OYINCA HANDLE?
+                04 / What Oyinca handles
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
-                Your TikTok Workflow
+                Your TikTok workflow
               </h2>
             </div>
 
@@ -567,7 +567,7 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
                 05 / Joining early
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
-                Discovery & Feedback
+                How you found us
               </h2>
             </div>
 
@@ -621,7 +621,7 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
                 <h3 className="text-lg sm:text-xl font-bold" style={{ color: 'var(--lp-text-primary)' }}>
                   If you join early, would you be open to sharing a short 15–20 second video about your experience with Oyinca?
                 </h3>
-                <p className="text-xs mt-1" style={{ color: 'var(--lp-text-secondary)' }}>Nothing polished — just your honest experience.</p>
+                <p className="text-xs mt-1" style={{ color: 'var(--lp-text-secondary)' }}>Nothing polished. Your honest take is enough.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">

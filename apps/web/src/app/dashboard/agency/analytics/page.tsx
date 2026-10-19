@@ -98,7 +98,7 @@ export default function AgencyAnalyticsPage() {
     return (
       <AgencyUpgradePrompt
         title="Portfolio analytics"
-        description="Aggregated analytics across every client is part of the Agency plan. Upgrade to see your whole portfolio's performance in one place."
+        description="Analytics across every client is on the Agency plan."
       />
     );
   }

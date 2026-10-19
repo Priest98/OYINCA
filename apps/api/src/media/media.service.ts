@@ -144,7 +144,7 @@ export class MediaService {
     // Verify a bounded byte prefix. Unavailable content must be retried.
     try {
       const leadingBytes = await this.fetchLeadingBytes(dto.url, 32);
-      if (!leadingBytes) throw new BadRequestException('Unable to verify file content. Please retry.');
+      if (!leadingBytes) throw new BadRequestException('Couldn’t check this file. Try again.');
       if (leadingBytes && !claimedMimeTypeMatchesBytes(leadingBytes, dto.mimeType)) {
         await this.storage.deleteFile(dto.url).catch(() => {});
         this.logger.warn(`Registration rejected: claimed type "${dto.mimeType}" does not match file content. brand=${brandId} url=${dto.url}`);
@@ -152,7 +152,7 @@ export class MediaService {
       }
     } catch (err) {
       if (err instanceof BadRequestException) throw err;
-      throw new BadRequestException('Unable to verify file content. Please retry.');
+      throw new BadRequestException('Couldn’t check this file. Try again.');
     }
 
     // The bytes are already sitting in Blob storage by this point (the

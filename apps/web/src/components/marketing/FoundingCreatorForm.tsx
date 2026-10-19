@@ -109,34 +109,34 @@ export function FoundingCreatorForm() {
 
     if (currentStep === 1) {
       if (!formData.fullName.trim() || !formData.email.trim()) {
-        setError('Please enter your full name and email address.');
+        setError('Enter your name and email.');
         return;
       }
     } else if (currentStep === 2) {
       if (!formData.tiktokUsername.trim()) {
-        setError('Please enter your TikTok username.');
+        setError('Enter your TikTok username.');
         return;
       }
     } else if (currentStep === 3) {
       if (!formData.contentType.trim()) {
-        setError('Please briefly describe the kind of content you create.');
+        setError('Describe your content in a sentence or two.');
         return;
       }
       if (!formData.video1.trim()) {
-        setError('Please provide at least 1 TikTok video link you are proud of.');
+        setError('Add at least one TikTok link.');
         return;
       }
       if (formData.hardestParts.length === 0) {
-        setError("Please select at least one option for what's hardest about keeping your TikTok running.");
+        setError("Pick at least one.");
         return;
       }
     } else if (currentStep === 4) {
       if (formData.timeConsumingParts.length === 0) {
-        setError('Please select at least one option for what takes up most of your time.');
+        setError('Pick at least one.');
         return;
       }
       if (formData.takeOffPlateWishes.length === 0) {
-        setError('Please select at least one option for what you would love Oyinca to take off your plate.');
+        setError('Pick at least one.');
         return;
       }
     }
@@ -212,12 +212,12 @@ export function FoundingCreatorForm() {
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.message || 'Failed to submit Founding Creator application.');
+        throw new Error(data.message || 'Couldn’t send your application. Try again.');
       }
 
       setResult(data);
     } catch (err: any) {
-      setError(err.message || 'Something went wrong. Please try again.');
+      setError(err.message || 'That didn’t go through. Try again.');
     } finally {
       setLoading(false);
     }
@@ -230,7 +230,7 @@ export function FoundingCreatorForm() {
           Application already received
         </h2>
         <p className="text-sm max-w-md mx-auto" style={{ color: 'var(--lp-text-secondary)' }}>
-          {result.message || 'A Founding TikTok Creator application for this email has already been received.'}
+          {result.message || 'We already have an application from this email.'}
         </p>
       </div>
     );
@@ -246,18 +246,18 @@ export function FoundingCreatorForm() {
 
         <h2 className="lp-heading-display text-2xl md:text-3xl font-bold" style={{ color: 'var(--lp-text-primary)' }}>
           {status === 'ACCEPTED'
-            ? "You're officially an Oyinca Founding TikTok Creator!"
+            ? "You’re an Oyinca founding creator."
             : status === 'CREATOR_REVIEW'
-            ? 'Application Under Selective Review'
-            : 'Application Received'}
+            ? 'Application under review'
+            : 'Application received'}
         </h2>
 
         <p className="text-sm max-w-md mx-auto" style={{ color: 'var(--lp-text-secondary)' }}>
           {status === 'ACCEPTED'
-            ? 'Your application has been selected for our initial 25 Founding Creators cohort. Our team will reach out via ' +
+            ? 'You’re in the first 25 founding creators. We’ll message you on ' +
               result.application.preferredContact +
-              ' shortly.'
-            : 'We are reviewing applications individually for our initial cohort of 25 creators. We will contact you if selected.'}
+              ' soon.'
+            : 'We review each application for our first 25 creators, and we’ll contact you if you’re selected.'}
         </p>
 
         <div className="pt-4 border-t text-xs" style={{ borderColor: 'var(--lp-border)', color: 'var(--lp-text-muted)' }}>
@@ -304,7 +304,7 @@ export function FoundingCreatorForm() {
           <div className="space-y-6 animate-fadeIn">
             <div>
               <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
-                01 / ABOUT YOU
+                01 / About you
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
                 Creator information
@@ -401,7 +401,7 @@ export function FoundingCreatorForm() {
                 02 / Your TikTok
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
-                Your Channel Details
+                Your channel
               </h2>
             </div>
 
@@ -437,7 +437,7 @@ export function FoundingCreatorForm() {
                     className="w-full px-4 py-4 rounded-2xl text-base outline-none cursor-pointer"
                     style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)', color: 'var(--lp-text-primary)' }}
                   >
-                    <option value="Under 1K">Under 1K (Qualified Signal)</option>
+                    <option value="Under 1K">Under 1K</option>
                     <option value="1K–5K">1K–5K</option>
                     <option value="5K–10K">5K–10K</option>
                     <option value="10K–50K">10K–50K</option>
@@ -638,10 +638,10 @@ export function FoundingCreatorForm() {
           <div className="space-y-8 animate-fadeIn">
             <div>
               <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
-                04 / WHAT SHOULD OYINCA HANDLE?
+                04 / What Oyinca handles
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
-                Workflow & Automation
+                Your workflow
               </h2>
             </div>
 
@@ -729,10 +729,10 @@ export function FoundingCreatorForm() {
           <div className="space-y-8 animate-fadeIn">
             <div>
               <span className="text-xs uppercase tracking-widest text-[var(--lp-cyan)]">
-                05 / READY TO BUILD WITH US?
+                05 / Commitment
               </span>
               <h2 className="lp-heading-display text-3xl sm:text-4xl font-bold mt-2" style={{ color: 'var(--lp-text-primary)' }}>
-                Program Commitment
+                Commitment
               </h2>
             </div>
 
@@ -765,10 +765,10 @@ export function FoundingCreatorForm() {
               </div>
             </div>
 
-            {/* Question 2: Would you be interested in joining the 7-Day Autopilot Challenge? */}
+            {/* Question 2: Would you join the 7-day challenge? */}
             <div className="space-y-3 pt-4 border-t" style={{ borderColor: 'var(--lp-border)' }}>
               <h3 className="text-base sm:text-lg font-bold" style={{ color: 'var(--lp-text-primary)' }}>
-                Would you be interested in joining the 7-Day Autopilot Challenge?
+                Would you join the 7-day challenge?
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {["Yes, I'm in", 'Maybe', 'Not this time'].map((opt) => {
@@ -798,9 +798,9 @@ export function FoundingCreatorForm() {
             <div className="space-y-3 pt-4 border-t" style={{ borderColor: 'var(--lp-border)' }}>
               <div>
                 <h3 className="text-base sm:text-lg font-bold" style={{ color: 'var(--lp-text-primary)' }}>
-                  If selected, would you be open to creating a short 15–20 second video sharing your experience with Oyinca?
+                  If selected, would you make a 15 to 20 second video about using Oyinca?
                 </h3>
-                <p className="text-xs mt-1" style={{ color: 'var(--lp-text-secondary)' }}>Nothing overly produced. Just your honest experience using Oyinca.</p>
+                <p className="text-xs mt-1" style={{ color: 'var(--lp-text-secondary)' }}>Nothing polished. Your honest take is enough.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">

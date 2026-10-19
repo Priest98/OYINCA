@@ -97,7 +97,7 @@ export default function ClientSwitcher() {
 
           <div className="mt-2 max-h-64 overflow-y-auto">
             {visible.length === 0 && (
-              <p className="text-caption px-2 py-3" style={{ color: 'var(--text-muted)' }}>No clients match.</p>
+              <p className="text-caption px-2 py-3" style={{ color: 'var(--text-muted)' }}>No clients match that search.</p>
             )}
             {visible.map((c) => {
               const isActive = c.id === active?.id;

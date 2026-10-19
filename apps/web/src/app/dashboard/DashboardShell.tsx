@@ -367,7 +367,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                   style={{ color: 'var(--accent-error)', backgroundColor: 'var(--accent-error-subtle)', borderColor: 'var(--accent-error)' }}
                 >
                   <LogOut className="h-4 w-4" />
-                  <span>Sign Out</span>
+                  <span>Sign out</span>
                 </button>
                 <BrandAttribution />
               </div>

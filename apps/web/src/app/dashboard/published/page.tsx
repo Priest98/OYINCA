@@ -55,7 +55,7 @@ export default function PublishedPostsPage() {
       const data = await brandFetch<PublishedPost[]>('/posts?status=PUBLISHED');
       setPosts(Array.isArray(data) ? data : []);
     } catch (e: any) {
-      setError('Your published posts could not be loaded.');
+      setError('Your published posts couldn’t load.');
     } finally {
       setLoading(false);
     }
@@ -70,7 +70,7 @@ export default function PublishedPostsPage() {
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
         title="Published posts"
-        subtitle="A record of everything Oyinca has published on your behalf."
+        subtitle="Every post Oyinca has published for you."
         action={error ? undefined : (
           <Badge variant="success">
             <span className="flex items-center space-x-1">
@@ -92,7 +92,7 @@ export default function PublishedPostsPage() {
           <EmptyState
             icon={<CheckCircle2 className="h-6 w-6" />}
             title="Nothing published yet"
-            description="Once a post goes live, it'll show up here automatically."
+            description="Posts appear here once they’re live."
           />
         </div>
       ) : (

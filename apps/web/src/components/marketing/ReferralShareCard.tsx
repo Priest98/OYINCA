@@ -22,7 +22,7 @@ export function ReferralShareCard({
   const [copied, setCopied] = useState(false);
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://oyinca.com';
   const shareUrl = `${origin}/r/${referralCode}`;
-  const shareText = `I'm getting early access to Oyinca — an AI social media manager built to handle the repetitive work behind running content. Join me: ${shareUrl}`;
+  const shareText = `I’m getting early access to Oyinca, an AI social media manager that writes your captions and schedules your posts. Join me: ${shareUrl}`;
 
   const copyToClipboard = () => {
     navigator.clipboard.writeText(shareUrl);
@@ -50,7 +50,7 @@ export function ReferralShareCard({
           You're in, {fullName.split(' ')[0]}!
         </h2>
         <p className="text-sm mt-2" style={{ color: 'var(--lp-text-secondary)' }}>
-          Your spot is reserved. Invite fellow creators to jump the queue and unlock founding perks.
+          You’re on the list. Invite other creators to move up and unlock perks.
         </p>
       </div>
 
@@ -58,7 +58,7 @@ export function ReferralShareCard({
       <div className="grid grid-cols-2 gap-4">
         <div className="p-4 rounded-xl lp-glass text-center">
           <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--lp-text-muted)' }}>
-            Your Position
+            Your place
           </div>
           <div className="lp-heading text-3xl font-bold mt-1" style={{ color: 'var(--lp-cyan)' }}>
             #{position}
@@ -70,7 +70,7 @@ export function ReferralShareCard({
 
         <div className="p-4 rounded-xl lp-glass text-center">
           <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--lp-text-muted)' }}>
-            Verified Referrals
+            Confirmed invites
           </div>
           <div className="lp-heading text-3xl font-bold mt-1" style={{ color: 'var(--lp-gold)' }}>
             {referralCount}
@@ -84,14 +84,14 @@ export function ReferralShareCard({
       {/* Unique Link Copy Box */}
       <div>
         <label className="block text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--lp-text-secondary)' }}>
-          Your Personal Referral Link
+          Your invite link
         </label>
         <div className="flex items-center gap-2 p-2 rounded-xl" style={{ background: 'var(--lp-bg-soft)', border: '1px solid var(--lp-border)' }}>
           <input
             type="text"
             readOnly
             value={shareUrl}
-            className="w-full bg-transparent px-3 py-1 text-xs font-mono outline-none selection:bg-[#7FB0DB] selection:text-black"
+            className="w-full bg-transparent px-3 py-1 text-xs font-mono outline-none"
             style={{ color: 'var(--lp-text-primary)' }}
           />
           <button
@@ -116,7 +116,7 @@ export function ReferralShareCard({
       {/* Share Triggers */}
       <div>
         <div className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: 'var(--lp-text-secondary)' }}>
-          Share With Creators
+          Share with creators
         </div>
         <div className="grid grid-cols-4 gap-2">
           <button
@@ -158,7 +158,7 @@ export function ReferralShareCard({
       <div className="pt-4 border-t" style={{ borderColor: 'var(--lp-border)' }}>
         <h3 className="text-xs font-bold uppercase tracking-wider mb-3 flex items-center gap-2" style={{ color: 'var(--lp-text-muted)' }}>
           <Trophy className="w-4 h-4" style={{ color: 'var(--lp-gold)' }} />
-          Referral Milestones
+          Rewards
         </h3>
 
         <div className="space-y-2.5">
@@ -167,12 +167,12 @@ export function ReferralShareCard({
             <div className="flex items-center gap-3">
               <Gift className="w-4 h-4" style={{ color: 'var(--lp-cyan)' }} />
               <div>
-                <div className="text-xs font-bold text-white">3 Referrals</div>
-                <div className="text-[11px]" style={{ color: 'var(--lp-text-muted)' }}>Priority Access Queue Jump</div>
+                <div className="text-xs font-bold text-[var(--lp-text-primary)]">3 invites</div>
+                <div className="text-[11px]" style={{ color: 'var(--lp-text-muted)' }}>Move up the queue</div>
               </div>
             </div>
             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'var(--lp-cyan-soft)', color: 'var(--lp-cyan)' }}>
-              {referralCount >= 3 ? 'Unlocked ✓' : `${referralCount}/3`}
+              {referralCount >= 3 ? 'Unlocked' : `${referralCount}/3`}
             </span>
           </div>
 
@@ -181,12 +181,12 @@ export function ReferralShareCard({
             <div className="flex items-center gap-3">
               <Trophy className="w-4 h-4" style={{ color: 'var(--lp-gold)' }} />
               <div>
-                <div className="text-xs font-bold text-white">10 Referrals</div>
-                <div className="text-[11px]" style={{ color: 'var(--lp-text-muted)' }}>Founding Creator Launch Badge</div>
+                <div className="text-xs font-bold text-[var(--lp-text-primary)]">10 invites</div>
+                <div className="text-[11px]" style={{ color: 'var(--lp-text-muted)' }}>Founding creator badge</div>
               </div>
             </div>
             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'var(--lp-cyan-soft)', color: 'var(--lp-cyan)' }}>
-              {referralCount >= 10 ? 'Unlocked ✓' : `${referralCount}/10`}
+              {referralCount >= 10 ? 'Unlocked' : `${referralCount}/10`}
             </span>
           </div>
 
@@ -195,12 +195,12 @@ export function ReferralShareCard({
             <div className="flex items-center gap-3">
               <Trophy className="w-4 h-4" style={{ color: 'var(--lp-cyan)' }} />
               <div>
-                <div className="text-xs font-bold text-white">25 Referrals</div>
-                <div className="text-[11px]" style={{ color: 'var(--lp-text-muted)' }}>3 Months Free Oyinca Pro</div>
+                <div className="text-xs font-bold text-[var(--lp-text-primary)]">25 invites</div>
+                <div className="text-[11px]" style={{ color: 'var(--lp-text-muted)' }}>3 months of Pro, free</div>
               </div>
             </div>
             <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: 'var(--lp-cyan-soft)', color: 'var(--lp-cyan)' }}>
-              {referralCount >= 25 ? 'Unlocked ✓' : `${referralCount}/25`}
+              {referralCount >= 25 ? 'Unlocked' : `${referralCount}/25`}
             </span>
           </div>
         </div>

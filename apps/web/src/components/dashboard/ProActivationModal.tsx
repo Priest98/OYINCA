@@ -62,8 +62,8 @@ export default function ProActivationModal() {
   const capabilities = [
     'Advanced analytics activated',
     'Oyinca Intelligence activated',
-    'Autopilot (hands-off publishing) available',
-    'Full Business Brain (voice learning, goals, competitive context) unlocked',
+    'Autopilot available',
+    'Full Business Brain: voice, goals and competitors',
     // Creator's whole point is running more than one account side by side --
     // the maxBrands figure IS the account count for this tier (see
     // plans.config.ts), so this line stays accurate even if that number
@@ -85,10 +85,10 @@ export default function ProActivationModal() {
                 Welcome to {planName}
               </span>
               <p className="text-h1" style={{ color: 'var(--text-primary)' }}>
-                Your social media manager is now online.
+                Your new plan is active.
               </p>
               <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-                Let's put Oyinca to work.
+                Here’s what you can do now.
               </p>
             </div>
 
@@ -108,16 +108,15 @@ export default function ProActivationModal() {
                 <>
                   <div className="flex items-center gap-2 mb-2">
                     <Gem className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />
-                    <span className="text-overline" style={{ color: 'var(--text-muted)' }}>Oyinca already analyzed your content</span>
+                    <span className="text-overline" style={{ color: 'var(--text-muted)' }}>From your published posts</span>
                   </div>
                   <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-primary)' }}>
-                    {intelligence.recommendation || `${intelligence.bestFormat?.label || 'Your content'} is already showing a clear pattern.`}
+                    {intelligence.recommendation || `${intelligence.bestFormat?.label || 'Your content'} is performing best so far.`}
                   </p>
                 </>
               ) : (
                 <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                  Oyinca will start surfacing real content patterns &mdash; your strongest format, topic and posting
-                  window &mdash; once you've published a few more posts. Check back on Oyinca Intelligence soon.
+                  After a few more published posts, Oyinca shows your strongest format, topic and posting time.
                 </p>
               )}
             </div>

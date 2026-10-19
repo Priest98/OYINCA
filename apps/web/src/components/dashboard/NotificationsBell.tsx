@@ -60,17 +60,17 @@ const COLOR_FOR: Record<string, string> = {
 };
 
 const DEFAULT_MESSAGE: Record<string, string> = {
-  PUBLISH_SUCCEEDED: "A post published successfully.",
-  PUBLISH_FAILED: "A post failed to publish. Check Scheduled Posts.",
-  APPROVAL_QUEUED: "A new post is waiting in the Approval Queue.",
-  ACCOUNT_DISCONNECTED: "A connected account was disconnected.",
-  POST_REJECTED: "A post was rejected and needs revision.",
+  PUBLISH_SUCCEEDED: "A post was published.",
+  PUBLISH_FAILED: "A post didn’t publish. Open it to see why.",
+  APPROVAL_QUEUED: "A new draft is ready for review.",
+  ACCOUNT_DISCONNECTED: "An account was disconnected.",
+  POST_REJECTED: "A post was rejected.",
 };
 
 /** Where clicking each notification type should take the user. */
 const LINK_FOR: Record<string, string> = {
   PUBLISH_SUCCEEDED: "/dashboard/published",
-  PUBLISH_FAILED: "/dashboard/scheduled",
+  PUBLISH_FAILED: "/dashboard/published",
   APPROVAL_QUEUED: "/dashboard/approval-queue",
   ACCOUNT_DISCONNECTED: "/dashboard/integrations",
   POST_REJECTED: "/dashboard/approval-queue",
@@ -152,11 +152,11 @@ export default function NotificationsBell() {
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Notifications">
-            {loading ? <p role="status" className="text-sm p-4">Loading notifications…</p> : loadError ? <div role="alert" className="space-y-3 p-4"><p>Notifications could not be loaded.</p><button className="btn-secondary touch-target px-4" onClick={() => setRetry((value) => value + 1)}>Retry notifications</button></div> : items.length === 0 ? (
+            {loading ? <p role="status" className="text-sm p-4">Loading notifications…</p> : loadError ? <div role="alert" className="space-y-3 p-4"><p>Notifications couldn’t load.</p><button className="btn-secondary touch-target px-4" onClick={() => setRetry((value) => value + 1)}>Retry notifications</button></div> : items.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-8 px-4 text-center">
                 <Gem className="h-5 w-5 mb-2" style={{ color: "var(--text-muted)" }} />
                 <p className="text-caption" style={{ color: "var(--text-muted)" }}>
-                  Nothing yet. Automation events will show up here as they happen.
+                  No notifications yet. Drafts, publishes and problems show up here.
                 </p>
               </div>
             ) : (

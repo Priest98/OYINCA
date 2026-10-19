@@ -126,7 +126,7 @@ export default function CalendarPage() {
       setConfig(cfg);
       setPosts([...(needsApproval || []), ...(scheduled || []), ...(published || []), ...(failed || [])]);
     } catch (e: any) {
-      setLoadError('Your calendar could not be loaded. Your scheduled posts have not changed.');
+      setLoadError('Your calendar couldn’t load. Your scheduled posts are unchanged.');
     } finally {
       setLoading(false);
     }
@@ -164,7 +164,7 @@ export default function CalendarPage() {
       await brandFetch(`/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: newDate.toISOString() }) });
       flash('Post moved.');
     } catch (e: any) {
-      flash(e.message || 'Could not reschedule this post.', 'error');
+      flash(e.message || 'Couldn’t move this post. Try again.', 'error');
       load();
     }
   };
@@ -201,7 +201,7 @@ export default function CalendarPage() {
       closeEdit();
       load();
     } catch (e: any) {
-      flash(e.message || 'Could not save changes.', 'error');
+      flash(e.message || 'Couldn’t save your changes. Try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -216,7 +216,7 @@ export default function CalendarPage() {
       closeEdit();
       load();
     } catch (e: any) {
-      flash(e.message || 'Could not remove this post.', 'error');
+      flash(e.message || 'Couldn’t remove this post. Try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -232,7 +232,7 @@ export default function CalendarPage() {
       closeEdit();
       load();
     } catch (e: any) {
-      flash(e.message || 'Could not approve this post.', 'error');
+      flash(e.message || 'Couldn’t approve this post. Try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -447,7 +447,7 @@ export default function CalendarPage() {
               />
             )}
 
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Save any edits before approving this post.</p>
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>Save your edits before you approve.</p>
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               {(editPost.status === 'SCHEDULED' || editPost.status === 'NEEDS_APPROVAL') && (
                 <button

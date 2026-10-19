@@ -28,17 +28,17 @@ function ResetPasswordContent() {
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) {
-      setError('Invalid or missing password reset token.');
+      setError('This reset link has expired or was already used. Request a new one.');
       return;
     }
 
     if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters long.');
+      setError('Use at least 8 characters.');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.');
+      setError('The passwords don’t match.');
       return;
     }
 
@@ -57,10 +57,10 @@ function ResetPasswordContent() {
       if (res.ok && data.success) {
         setSuccess(true);
       } else {
-        setError(data.message || 'Invalid or expired password reset link.');
+        setError(data.message || 'This reset link has expired or was already used. Request a new one.');
       }
     } catch (err) {
-      setError('Unable to reach the server. Please check your connection and try again.');
+      setError('Can’t reach Oyinca. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -83,7 +83,7 @@ function ResetPasswordContent() {
               Choose a new password
             </h1>
             <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-              Enter your new password below to regain access to your account.
+              Use at least 8 characters.
             </p>
           </div>
         </div>
@@ -96,11 +96,11 @@ function ResetPasswordContent() {
             <div className="space-y-2">
               <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>Password reset</h2>
               <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-                Your password has been updated. You can now sign in to your Oyinca account.
+                Sign in with your new password.
               </p>
             </div>
             <Link href="/login">
-              <Button variant="primary" fullWidth icon={<ArrowRight className="h-4 w-4" />}>Sign In Now</Button>
+              <Button variant="primary" fullWidth icon={<ArrowRight className="h-4 w-4" />}>Sign in</Button>
             </Link>
           </div>
         ) : (
@@ -138,7 +138,7 @@ function ResetPasswordContent() {
             </div>
 
             <Input
-              label="Confirm New Password"
+              label="Confirm new password"
               type={showPassword ? 'text' : 'password'}
               required
               value={confirmPassword}
@@ -149,7 +149,7 @@ function ResetPasswordContent() {
 
             <div className="pt-2">
               <Button type="submit" variant="primary" fullWidth loading={loading} icon={<ArrowRight className="h-4 w-4" />}>
-                Save New Password
+                Save password
               </Button>
             </div>
           </form>
