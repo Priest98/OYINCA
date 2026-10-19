@@ -28,7 +28,6 @@ export default function HomeHero() {
           </p>
           <div className="ls-hero-actions">
             <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Get started</Link>
-            <a href="#how-it-works" className="ls-btn ls-btn-quiet">See how it works</a>
           </div>
         </div>
 
