@@ -726,14 +726,14 @@ input, select, textarea {
 }
 
 /* First-run workspace setup (components/onboarding/WorkspaceSetup.tsx), shown on
-   the verify page between activating an account and the first screen. Reuses
-   the entrance mark and the .oy-step styles above. */
-.oy-setup { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 8px 0; }
-.oy-setup-tasks { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
-.oy-setup-tasks .oy-step { font-size: 14px; line-height: 20px; }
-.oy-setup-tasks .oy-step-label { flex: 1; }
-.oy-setup-state { font-size: 12px; font-weight: 500; color: var(--text-muted); }
-.oy-step[data-state="done"] .oy-setup-state { color: var(--accent-success); }
+   the verify page between activating an account and the first screen. Minimal:
+   mark, heading, tasks. Reuses the entrance mark and the .oy-step styles. */
+.oy-setup { display: flex; flex-direction: column; align-items: center; padding: 24px 0 8px; }
+.oy-setup .oy-entrance-mark { width: 48px; height: 48px; }
+.oy-setup-title { margin-top: 28px; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-primary); }
+.oy-setup-tasks { margin-top: 28px; display: flex; flex-direction: column; gap: 14px; text-align: left; }
+.oy-setup-tasks .oy-step { font-size: 14px; line-height: 20px; gap: 12px; }
 .oy-step[data-state="failed"] { color: var(--text-primary); }
 .oy-step[data-state="failed"] .oy-step-mark { border-color: var(--accent-error); color: var(--accent-error); font-size: 10px; font-weight: 800; }
-.oy-step[data-state="failed"] .oy-setup-state { color: var(--accent-error); }
+.oy-setup-error { margin-top: 28px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.oy-setup-error p { max-width: 280px; font-size: 13px; line-height: 20px; color: var(--text-secondary); text-align: center; }

@@ -73,7 +73,7 @@ function VerifyEmailContent() {
       setSetup({ account: 'done', workspace: 'done', error: null });
       setDestination(next);
     } catch {
-      setSetup({ account: 'done', workspace: 'failed', error: 'Your account is ready, but your workspace didn’t finish loading. Check your connection and try again.' });
+      setSetup({ account: 'done', workspace: 'failed', error: 'Your workspace didn’t load.' });
     }
   };
 

@@ -11,8 +11,8 @@ export interface SetupTask { id: string; label: string; state: SetupTaskState }
  * presentational: every task's state comes from the caller, which sets it
  * from a real request (verify-email, then loading the workspace). Nothing
  * here advances on a timer. A failed task shows a retry, never an endless
- * animation. Uses the entrance mark and the processing-step styles that
- * already exist (globals.css: .oy-entrance-*, .oy-step).
+ * animation. Deliberately minimal: the mark, one heading, the tasks.
+ * Uses the entrance mark and step styles in globals.css.
  */
 export default function WorkspaceSetup({
   tasks,
@@ -27,7 +27,8 @@ export default function WorkspaceSetup({
 }) {
   const allDone = tasks.every((t) => t.state === 'done');
   const current = tasks.find((t) => t.state === 'current');
-  const status = error ? error : allDone ? 'You’re all set.' : current ? `${current.label}…` : '';
+  const heading = allDone ? 'You’re all set' : error ? 'Almost there' : 'Setting things up';
+  const announcement = error || (allDone ? 'You’re all set.' : current ? `${current.label}…` : '');
 
   return (
     <div className="oy-setup" aria-busy={!allDone && !error}>
@@ -36,14 +37,8 @@ export default function WorkspaceSetup({
         <path className="oy-entrance-ring" d="M31.05 16.83A11.5 11.5 0 1 1 24.31 9.34" pathLength={1} stroke="#F1E4D0" strokeWidth="4.6" fill="none" />
         <circle className="oy-entrance-dot" cx="28.55" cy="12.3" r="3.7" fill="#C98552" />
       </svg>
-      <div className="space-y-2 text-center">
-        <h1 className="text-h2" style={{ color: 'var(--text-primary)' }}>
-          {allDone ? 'You’re all set.' : error ? 'Almost there.' : 'We’re setting things up.'}
-        </h1>
-        <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-          {allDone ? 'Taking you to your workspace.' : error ? 'One step didn’t finish. Nothing is lost.' : 'Preparing your workspace so you can focus on creating.'}
-        </p>
-      </div>
+
+      <h1 className="oy-setup-title">{heading}</h1>
 
       <ol className="oy-setup-tasks" aria-hidden="true">
         {tasks.map((task) => (
@@ -53,32 +48,21 @@ export default function WorkspaceSetup({
               {task.state === 'failed' && <span aria-hidden="true">!</span>}
             </span>
             <span className="oy-step-label">{task.label}</span>
-            <span className="oy-setup-state">
-              {task.state === 'done' ? 'Ready' : task.state === 'current' ? 'In progress' : task.state === 'failed' ? 'Didn’t finish' : ''}
-            </span>
           </li>
         ))}
       </ol>
 
       {/* One announcement per change, not every repaint. */}
-      <p className="sr-only" role={error ? 'alert' : 'status'} aria-live="polite">{status}</p>
+      <p className="sr-only" role={error ? 'alert' : 'status'} aria-live="polite">{announcement}</p>
 
-      {error ? (
-        <div className="space-y-3 text-center">
-          <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>{error}</p>
+      {error && (
+        <div className="oy-setup-error">
+          <p>{error}</p>
           <div className="flex flex-wrap justify-center gap-2">
-            {onRetry && (
-              <Button type="button" variant="primary" onClick={onRetry} icon={<RotateCcw className="h-4 w-4" />}>Try again</Button>
-            )}
-            {onContinue && (
-              <Button type="button" variant="secondary" onClick={onContinue}>Continue to Oyinca</Button>
-            )}
+            {onRetry && <Button type="button" variant="primary" onClick={onRetry} icon={<RotateCcw className="h-4 w-4" />}>Try again</Button>}
+            {onContinue && <Button type="button" variant="ghost" onClick={onContinue}>Continue</Button>}
           </div>
         </div>
-      ) : (
-        <p className="text-caption text-center" style={{ color: 'var(--text-muted)' }}>
-          {allDone ? 'Your workspace is ready.' : 'Your workspace is coming together.'}
-        </p>
       )}
     </div>
   );

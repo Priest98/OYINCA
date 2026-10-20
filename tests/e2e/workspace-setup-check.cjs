@@ -55,7 +55,7 @@ const success = (delay) => async (route) => { await sleep(delay); route.fulfill(
     expect(seq[1]).toEqual(['Creating your account=done', 'Preparing your dashboard=current']);
     expect(bootstrapStarted).toBeGreaterThan(0); // the step is current because its request is really running
     await page.screenshot({ path: `${OUT}/setup-workspace-${theme}-${width}.png` });
-    await expect(page.getByRole('heading', { name: 'You’re all set.' })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'You’re all set' })).toBeVisible({ timeout: 5000 });
     await page.screenshot({ path: `${OUT}/setup-done-${theme}-${width}.png` });
     await page.waitForURL('**/welcome', { timeout: 5000 });
     expect(await page.evaluate(() => sessionStorage.getItem('oyinca_entrance_seen'))).toBe('1');
@@ -87,7 +87,7 @@ const success = (delay) => async (route) => { await sleep(delay); route.fulfill(
     await page.locator('form button[type=submit]').click();
     await expect(page.locator('.oy-setup-tasks .oy-step').nth(1)).toHaveAttribute('data-state', 'failed', { timeout: 5000 });
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Continue to Oyinca' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
     await expect(page.locator('.oy-setup')).not.toHaveAttribute('aria-busy', 'true');
     await page.screenshot({ path: `${OUT}/setup-failed-390.png` });
     await page.getByRole('button', { name: 'Try again' }).click();
