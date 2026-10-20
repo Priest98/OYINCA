@@ -144,7 +144,7 @@ export class PostsService {
     // but nothing stopped it from eventually returning thousands of rows
     // with full media/target payloads on every Approval Queue / Scheduled /
     // Published page load.
-    return this.prisma.post.findMany({
+    const posts = await this.prisma.post.findMany({
       where: {
         brandId,
         ...(status ? { status } : {})
@@ -165,6 +165,8 @@ export class PostsService {
             ...(status === PostStatus.FAILED
               ? { publishingLogs: { where: { status: TargetStatus.FAILED }, orderBy: { createdAt: 'desc' as const }, take: 1, select: { errorMessage: true, createdAt: true } } }
               : {}),
+            // Read only to tell "waiting for the creator in TikTok" apart; not returned.
+            ...(status === PostStatus.PUBLISHING ? { providerPostId: true } : {}),
           },
         },
         media: { include: { asset: { select: { blobUrl: true, mimeType: true, filename: true } } } },
@@ -172,6 +174,16 @@ export class PostsService {
       orderBy: { createdAt: 'desc' },
       take: 300,
     });
+    if (status !== PostStatus.PUBLISHING) return posts;
+    // A TikTok inbox upload stays PUBLISHING until the creator finishes the
+    // post in the TikTok app (audit F7); say so instead of exposing the id.
+    return posts.map((post) => ({
+      ...post,
+      targets: post.targets.map(({ providerPostId, ...target }: typeof post.targets[number] & { providerPostId?: string | null }) => ({
+        ...target,
+        awaitingCreator: !!providerPostId && providerPostId.startsWith('inbox:'),
+      })),
+    }));
   }
 
   /**

@@ -16,19 +16,26 @@ interface ScheduledPost {
   caption: string;
   hashtags: string[];
   scheduledAt: string | null;
-  targets?: { platform: string; status: string }[];
+  targets?: { platform: string; status: string; awaitingCreator?: boolean }[];
 }
 
 export default function ScheduledPostsPage() {
   const [posts, setPosts] = useState<ScheduledPost[]>([]);
+  // Sent to TikTok but not live yet: inbox uploads wait for the creator to
+  // finish in the TikTok app; Direct Posts are still processing.
+  const [inFlight, setInFlight] = useState<ScheduledPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
     try {
-      const data = await brandFetch<ScheduledPost[]>('/posts?status=SCHEDULED');
+      const [data, sending] = await Promise.all([
+        brandFetch<ScheduledPost[]>('/posts?status=SCHEDULED'),
+        brandFetch<ScheduledPost[]>('/posts?status=PUBLISHING').catch(() => [] as ScheduledPost[]),
+      ]);
       setPosts(Array.isArray(data) ? data : []);
+      setInFlight(Array.isArray(sending) ? sending : []);
     } catch (e: any) {
       setError('Your scheduled posts couldn’t load.');
     } finally {
@@ -55,6 +62,33 @@ export default function ScheduledPostsPage() {
           </Badge>
         )}
       />
+
+      {!loading && !error && inFlight.length > 0 && (
+        <section aria-labelledby="in-tiktok-title" className="exec-card p-4 sm:p-5 space-y-3">
+          <div>
+            <h2 id="in-tiktok-title" className="text-body font-bold" style={{ color: 'var(--text-primary)' }}>Sent to TikTok, not live yet</h2>
+            <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+              {inFlight.some((p) => p.targets?.some((t) => t.awaitingCreator))
+                ? 'These are waiting in your TikTok inbox. Open the notification in TikTok to finish posting. Oyinca marks them published once you do.'
+                : 'TikTok is still processing these. This usually takes a few minutes.'}
+            </p>
+          </div>
+          <ul className="space-y-2">
+            {inFlight.map((post) => (
+              <li key={post.id} className="flex items-start gap-3 text-body-sm">
+                <Loader2 className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" style={{ color: 'var(--accent-warning)' }} />
+                <span className="min-w-0">
+                  <span className="line-clamp-1" style={{ color: 'var(--text-primary)' }}>{post.caption || 'Untitled post'}</span>
+                  <span className="text-caption" style={{ color: 'var(--text-muted)' }}>
+                    {post.targets?.some((t) => t.awaitingCreator) ? 'Waiting for you in TikTok' : 'Processing in TikTok'}
+                    {post.scheduledAt ? ` · sent ${new Date(post.scheduledAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {loading ? (
         <SkeletonListRows count={5} />

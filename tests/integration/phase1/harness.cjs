@@ -101,9 +101,18 @@ const realFetch = global.fetch;
 global.fetch = (url, init) => mock.handle(url, init);
 
 // ---------------------------------------------------------------- services
+/** Like MediaOptimizationService: no copy until optimizeForPlatforms makes one (a JPEG for TikTok). */
+function optimizerStub() {
+  const made = new Set();
+  return {
+    calls: 0,
+    async optimizeForPlatforms(id, _brand, platforms) { this.calls++; for (const p of platforms) made.add(`${id}:${p}`); return []; },
+    async getOptimizedUrl(id, platform) { return made.has(`${id}:${String(platform).toUpperCase()}`) ? `https://blob.test/opt-${id}.jpg` : null; },
+  };
+}
 function makePublisher(prismaOverride) {
   const pub = new PublishingService(prismaOverride || prisma, encryption, { deleteFile: async () => {} }, { emit() {} },
-    { getOptimizedUrl: async () => null }, { reservePostSlot: async () => {}, releasePostSlot: async () => {} });
+    optimizerStub(), { reservePostSlot: async () => {}, releasePostSlot: async () => {} });
   pub.logger = quiet;
   return pub;
 }

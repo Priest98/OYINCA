@@ -44,6 +44,23 @@ const fetch_ = h.realFetch; // the harness mocks global.fetch for TikTok; HTTP t
     ['B creator info via account id', 'GET', `/oauth/tiktok/${B.account.id}/creator-info`],
     ['B TikTok stats via account id', 'GET', `/oauth/tiktok/${B.account.id}/stats`],
   ];
+  // Kayo (added 20 Oct 2026): B's support conversation and an unsent screenshot.
+  const bConvo = await prisma.kayoConversation.create({ data: { userId: B.user.id, brandId: B.brand.id, title: 'B private' } });
+  await prisma.kayoMessage.create({ data: { conversationId: bConvo.id, role: 'USER', content: 'B secret question' } });
+  const bShot = await prisma.kayoAttachment.create({ data: { conversationId: bConvo.id, userId: B.user.id, blobUrl: 'https://blob.test/b-shot.png', mimeType: 'image/png', size: 10, expiresAt: new Date(Date.now() + 864e5) } });
+  const kayoBefore = JSON.stringify(await prisma.kayoConversation.findUnique({ where: { id: bConvo.id }, include: { messages: true, attachments: true } }));
+  attacks.push(
+    ['list B Kayo conversations', 'GET', `/brands/${B.brand.id}/kayo/conversations`],
+    ['read B Kayo conversation via B path', 'GET', `/brands/${B.brand.id}/kayo/conversations/${bConvo.id}`],
+    ['read B Kayo conversation via A path', 'GET', `/brands/${A.brand.id}/kayo/conversations/${bConvo.id}`],
+    ['message into B Kayo conversation via A path', 'POST', `/brands/${A.brand.id}/kayo/conversations/${bConvo.id}/messages`, { text: 'hi' }],
+    ['escalate B Kayo conversation via A path', 'POST', `/brands/${A.brand.id}/kayo/conversations/${bConvo.id}/escalate`, { consent: true }],
+    ['remove B screenshot via A path', 'DELETE', `/brands/${A.brand.id}/kayo/conversations/${bConvo.id}/attachments/${bShot.id}`],
+    ['delete B Kayo conversation via A path', 'DELETE', `/brands/${A.brand.id}/kayo/conversations/${bConvo.id}`],
+    ['delete B Kayo conversation via B path', 'DELETE', `/brands/${B.brand.id}/kayo/conversations/${bConvo.id}`],
+    ['B Kayo usage', 'GET', `/brands/${B.brand.id}/kayo/usage`],
+    ['B billing summary', 'GET', `/brands/${B.brand.id}/billing`],
+  );
   const results = [];
   for (const [name, method, path, body] of attacks) {
     const r = await call(ta, method, path, body);
@@ -64,8 +81,10 @@ const fetch_ = h.realFetch; // the harness mocks global.fetch for TikTok; HTTP t
 
   const after = await prisma.post.findMany({ where: { brandId: B.brand.id }, orderBy: { id: 'asc' }, select: { id: true, status: true, caption: true, scheduledAt: true } });
   const tenantBChangedByA = JSON.stringify(before) !== JSON.stringify(after.filter((p) => before.some((b) => b.id === p.id)));
+  const kayoAfter = JSON.stringify(await prisma.kayoConversation.findUnique({ where: { id: bConvo.id }, include: { messages: true, attachments: true } }));
+  const kayoBChangedByA = kayoBefore !== kayoAfter;
   const unauthorized = results.filter((r) => r.unauthorizedSuccess);
-  console.log(JSON.stringify({ suite: 'Assumption B', operations: results.length, unauthorizedSuccesses: unauthorized.length, tenantBChangedByA, results }, null, 1));
+  console.log(JSON.stringify({ suite: 'Assumption B', operations: results.length, unauthorizedSuccesses: unauthorized.length, tenantBChangedByA, kayoBChangedByA, results }, null, 1));
 
   // ---------------- transition matrix (own posts)
   const allowed = { approve: ['NEEDS_APPROVAL'], reject: ['NEEDS_APPROVAL', 'SCHEDULED'], retry: ['FAILED'], delete: ['FAILED'], edit: ['NEEDS_APPROVAL', 'SCHEDULED'] };

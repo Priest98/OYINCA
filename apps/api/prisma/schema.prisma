@@ -1582,6 +1582,7 @@ model KayoConversation {
   attachments KayoAttachment[]
 
   @@index([userId, brandId, updatedAt])
+  @@index([brandId])
 }
 
 model KayoMessage {
@@ -1619,6 +1620,8 @@ model KayoAttachment {
 
   @@index([expiresAt])
   @@index([userId])
+  @@index([conversationId])
+  @@index([messageId])
 }
 
 enum KayoConversationStatus {

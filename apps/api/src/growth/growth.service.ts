@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
+import { EntitlementsService } from '../billing/entitlements.service';
 
 @Injectable()
 export class GrowthService {
@@ -8,7 +9,31 @@ export class GrowthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ai: AiService,
+    private readonly entitlements: EntitlementsService,
   ) {}
+
+  /**
+   * Runs one AI call against the brand's monthly AI allowance (audit F8):
+   * reserve first, refund if the call produced nothing. Over the limit, the
+   * feature quietly does nothing rather than spending unmetered AI.
+   */
+  private async metered(brandId: string, run: () => Promise<string | null>): Promise<string | null> {
+    let organizationId: string;
+    try {
+      organizationId = await this.entitlements.reserveAiGeneration(brandId);
+    } catch (err) {
+      this.logger.log(`AI allowance unavailable for brand ${brandId}; skipping: ${err instanceof Error ? err.message : err}`);
+      return null;
+    }
+    try {
+      const out = await run();
+      if (!out) await this.entitlements.releaseAiGeneration(organizationId).catch(() => undefined);
+      return out;
+    } catch (err) {
+      await this.entitlements.releaseAiGeneration(organizationId).catch(() => undefined);
+      throw err;
+    }
+  }
 
   /**
    * Generates an algorithm-compliant reply to a comment.
@@ -30,7 +55,7 @@ Generate a short, engaging, and ${tone} reply to this comment (under 150 charact
 Do not use hashtags. Try to sound human.`;
 
     try {
-      return (await this.ai.generateText('comment reply', prompt, 80, brandId)) || '';
+      return (await this.metered(brandId, () => this.ai.generateText('comment reply', prompt, 80, brandId))) || '';
     } catch (err) {
       this.logger.error(`Failed to generate comment reply: ${err}`);
       return '';
@@ -54,7 +79,7 @@ Raw Caption: "${rawCaption}"
 Provide only the rewritten caption.`;
 
     try {
-      return (await this.ai.generateText('caption optimization', prompt, 300, brandId)) || rawCaption;
+      return (await this.metered(brandId, () => this.ai.generateText('caption optimization', prompt, 300, brandId))) || rawCaption;
     } catch (err) {
       this.logger.error(`Failed to optimize caption: ${err}`);
       return rawCaption;

@@ -893,7 +893,10 @@ export class PublishingService {
       // blocked by an optimized-media miss.
       const resolvedMediaUrls = await Promise.all(
         orderedMediaAssets.map(async (asset) => {
-          const optimized = await this.mediaOptimization.getOptimizedUrl(asset.id, target.platform).catch(() => null);
+          let optimized = await this.mediaOptimization.getOptimizedUrl(asset.id, target.platform).catch(() => null);
+          if (!optimized && target.platform === Platform.TIKTOK && asset.mimeType?.startsWith('image/')) {
+            optimized = await this.ensureTikTokPhotoCopy(asset, target.post.brandId);
+          }
           return { url: optimized || asset.blobUrl!, wasOptimized: !!optimized };
         }),
       );
@@ -1190,6 +1193,26 @@ export class PublishingService {
       return { outcome: 'failed' };
     }
     return { outcome: 'processing' };
+  }
+
+  /**
+   * TikTok pulls photos itself and accepts only JPEG or WebP up to 1080p
+   * (Content Posting API media transfer guide). The optimized TikTok copy is
+   * normally made at upload; when it is missing (account connected later,
+   * optimization failed, or files freed), make it now. If that still fails
+   * and the original is not a format TikTok takes, stop before calling
+   * TikTok with a clear reason instead of sending a request it will reject.
+   */
+  private async ensureTikTokPhotoCopy(asset: { id: string; mimeType: string }, brandId: string): Promise<string | null> {
+    await Promise.resolve().then(() => this.mediaOptimization.optimizeForPlatforms(asset.id, brandId, ['TIKTOK'])).catch((error: any) => {
+      this.logger.warn(`On-demand TikTok photo copy failed for asset ${asset.id}: ${error?.message || error}`);
+    });
+    const url = await this.mediaOptimization.getOptimizedUrl(asset.id, 'TIKTOK').catch(() => null);
+    if (url) return url;
+    if (!/^image\/(jpeg|jpg|webp)$/i.test(asset.mimeType || '')) {
+      throw new Error('This photo couldn\u2019t be converted to a format TikTok accepts (JPEG or WebP). Upload it again as a JPEG and retry.');
+    }
+    return null;
   }
 
   /**

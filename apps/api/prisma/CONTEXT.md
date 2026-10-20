@@ -20,6 +20,8 @@
 
 - New tenant data must have an ownership path and all reads must apply it.
 - Use additive migrations. Do not edit an applied migration or perform destructive renames without an explicit migration plan.
+- History starts at `20260801000000_baseline`, which recreates the schema that predates migrations (it was built with `db push`), including the hand-made partial unique index `uq_post_brand_scheduled_at_active`. An empty database builds from migrations alone. `scripts/migrate-deploy.cjs` records the baseline as applied, without running it, on any database that already has `Organization` (production). Never edit the baseline; objects that `schema.prisma` can't express go in a new migration.
+- Migrations run only in Production builds and local/CI runs: `migrate-deploy.cjs` exits early when `VERCEL_ENV` is `preview` or `development`, because Preview env vars still point at the production database.
 - Use unique constraints/transactions for idempotency and concurrency; application check-then-write alone is insufficient.
 - Never store plaintext credentials. Raw analytics and durable derived learnings are distinct records.
 - Email/password signup stays in `PendingRegistration` with a password hash and expiring token hash. Only successful token verification may atomically create the `User`, organization membership, brand, and subscription.

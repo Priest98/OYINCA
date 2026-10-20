@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { HealthEngineService } from './health-engine.service';
 import { TelegramModule } from '../common/telegram.module';
+import { PublishFailureAlertsListener } from './publish-failure-alerts.listener';
 
 /**
  * Standalone module so HealthEngineService has exactly one instance
@@ -13,7 +14,7 @@ import { TelegramModule } from '../common/telegram.module';
  */
 @Module({
   imports: [TelegramModule],
-  providers: [HealthEngineService],
+  providers: [HealthEngineService, PublishFailureAlertsListener],
   exports: [HealthEngineService],
 })
 export class HealthModule {}
