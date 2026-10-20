@@ -1,4 +1,4 @@
-// Resilience audit (20 Oct 2026): regression tests for F2, F3, F6, F7, F8, F10 and
+// Resilience audit (20 Oct 2026) and its independent review: regression tests for F2, F3, F6, F7, F8, F10 and
 // the Kayo foreign-key indexes. See docs/audits/2026-10-20-resilience-audit.md.
 const path = require('node:path');
 const fs = require('node:fs');
@@ -54,7 +54,22 @@ test('F6: if no copy can be made, a PNG is refused before calling TikTok; a JPEG
   // a synchronous throw from the optimizer is contained too
   const sync = publisherWith({ optimizeForPlatforms() { throw new Error('boom'); }, async getOptimizedUrl() { return null; } });
   assert.equal(await sync.ensureTikTokPhotoCopy({ id: 'a4', mimeType: 'image/webp' }, 'b1'), null);
-  assert.match(read('apps/api/src/queue/publishing.service.ts'), /target\.platform === Platform\.TIKTOK && asset\.mimeType\?\.startsWith\('image\/'\)/);
+  const src = read('apps/api/src/queue/publishing.service.ts');
+  assert.match(src, /for \(const \[i, asset\] of orderedMediaAssets\.entries\(\)\)/, 'copies are made one at a time');
+  assert.match(src, /ensureTikTokPhotoCopy\(asset, target\.post\.brandId, copyDeadline\)/, 'within one budget per attempt');
+});
+
+test('F6: a slow conversion yields to the next pass instead of running into the function timeout', async () => {
+  let release;
+  const pub = publisherWith({
+    optimizeForPlatforms: () => new Promise((r) => { release = r; }),
+    async getOptimizedUrl() { return null; },
+  });
+  const started = Date.now();
+  await assert.rejects(pub.ensureTikTokPhotoCopy({ id: 'a5', mimeType: 'image/png' }, 'b1', Date.now() + 50), /still preparing this photo/);
+  assert.ok(Date.now() - started < 1000, 'stops at the budget');
+  await assert.rejects(pub.ensureTikTokPhotoCopy({ id: 'a6', mimeType: 'image/jpeg' }, 'b1', Date.now() - 1), /still preparing this photo/, 'no budget left: nothing is attempted');
+  release();
 });
 
 test('F7: in-flight posts say whether they wait for the creator in TikTok, without exposing provider ids', async () => {
@@ -121,6 +136,10 @@ test('F10: each publish failure raises one Telegram alert, escaped and without c
   assert.equal(sent.length, 1);
   assert.match(sent[0], /&lt;bad&gt; &amp; stopped/);
   assert.match(sent[0], /p1/);
+  // the same post failing again after the window (e.g. after a retry) alerts again
+  listener.alerted.set('p1', Date.now() - 31 * 60_000);
+  await listener.onActivity({ type: 'PUBLISH_FAILED', brandId: 'b1', postId: 'p1', message: 'failed after retry' });
+  assert.equal(sent.length, 2);
   // a Telegram failure never escapes into publishing
   const broken = new PublishFailureAlertsListener({ send: async () => { throw new Error('telegram down'); } });
   broken.logger = quiet;
@@ -145,6 +164,24 @@ test('F3: the migration history starts with a baseline, so an empty database can
   const script = read('scripts/migrate-deploy.cjs');
   assert.match(script, /resolve', '--applied', BASELINE/);
   assert.match(script, /tables\.has\('Organization'\)/, 'only existing schemas skip the baseline');
+});
+
+test('F8: a redelivered comment webhook doesn\u2019t spend AI allowance again', async () => {
+  const { WebhooksService } = require('../apps/api/src/webhooks/webhooks.service');
+  let generated = 0;
+  const svc = Object.create(WebhooksService.prototype);
+  svc.logger = quiet;
+  svc.prisma = {
+    socialAccount: { findFirst: async () => ({ id: 's1', brandId: 'b1' }) },
+    pendingCommentReply: { findUnique: async ({ where }) => (where.platform_originalCommentId.originalCommentId === 'c1' ? { id: 'r1' } : null), create: async () => ({}) },
+    postTarget: { findFirst: async () => null },
+  };
+  svc.growthService = { generateCommentReply: async () => { generated++; return 'Thanks!'; } };
+  const handler = 'processIncomingComment';
+  await svc[handler]('TIKTOK', 'acct', 'post1', 'c1', 'nice', 'cap');
+  assert.equal(generated, 0, 'already queued: no AI call');
+  await svc[handler]('TIKTOK', 'acct', 'post1', 'c2', 'nice', 'cap');
+  assert.equal(generated, 1);
 });
 
 test('Kayo foreign keys have covering indexes, in the schema and an additive migration', () => {

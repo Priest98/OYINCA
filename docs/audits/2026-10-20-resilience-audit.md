@@ -247,3 +247,27 @@ They now run against a database built from migrations, not `db push`.
   - Preview stops receiving production credentials (F2);
   - payments work end to end (F4);
   - the database has point-in-time recovery and the hosting terms allow commercial use (F5).
+
+## 13. Independent review
+
+A separate reviewer re-ran the suites, re-checked the diff and found **no blockers**. It raised three should-fix items, all fixed in a follow-up commit.
+
+**1. F6: on-demand photo conversion was unbounded.** It ran in parallel for every photo in a carousel, so it could run the function into its 60 s timeout after TikTok had been called.
+- Photos are now converted one at a time within a 15 s budget per attempt.
+- When the budget runs out, the attempt stops *before* TikTok is called. The target is released, and the next pass finds the finished copy.
+- Tests: a timeout test in `resilience-audit.test.cjs`. The attack suite re-ran with 350 runs and 0 duplicates.
+
+**2. F8: redelivered comment webhooks spent AI allowance.** Each delivery reserved a credit before hitting the duplicate-row check.
+- `WebhooksService` now checks for an existing reply before generating one.
+- The unique constraint still covers concurrent redeliveries.
+
+**3. F10: alert dedupe never expired.** A post that failed again after a retry raised no second alert.
+- Repeats are now suppressed only within 30 minutes.
+
+**Nits:**
+- **Fixed:** the in-flight section now reads "Sent, not live yet", labels each post by its platform, and says "planned for" rather than "sent".
+- **Left as documented:**
+  - a rolled-back baseline row (manual tampering only);
+  - the Scheduled page calling `getPosts` twice, which starts two safe publish passes;
+  - TikTok crop rules applying to on-demand copies (the same as copies made at upload);
+  - pre-existing `ON UPDATE` drift on `AuthIdentity` and `OAuthTransaction`.

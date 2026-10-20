@@ -5,8 +5,10 @@ import { TelegramService } from '../common/telegram.service';
 
 const HTML_ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 const escapeHtml = (text: string) => text.replace(/[&<>]/g, (c) => HTML_ESCAPES[c] ?? c);
-/** Bounded memory of posts already alerted in this instance, so one failure retried by several passes alerts once. */
+/** Bounded memory of posts alerted recently in this instance, so one failure reported by several passes alerts once. */
 const MAX_REMEMBERED = 500;
+/** A post that fails again after this long (for example after a retry) alerts again. */
+const REPEAT_AFTER_MS = 30 * 60_000;
 
 /**
  * Real-time operator alert for publish failures (audit F10). Every failure
@@ -19,7 +21,7 @@ const MAX_REMEMBERED = 500;
 @Injectable()
 export class PublishFailureAlertsListener {
   private readonly logger = new Logger(PublishFailureAlertsListener.name);
-  private readonly alerted = new Set<string>();
+  private readonly alerted = new Map<string, number>();
 
   constructor(private readonly telegram: TelegramService) {}
 
@@ -27,9 +29,15 @@ export class PublishFailureAlertsListener {
   async onActivity(event: { type?: string; brandId?: string; postId?: string | null; message?: string | null } | null): Promise<void> {
     if (!event || event.type !== EngineEventType.PUBLISH_FAILED) return;
     const key = event.postId || `${event.brandId}:${event.message}`;
-    if (this.alerted.has(key)) return;
-    this.alerted.add(key);
-    if (this.alerted.size > MAX_REMEMBERED) this.alerted.delete(this.alerted.values().next().value as string);
+    const now = Date.now();
+    const last = this.alerted.get(key);
+    if (last !== undefined && now - last < REPEAT_AFTER_MS) return;
+    this.alerted.delete(key); // re-insert so the oldest entry is evicted first
+    this.alerted.set(key, now);
+    if (this.alerted.size > MAX_REMEMBERED) {
+      const oldest = this.alerted.keys().next();
+      if (!oldest.done) this.alerted.delete(oldest.value);
+    }
     const text = [
       '<b>Oyinca: a post didn’t publish</b>',
       `Brand: <code>${escapeHtml(String(event.brandId || 'unknown'))}</code>`,

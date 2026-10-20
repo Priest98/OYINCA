@@ -37,6 +37,18 @@ export class WebhooksService {
 
     const brandId = socialAccount.brandId;
 
+    // At-least-once delivery: a comment already queued must not spend the
+    // brand's AI allowance again. The unique constraint below still guards
+    // the rare concurrent redelivery.
+    const alreadyQueued = await this.prisma.pendingCommentReply.findUnique({
+      where: { platform_originalCommentId: { platform, originalCommentId } },
+      select: { id: true },
+    });
+    if (alreadyQueued) {
+      this.logger.log(`Duplicate webhook delivery for comment ${originalCommentId} on ${platform} -- already queued, skipping.`);
+      return;
+    }
+
     // Webhook payloads do not consistently include the post caption. Resolve
     // it from the published target we already own so reply generation sees
     // the actual conversation context. Keep the caller value only as a

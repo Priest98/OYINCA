@@ -66,11 +66,11 @@ export default function ScheduledPostsPage() {
       {!loading && !error && inFlight.length > 0 && (
         <section aria-labelledby="in-tiktok-title" className="exec-card p-4 sm:p-5 space-y-3">
           <div>
-            <h2 id="in-tiktok-title" className="text-body font-bold" style={{ color: 'var(--text-primary)' }}>Sent to TikTok, not live yet</h2>
+            <h2 id="in-tiktok-title" className="text-body font-bold" style={{ color: 'var(--text-primary)' }}>Sent, not live yet</h2>
             <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
               {inFlight.some((p) => p.targets?.some((t) => t.awaitingCreator))
                 ? 'These are waiting in your TikTok inbox. Open the notification in TikTok to finish posting. Oyinca marks them published once you do.'
-                : 'TikTok is still processing these. This usually takes a few minutes.'}
+                : 'These are still being published. This usually takes a few minutes.'}
             </p>
           </div>
           <ul className="space-y-2">
@@ -80,8 +80,8 @@ export default function ScheduledPostsPage() {
                 <span className="min-w-0">
                   <span className="line-clamp-1" style={{ color: 'var(--text-primary)' }}>{post.caption || 'Untitled post'}</span>
                   <span className="text-caption" style={{ color: 'var(--text-muted)' }}>
-                    {post.targets?.some((t) => t.awaitingCreator) ? 'Waiting for you in TikTok' : 'Processing in TikTok'}
-                    {post.scheduledAt ? ` · sent ${new Date(post.scheduledAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}
+                    {post.targets?.some((t) => t.awaitingCreator) ? 'Waiting for you in TikTok' : post.targets?.some((t) => t.platform === 'TIKTOK') ? 'Processing in TikTok' : 'Publishing'}
+                    {post.scheduledAt ? ` · planned for ${new Date(post.scheduledAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}
                   </span>
                 </span>
               </li>

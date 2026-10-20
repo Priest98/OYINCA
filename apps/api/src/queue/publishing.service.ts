@@ -123,6 +123,9 @@ const TIKTOK_DIRECT_POST_TIMEOUT_MS = 24 * 60 * 60 * 1000;
  * self-heals 10 minutes later via the stale-claim sweep.
  */
 const PUBLISH_PASS_DEADLINE_MS = 45_000;
+/** Time one TikTok publish attempt may spend making missing photo copies before it yields to the next pass. */
+const TIKTOK_PHOTO_COPY_BUDGET_MS = 15_000;
+const PHOTO_COPY_PENDING_MESSAGE = 'Oyinca is still preparing this photo for TikTok. It will try again on its next run.';
 
 /**
  * How many publishOne() calls run at once within a pass. Safe to raise
@@ -893,13 +896,23 @@ export class PublishingService {
       // blocked by an optimized-media miss.
       const resolvedMediaUrls = await Promise.all(
         orderedMediaAssets.map(async (asset) => {
-          let optimized = await this.mediaOptimization.getOptimizedUrl(asset.id, target.platform).catch(() => null);
-          if (!optimized && target.platform === Platform.TIKTOK && asset.mimeType?.startsWith('image/')) {
-            optimized = await this.ensureTikTokPhotoCopy(asset, target.post.brandId);
-          }
+          const optimized = await this.mediaOptimization.getOptimizedUrl(asset.id, target.platform).catch(() => null);
           return { url: optimized || asset.blobUrl!, wasOptimized: !!optimized };
         }),
       );
+      // TikTok photos with no TikTok copy: make the copies one at a time
+      // (image conversion is memory-heavy) within a fixed budget, so a slow
+      // conversion can't run this invocation into the function timeout
+      // after TikTok has been called. Out of time: nothing has been sent, so
+      // the target is released and the next pass finds the finished copy.
+      if (target.platform === Platform.TIKTOK) {
+        const copyDeadline = Date.now() + TIKTOK_PHOTO_COPY_BUDGET_MS;
+        for (const [i, asset] of orderedMediaAssets.entries()) {
+          if (resolvedMediaUrls[i].wasOptimized || !asset.mimeType?.startsWith('image/')) continue;
+          const copy = await this.ensureTikTokPhotoCopy(asset, target.post.brandId, copyDeadline);
+          if (copy) resolvedMediaUrls[i] = { url: copy, wasOptimized: true };
+        }
+      }
       const mediaUrls = resolvedMediaUrls.map((m) => m.url);
       const anyOptimized = resolvedMediaUrls.some((m) => m.wasOptimized);
       const caption = composeTikTokCaption(target.post.caption, target.post.hashtags);
@@ -1203,10 +1216,22 @@ export class PublishingService {
    * and the original is not a format TikTok takes, stop before calling
    * TikTok with a clear reason instead of sending a request it will reject.
    */
-  private async ensureTikTokPhotoCopy(asset: { id: string; mimeType: string }, brandId: string): Promise<string | null> {
-    await Promise.resolve().then(() => this.mediaOptimization.optimizeForPlatforms(asset.id, brandId, ['TIKTOK'])).catch((error: any) => {
-      this.logger.warn(`On-demand TikTok photo copy failed for asset ${asset.id}: ${error?.message || error}`);
-    });
+  private async ensureTikTokPhotoCopy(asset: { id: string; mimeType: string }, brandId: string, deadlineAt = Date.now() + TIKTOK_PHOTO_COPY_BUDGET_MS): Promise<string | null> {
+    const remaining = deadlineAt - Date.now();
+    if (remaining <= 0) throw new Error(PHOTO_COPY_PENDING_MESSAGE);
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<'timeout'>((resolve) => { timer = setTimeout(() => resolve('timeout'), remaining); });
+    const made = Promise.resolve()
+      .then(() => this.mediaOptimization.optimizeForPlatforms(asset.id, brandId, ['TIKTOK']))
+      .then(() => 'done' as const)
+      .catch((error: any) => {
+        this.logger.warn(`On-demand TikTok photo copy failed for asset ${asset.id}: ${error?.message || error}`);
+        return 'failed' as const;
+      });
+    const result = await Promise.race([made, timedOut]).finally(() => clearTimeout(timer));
+    // Still converting: the copy keeps being made and stored in the
+    // background; this attempt stops before TikTok is called.
+    if (result === 'timeout') throw new Error(PHOTO_COPY_PENDING_MESSAGE);
     const url = await this.mediaOptimization.getOptimizedUrl(asset.id, 'TIKTOK').catch(() => null);
     if (url) return url;
     if (!/^image\/(jpeg|jpg|webp)$/i.test(asset.mimeType || '')) {
