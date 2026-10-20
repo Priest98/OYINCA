@@ -7,6 +7,7 @@ import StatCard from "@/components/ui/StatCard";
 import { CountUp } from "@/components/ui/CountUp";
 import Badge from "@/components/ui/Badge";
 import EmptyState from "@/components/ui/EmptyState";
+import { Skeleton, SkeletonListRows } from "@/components/ui/Skeleton";
 import EngineWorkflowVisualization from "@/components/engine/EngineWorkflowVisualization";
 import CollapsibleSection from "@/components/ui/CollapsibleSection";
 import FailedPosts from '@/components/dashboard/FailedPosts';
@@ -124,6 +125,9 @@ export default function DashboardPage() {
   const connectedAccounts = bootstrap?.accounts.socialAccounts ?? [];
   const googleDriveConnected = GOOGLE_DRIVE_ENABLED && bootstrap?.accounts.googleDrive?.status === 'CONNECTED';
   const bootstrapReady = Boolean(bootstrap);
+  // First load only: placeholders instead of empty states that would claim
+  // "nothing to review" or "not connected" before the data has arrived.
+  const firstLoad = bootstrapLoading && !bootstrap;
 
   useEffect(() => {
     setFirstName(getCurrentUser()?.name.split(/\s+/)[0] || '');
@@ -232,14 +236,16 @@ export default function DashboardPage() {
           <motion.div variants={itemVariants} className="exec-card p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>
-                Waiting for your review ({pendingCount})
+                Waiting for your review{firstLoad ? '' : ` (${pendingCount})`}
               </h2>
               {pendingCount > 3 && (
                 <Link href="/dashboard/approval-queue" className="link-neutral text-body-sm font-semibold hover:underline">See all</Link>
               )}
             </div>
 
-            {pendingCount === 0 ? (
+            {firstLoad ? (
+              <SkeletonListRows count={3} />
+            ) : pendingCount === 0 ? (
               <EmptyState
                 icon={<CheckCircle2 className="h-6 w-6" />}
                 title={mediaCount === 0 ? 'Nothing to review yet' : 'All caught up'}
@@ -279,7 +285,11 @@ export default function DashboardPage() {
                 <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Performance this week</h2>
               </div>
 
-              {!performance || !performance.hasData ? (
+              {!performance && !performanceError ? (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-hidden="true">
+                  {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
+                </div>
+              ) : !performance || !performance.hasData ? (
                 <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
                   {performanceError ? 'Results couldn’t load. Refresh the page to try again.' : 'Results appear here after your published posts sync.'}
                 </p>
@@ -380,6 +390,7 @@ export default function DashboardPage() {
             </div>
 
             {(() => {
+              if (firstLoad) return <SkeletonListRows count={1} />;
               if (tiktokAccounts.length === 0) {
                 return (
                   <div className="surface-tile p-4 space-y-3">

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -67,7 +68,7 @@ export default function AdminPricingPage() {
       </div>
 
       {loading ? (
-        <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading…</div>
+        <LoadingStatus label="Loading…" className="p-5"><SkeletonListRows count={5} /></LoadingStatus>
       ) : error || !rows ? (
         <RetryPanel message={error || 'Pricing is not available.'} onRetry={load} label="Retry pricing" />
       ) : (

@@ -1,4 +1,5 @@
 "use client";
+import { LoadingStatus, SkeletonWeek } from '@/components/ui/Skeleton';
 import Modal from "@/components/ui/Modal";
 import TikTokPostSettings, { type TikTokPanelState } from "@/components/tiktok/TikTokPostSettings";
 
@@ -292,9 +293,7 @@ export default function CalendarPage() {
       {loadError ? (
         <RetryPanel message={loadError} onRetry={() => { setLoading(true); void load(); }} label="Retry calendar" />
       ) : loading ? (
-        <div className="py-16 flex items-center justify-center text-xs" style={{ color: 'var(--text-secondary)' }}>
-          <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…
-        </div>
+        <LoadingStatus label="Loading your calendar…"><SkeletonWeek /></LoadingStatus>
       ) : (
         <Reveal className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
           {days.map((day) => {

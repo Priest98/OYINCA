@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import { LoadingStatus, SkeletonPostCards } from '@/components/ui/Skeleton';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import PendingRepliesList from './PendingRepliesList';
 import SectionHeader from '@/components/ui/SectionHeader';
 import EmptyState from '@/components/ui/EmptyState';
@@ -97,6 +98,18 @@ export default function ApprovalQueuePage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [liveProgress, setLiveProgress] = useState<string | null>(null);
+  // The post being shared right now. Its card leaves the list when Share is
+  // pressed, so its progress is shown in one status line above the queue.
+  const [publishing, setPublishing] = useState<{ id: string; caption: string; platform: string; phase: 'preparing' | 'sending' | 'checking' } | null>(null);
+  // Share sits at the bottom of a long edit form on phones; bring the status
+  // line into view so the person sees what happened to their post.
+  const publishingRef = useRef<HTMLDivElement>(null);
+  const publishingId = publishing?.id;
+  useEffect(() => {
+    if (!publishingId) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    publishingRef.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }, [publishingId]);
   // Per-post TikTok panel state: Direct Post needs the creator's explicit
   // choices before any approve/schedule/publish action is allowed.
   const [tiktokByPost, setTiktokByPost] = useState<Record<string, TikTokPanelState>>({});
@@ -142,6 +155,7 @@ export default function ApprovalQueuePage() {
     // as it actually talks to Instagram/TikTok, not a simulated timeline.
     if (event.postId === busyId && ['PUBLISH_STARTED', 'PUBLISH_UPLOADING'].includes(event.type)) {
       setLiveProgress(event.message || event.type);
+      setPublishing((current) => (current && current.id === event.postId && current.phase === 'preparing' ? { ...current, phase: 'sending' } : current));
     }
   });
 
@@ -332,12 +346,36 @@ export default function ApprovalQueuePage() {
    * Supabase Realtime-backed SSE stream in real time regardless of how long
    * this one request takes.
    */
+  /** After an unclear Share, find out from the server whether the post left the queue. */
+  const settleUncertainPublish = async (id: string, snapshot: QueuePost[]) => {
+    try {
+      const fresh = await brandFetch<QueuePost[]>('/posts?status=NEEDS_APPROVAL');
+      const stillWaiting = Array.isArray(fresh) && fresh.some((p) => p.id === id);
+      if (Array.isArray(fresh)) setPosts(fresh);
+      if (stillWaiting) {
+        flash('It didn’t send. Nothing was posted, so you can share it again.', 'error');
+      } else {
+        flash('The connection dropped, but Oyinca had already started publishing this post. It won’t be sent twice. See Scheduled for its status.', 'warning');
+      }
+    } catch {
+      // Still can't reach the server: keep Share hidden for this post rather
+      // than risk a duplicate; the queue reloads from the server next time.
+      setPosts(snapshot.filter((p) => p.id !== id));
+      flash('Couldn’t confirm whether this post was sent. Check your connection, then refresh before sharing it again.', 'warning');
+    }
+  };
+
   const handlePublishNow = async (id: string) => {
     const snapshot = posts;
     setPosts((prev) => prev.filter((p) => p.id !== id));
     setEditingPostId((cur) => (cur === id ? null : cur));
     setBusyId(id); setBusyAction('publish');
-    setLiveProgress('Sending…');
+    setLiveProgress(null);
+    const sharing = snapshot.find((p) => p.id === id);
+    const sharingPlatform = sharing?.targets?.some((t) => t.platform !== 'TIKTOK') && !sharing?.targets?.some((t) => t.platform === 'TIKTOK')
+      ? platformLabel(sharing.targets[0].platform)
+      : 'TikTok';
+    setPublishing({ id, caption: sharing?.caption || '', platform: sharingPlatform, phase: 'preparing' });
     try {
       const result = await brandFetch<{ status: string; publishErrors?: { platform: string; error: string }[] }>(
         `/posts/${id}/approve`,
@@ -366,14 +404,19 @@ export default function ApprovalQueuePage() {
         flash('Sent to TikTok. It can take a few minutes to go live.');
       }
     } catch (e: any) {
-      // A genuine request-level failure (network error, 500 before the
-      // approve transaction committed) means the post likely never actually
-      // left NEEDS_APPROVAL server-side -- restore it rather than leaving
-      // the queue showing one fewer post than actually still needs review.
-      setPosts(snapshot);
-      flash(e.message || 'Couldn’t publish this post. Try again.', 'error');
+      if (typeof e?.status === 'number' && e.status < 500) {
+        // A clear refusal (validation, plan limit, conflict): nothing was sent.
+        setPosts(snapshot);
+        flash(e.message || 'Couldn’t publish this post. Try again.', 'error');
+      } else {
+        // Connection lost or the server timed out: the post may already have
+        // gone out. Ask the server before offering Share again, so an unclear
+        // result never turns into a second post.
+        setPublishing((current) => (current ? { ...current, phase: 'checking' } : current));
+        await settleUncertainPublish(id, snapshot);
+      }
     } finally {
-      setBusyId(null); setBusyAction(null); setLiveProgress(null);
+      setBusyId(null); setBusyAction(null); setLiveProgress(null); setPublishing(null);
     }
   };
 
@@ -436,6 +479,23 @@ export default function ApprovalQueuePage() {
       />
 
       <AnimatePresence>
+      {publishing && (
+        <motion.div key="publishing" ref={publishingRef} {...notice} role="status" aria-live="polite" className="exec-card p-3.5 flex items-center gap-3 scroll-mt-24">
+          <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" style={{ color: 'var(--accent-warm)' }} />
+          <div className="min-w-0">
+            <p className="text-body-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+              {publishing.phase === 'checking'
+                ? 'Checking whether it was sent…'
+                : publishing.phase === 'sending'
+                  ? `Publishing to ${publishing.platform}…`
+                  : 'Preparing post…'}
+            </p>
+            <p className="text-caption line-clamp-1" style={{ color: 'var(--text-muted)' }}>
+              {publishing.phase === 'sending' && liveProgress ? liveProgress : publishing.caption || 'Your post'}
+            </p>
+          </div>
+        </motion.div>
+      )}
       {message && (
         <motion.div key="notice" role="status" {...notice} className="p-3.5 rounded-[var(--radius-lg)] border text-xs font-semibold flex justify-between items-center" style={{ backgroundColor: `var(--accent-${messageTone}-subtle)`, borderColor: `var(--accent-${messageTone})`, color: `var(--accent-${messageTone})` }}>
           <span role={messageTone === 'error' ? 'alert' : undefined}>{message}</span>
@@ -479,9 +539,7 @@ export default function ApprovalQueuePage() {
       ) : loadError ? (
         <RetryPanel message={loadError} onRetry={() => { setLoading(true); void loadPosts(); }} label="Retry queue" />
       ) : loading ? (
-        <div className="py-16 flex items-center justify-center text-xs" style={{ color: 'var(--text-secondary)' }}>
-          <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading…
-        </div>
+        <LoadingStatus label="Loading posts to review…"><SkeletonPostCards count={2} /></LoadingStatus>
       ) : (
         <div className="space-y-4">
           {posts.length === 0 ? (
@@ -716,7 +774,7 @@ export default function ApprovalQueuePage() {
                           style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}
                         >
                           {isBusy && busyAction === 'save' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                          <span>Save changes</span>
+                          <span>{isBusy && busyAction === 'save' ? 'Saving…' : 'Save changes'}</span>
                         </button>
                         <button
                           onClick={() => handleSchedule(post.id)}
@@ -725,7 +783,7 @@ export default function ApprovalQueuePage() {
                           className="px-3 py-2 rounded-lg text-xs font-bold text-blue-600 dark:text-blue-400 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 flex items-center space-x-1.5 transition disabled:opacity-50"
                         >
                           {isBusy && busyAction === 'schedule' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Calendar className="h-3.5 w-3.5" />}
-                          <span>Schedule</span>
+                          <span>{isBusy && busyAction === 'schedule' ? 'Scheduling…' : 'Schedule'}</span>
                         </button>
                         <button
                           onClick={() => handlePublishNow(post.id)}
@@ -734,7 +792,7 @@ export default function ApprovalQueuePage() {
                           className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent-success)] hover:bg-[var(--accent-success)]/90 text-white transition flex items-center space-x-1.5 shadow-md btn-emerald-cta disabled:opacity-50"
                         >
                           {isBusy && busyAction === 'publish' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
-                          <span>Share</span>
+                          <span>{isBusy && busyAction === 'publish' ? 'Sharing…' : 'Share'}</span>
                         </button>
                       </div>
 
@@ -745,15 +803,6 @@ export default function ApprovalQueuePage() {
                         <p className="text-xs text-right" style={{ color: 'var(--text-muted)' }}>{blockedReason}</p>
                       )}
 
-                      {isBusy && busyAction === 'publish' && liveProgress && (
-                        <div
-                          className="flex items-center space-x-2 text-[11px] font-semibold rounded-lg px-3 py-2 border"
-                          style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', color: 'var(--text-secondary)' }}
-                        >
-                          <Loader2 className="h-3 w-3 animate-spin text-blue-500" />
-                          <span>{liveProgress}</span>
-                        </div>
-                      )}
                     </div>
                   ) : tiktokByPost[post.id]?.mode === 'direct' && tiktokAccountId ? (
                     // The TikTok panel above already previews the exact caption.
@@ -797,7 +846,7 @@ export default function ApprovalQueuePage() {
                         className="touch-target px-5 rounded-[var(--radius-md)] text-xs font-semibold text-white transition flex items-center space-x-1.5 btn-emerald-cta disabled:opacity-50"
                       >
                         {isBusy && busyAction === 'approve' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                        <span>Approve</span>
+                        <span>{isBusy && busyAction === 'approve' ? 'Approving…' : 'Approve'}</span>
                       </button>
                     </div>
                   )}

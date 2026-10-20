@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import Badge from '@/components/ui/Badge';
@@ -50,7 +51,7 @@ export default function AuditLogPage() {
       </div>
 
       {loading ? (
-        <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading…</div>
+        <LoadingStatus label="Loading…" className="p-5"><SkeletonListRows count={5} /></LoadingStatus>
       ) : error || !data ? (
         <RetryPanel message={error || 'The audit log is not available.'} onRetry={() => setRetry((value) => value + 1)} label="Retry audit log" />
       ) : data.entries.length === 0 ? (

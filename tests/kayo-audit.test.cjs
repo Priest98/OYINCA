@@ -85,7 +85,7 @@ test('FP-05: Kayo names the real approval-queue buttons', () => {
   assert.match(review, /"Edit"/);
   const queue = read('apps/web/src/app/dashboard/approval-queue/page.tsx');
   for (const label of ['Approve', 'Reject', 'Edit', 'Schedule', 'Share']) {
-    assert.match(queue, new RegExp(`<span>${label}</span>`), `button "${label}" exists in the queue`);
+    assert.match(queue, new RegExp(`<span>${label}</span>|: '${label}'\\}</span>`), `button "${label}" exists in the queue`);
     if (label !== 'Approve') assert.match(review, new RegExp(`"${label}"`));
   }
 });

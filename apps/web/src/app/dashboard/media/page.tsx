@@ -1,4 +1,5 @@
 "use client";
+import { currentStepLabel, stageFromAsset } from '@/lib/processing-stages';
 import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
@@ -30,6 +31,7 @@ interface MediaAsset {
   processingIntent?: string;
   processingAttempts?: number;
   processingNextAttemptAt?: string | null;
+  processingStage?: string | null;
   // P1 media intelligence: the AI-derived category/pillar, once the Oyinca
   // Engine pipeline has run on this asset (null until then -- never guessed).
   contentCategory?: string | null;
@@ -773,7 +775,10 @@ export default function MediaLibraryPage() {
                 ? { label: 'Waiting to start', className: STATUS_LABEL.PENDING.className }
                 : retryAt && retryAt > Date.now()
                   ? { label: 'Retrying soon', className: STATUS_LABEL.PROCESSING.className }
-                  : STATUS_LABEL[asset.status] || STATUS_LABEL.PENDING;
+                  : asset.status === 'PROCESSING'
+                    // The step the server has confirmed, not a generic "preparing".
+                    ? { label: `${currentStepLabel(stageFromAsset(asset))}…`, className: STATUS_LABEL.PROCESSING.className }
+                    : STATUS_LABEL[asset.status] || STATUS_LABEL.PENDING;
               // Carousel-mode selection: any photo or video not already
               // linked to another post can be picked into the batch above,
               // in any order/mix -- an asset that's already

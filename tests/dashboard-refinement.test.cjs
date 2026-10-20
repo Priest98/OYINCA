@@ -78,7 +78,7 @@ test('dashboard: status badges removed, collapsible workflow, Manage beside TikT
 
 test('Share label, compact search, conventional toggle, concise analytics, mobile settings nav', () => {
   const queue = read('apps/web/src/app/dashboard/approval-queue/page.tsx');
-  assert.match(queue, /<span>Share<\/span>/);
+  assert.match(queue, /<span>Share<\/span>|: 'Share'\}<\/span>/);
   assert.doesNotMatch(queue, /<span>Publish Now<\/span>/);
   assert.match(queue, /onClick=\{\(\) => handlePublishNow\(post\.id\)\}/, 'Share still runs the publish flow');
 

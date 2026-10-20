@@ -41,6 +41,7 @@ import { useTheme } from '@/lib/useTheme';
 import BrandAttribution from '@/components/BrandAttribution';
 import PlanSelectionNotice from '@/components/PlanSelectionNotice';
 import KayoHelp from '@/components/kayo/KayoHelp';
+import BrandEntrance, { shouldPlayEntrance } from '@/components/BrandEntrance';
 
 interface NavSubItem {
   label: string;
@@ -156,7 +157,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   // resolved — without this, an unauthenticated visitor briefly sees the
   // full protected layout flash on screen before the redirect kicks in.
   const [isAuthChecked, setIsAuthChecked] = useState(false);
-  const { bootstrap } = useDashboardData();
+  const { bootstrap, bootstrapLoading } = useDashboardData();
+  // Oyinca's entrance plays once per tab, on the way in after signing in.
+  const [showEntrance, setShowEntrance] = useState(false);
+  const endEntrance = useCallback(() => setShowEntrance(false), []);
 
   // Next prefetches visible links in production. These intent handlers also
   // cover links inside the mobile drawer and bottom bar before a tap commits
@@ -176,6 +180,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
     setUserName(user.name);
     setUserInitials(user.name.slice(0, 2).toUpperCase());
+    // Same render as the auth flip, so the dashboard never flashes first.
+    setShowEntrance(shouldPlayEntrance());
     setIsAuthChecked(true);
   }, [router]);
 
@@ -252,6 +258,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       }`}
       style={{ backgroundColor: 'var(--bg-base)', color: 'var(--text-primary)' }}
     >
+      {showEntrance && <BrandEntrance ready={!bootstrapLoading} onDone={endEntrance} />}
       <ProActivationModal />
       {/* the sculpted sage wall the panels rest on (static image, see scripts/sculpture) */}
       <div className="oy-wall" aria-hidden="true" />

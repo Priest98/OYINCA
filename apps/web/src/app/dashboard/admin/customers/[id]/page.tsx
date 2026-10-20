@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
@@ -54,7 +55,7 @@ export default function CustomerDetailPage() {
   }, [id, retry]);
 
   if (loading) {
-    return <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading…</div>;
+    return <LoadingStatus label="Loading…" className="p-5"><SkeletonListRows count={5} /></LoadingStatus>;
   }
 
   if (error || !data) {

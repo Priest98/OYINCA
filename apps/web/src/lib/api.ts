@@ -176,6 +176,8 @@ export async function logout(): Promise<void> {
     // best-effort -- still clear local state and redirect below
   }
   localStorage.removeItem(USER_CACHE_KEY);
+  // Let the next sign-in in this tab play the dashboard entrance again (components/BrandEntrance.tsx).
+  try { sessionStorage.removeItem('oyinca_entrance_seen'); } catch { /* storage blocked */ }
   // Bug fix: getBrandId() prefers this over the JWT's own brandId claim, and
   // nothing on the login side ever resets it -- so logging out and back in
   // as a *different* account (same browser) kept acting on the previous

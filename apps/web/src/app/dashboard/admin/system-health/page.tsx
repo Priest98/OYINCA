@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -144,7 +145,7 @@ export default function SystemHealthPage() {
   };
 
   if (loading) {
-    return <div className="p-10 text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>Loading…</div>;
+    return <LoadingStatus label="Loading…" className="p-5"><SkeletonListRows count={5} /></LoadingStatus>;
   }
 
   if (error || !data) {

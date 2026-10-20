@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import {
-  UploadCloud, FolderUp, FileUp, CheckCircle, AlertCircle, Loader2, RotateCcw, X, Circle, CheckCircle2,
+  UploadCloud, FolderUp, FileUp, CheckCircle, AlertCircle, Loader2, RotateCcw, X,
 } from "lucide-react";
 import { API_BASE, getBrandId, isAuthenticated } from "@/lib/api";
 import { useEngineEvents } from "@/lib/useEngineEvents";
+import { laterStage, stageFromAsset, stageFromEvent, type ProcessingStage } from "@/lib/processing-stages";
+import ProcessingStages from "@/components/media/ProcessingStages";
 import { capture } from "@/lib/posthog";
 import {
   checkFile, contentTypeOf, friendlyUploadError, uploadPathname, MULTIPART_THRESHOLD_BYTES, type UploadPolicy,
@@ -21,7 +23,7 @@ interface UploadItem {
   error?: string;
   assetId?: string;
   /** Latest Oyinca stage reached, driven by live SSE events for this asset. */
-  stage: StageKey;
+  stage: ProcessingStage;
   terminal?: "approval" | "scheduled";
   controller?: AbortController;
   /** When the server has scheduled an automatic retry (epoch ms). */
@@ -44,18 +46,6 @@ const QUEUE_STALL_MS = 30_000;
 // than fully unbounded so a 35-file batch doesn't open 35 simultaneous Blob
 // transfers on the user's connection at once.
 const UPLOAD_CONCURRENCY = 3;
-
-const STAGE_ORDER = ["uploaded", "analyzing", "caption", "hashtags", "scheduling", "done"] as const;
-type StageKey = typeof STAGE_ORDER[number] | "idle";
-
-const STAGE_LABEL: Record<Exclude<StageKey, "idle">, string> = {
-  uploaded: "Upload complete",
-  analyzing: "Looking at your media…",
-  caption: "Generating caption…",
-  hashtags: "Generating hashtags…",
-  scheduling: "Picking a posting time…",
-  done: "Done",
-};
 
 /**
  * Uploads directly from the browser to Vercel Blob storage (bypassing the
@@ -163,44 +153,6 @@ async function triggerProcessing(brandId: string, assetId: string, automatic = f
   return body;
 }
 
-const EVENT_TYPE_TO_STAGE: Record<string, StageKey> = {
-  ANALYSIS_STARTED: "analyzing",
-  CAPTION_GENERATED: "caption",
-  HASHTAGS_GENERATED: "hashtags",
-  BEST_TIME_DETERMINED: "scheduling",
-  AUTO_SCHEDULED: "done",
-  APPROVAL_QUEUED: "done",
-};
-
-function StageChecklist({ item }: { item: UploadItem }) {
-  if (item.status !== "processing" && item.status !== "done") return null;
-  const currentIndex = STAGE_ORDER.indexOf(item.stage === "idle" ? "uploaded" : item.stage);
-  return (
-    <ul className="mt-1.5 space-y-0.5">
-      {STAGE_ORDER.map((stage, i) => {
-        const reached = i <= currentIndex;
-        const isCurrent = i === currentIndex && item.status === "processing";
-        return (
-          <li key={stage} className="flex items-center space-x-1.5 text-[11px]">
-            {reached && !isCurrent ? (
-              <CheckCircle2 className="oy-stage-tick h-2.5 w-2.5 text-[var(--accent-success)] shrink-0" />
-            ) : isCurrent ? (
-              <Loader2 className="h-2.5 w-2.5 text-[var(--accent-warning)] animate-spin shrink-0" />
-            ) : (
-              <Circle className="h-2.5 w-2.5 text-slate-300 dark:text-zinc-700 shrink-0" />
-            )}
-            <span className={reached ? "text-slate-600 dark:text-zinc-300" : "text-slate-350 dark:text-zinc-600"}>
-              {stage === "done"
-                ? (item.terminal === "scheduled" ? "Scheduled" : "Ready for review")
-                : STAGE_LABEL[stage]}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 interface UploadDropzoneProps {
   onUploaded?: (asset: any) => void;
   /**
@@ -231,10 +183,11 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
   // matches, driving the live stage checklist without any polling.
   useEngineEvents((event) => {
     if (!event.mediaAssetId) return;
-    const stage = EVENT_TYPE_TO_STAGE[event.type];
-    if (!stage) return;
+    const confirmed = stageFromEvent(event.type);
+    if (!confirmed) return;
     setItems((prev) => prev.map((i) => {
       if (i.assetId !== event.mediaAssetId) return i;
+      const stage = laterStage(i.stage, confirmed);
       const isTerminal = stage === "done";
       return {
         ...i,
@@ -307,11 +260,10 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
               return { ...item, status: "error", error: asset.lastErrorMessage || "Processing failed. Retry it.", autoRetryAt };
             }
             if (asset.status === "PENDING" || asset.status === "PROCESSING") {
-              if (item.status === "error") return { ...item, status: "processing", error: undefined, autoRetryAt: undefined, stage: "uploaded" };
+              if (item.status === "error") return { ...item, status: "processing", error: undefined, autoRetryAt: undefined, stage: "queued" };
             }
             if (["READY", "SCHEDULED", "PUBLISHED"].includes(asset.status)) return { ...item, status: "done", stage: "done", terminal: asset.status === "READY" ? "approval" : "scheduled" };
-            const stage: StageKey = asset.processingStage === "GENERATING" ? "caption" : asset.processingStage === "PREPARING_POST" ? "scheduling" : asset.processingStage === "ANALYZING" ? "analyzing" : "uploaded";
-            return { ...item, stage };
+            return { ...item, stage: laterStage(item.stage, stageFromAsset(asset)) };
           }));
         }
       } catch { /* A temporary disconnect does not cancel the durable job. */ }
@@ -323,7 +275,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
 
   const processSingleUpload = async (item: UploadItem) => {
     const controller = new AbortController();
-    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "uploading", progress: 0, error: undefined, controller, stage: "idle" } : i)));
+    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "uploading", progress: 0, error: undefined, controller, stage: "queued" } : i)));
 
     try {
       const asset = await uploadAndRegister(
@@ -340,12 +292,12 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
         // for the manual composer, not handed to the automatic per-file
         // pipeline. It's "done" as far as this dropzone is concerned the
         // moment the upload is registered.
-        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "done", progress: 100, assetId: asset.id, stage: "uploaded" } : i)));
+        setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "done", progress: 100, assetId: asset.id, stage: "queued" } : i)));
         onCarouselAssetReady?.({ id: asset.id, filename: asset.filename, blobUrl: asset.blobUrl, mimeType: asset.mimeType });
         return;
       }
 
-      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "processing", progress: 100, assetId: asset.id, stage: "uploaded" } : i)));
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "processing", progress: 100, assetId: asset.id, stage: "queued" } : i)));
 
       // Registration durably queues the work. SSE observes its progress.
 
@@ -368,7 +320,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           progress: 0,
           status: check.ok ? "queued" : "error",
           error: check.ok ? undefined : check.reason,
-          stage: "idle",
+          stage: "queued",
         });
       }
 
@@ -398,7 +350,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
   const retryProcessing = async (item: UploadItem) => {
     if (!item.assetId) return processSingleUpload(item); // never even registered — redo the whole upload
     if (!isAuthenticated() || item.retrying) return;
-    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "processing", error: undefined, autoRetryAt: undefined, retrying: true, stage: "uploaded" } : i)));
+    setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "processing", error: undefined, autoRetryAt: undefined, retrying: true, stage: "queued" } : i)));
     try {
       await triggerProcessing(getBrandId(), item.assetId);
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, retrying: false } : i)));
@@ -440,10 +392,10 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           <UploadCloud className="h-5 w-5" />
         </div>
 
-        <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mb-1">
+        <p className="text-xs sm:text-sm font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
           Drag and drop videos or photos here
         </p>
-        <p className="text-[11px] sm:text-xs text-slate-400 dark:text-zinc-500 mb-4">
+        <p className="text-[11px] sm:text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
           Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 64 MB.
         </p>
 
@@ -493,13 +445,16 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           {items.map((item) => (
             <li
               key={item.id}
-              className="flex items-start justify-between rounded-xl border border-slate-200/60 dark:border-white/10 bg-white dark:bg-[#12151D] px-4 py-3 text-xs gap-3"
+              className="flex items-start justify-between rounded-xl border px-4 py-3 text-xs gap-3"
+              style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)' }}
             >
               <div className="min-w-0 flex-1">
-                <span className="truncate block max-w-full font-mono font-semibold text-slate-900 dark:text-white">
+                <span className="truncate block max-w-full font-mono font-semibold" style={{ color: 'var(--text-primary)' }}>
                   {item.relativePath}
                 </span>
-                <StageChecklist item={item} />
+                {(item.status === "processing" || (item.status === "done" && item.stage === "done")) && (
+                  <ProcessingStages stage={item.stage} outcome={item.terminal} />
+                )}
               </div>
 
               <div className="shrink-0 flex items-center space-x-2">
