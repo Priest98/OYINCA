@@ -6,7 +6,9 @@ import { motion } from 'framer-motion';
 import { Logo } from '@/components/logo';
 import Button from '@/components/ui/Button';
 import { Mail, CheckCircle2, AlertCircle, RefreshCw, ArrowRight, ExternalLink, Lock } from 'lucide-react';
-import { API_BASE, setSession } from '@/lib/api';
+import { API_BASE, apiFetch, brandFetch, setSession } from '@/lib/api';
+import WorkspaceSetup, { type SetupTask, type SetupTaskState } from '@/components/onboarding/WorkspaceSetup';
+import { markEntranceSeen } from '@/components/BrandEntrance';
 import BrandAttribution from '@/components/BrandAttribution';
 import PlanSelectionNotice from '@/components/PlanSelectionNotice';
 import { planDestination } from '@/lib/plan-intent';
@@ -36,6 +38,9 @@ function VerifyEmailContent() {
   const [password, setPassword] = useState('');
   const [needsNewSignup, setNeedsNewSignup] = useState(false);
   const [verified, setVerified] = useState(false);
+  // First-run setup: each task's state is set by a real request, never a timer.
+  const [setup, setSetup] = useState<{ account: SetupTaskState; workspace: SetupTaskState; error: string | null } | null>(null);
+  const [destination, setDestination] = useState<string | null>(null);
   const [error, setError] = useState(deliveryFailed
     ? 'Your account is saved, but the verification email didn’t send. Resend it in a minute.'
     : '');
@@ -50,10 +55,42 @@ function VerifyEmailContent() {
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
+  // Task 2: load what the first screen needs. The same GET requests warm the
+  // short-lived request cache, so the next screen opens with its data. Light
+  // reads only: no AI calls, nothing generated.
+  const prepareWorkspace = async () => {
+    setSetup({ account: 'done', workspace: 'current', error: null });
+    try {
+      const [me] = await Promise.all([
+        apiFetch<{ onboardingCompleted?: boolean; onboardingSkipped?: boolean }>('/auth/me'),
+        brandFetch('/dashboard/bootstrap'),
+      ]);
+      const planPage = planDestination();
+      // A chosen paid plan goes to Billing as before; otherwise first-run
+      // setup (connect TikTok etc., all optional) unless it is already done.
+      const next = planPage !== '/dashboard' ? planPage
+        : me.onboardingCompleted || me.onboardingSkipped ? '/dashboard' : '/welcome';
+      setSetup({ account: 'done', workspace: 'done', error: null });
+      setDestination(next);
+    } catch {
+      setSetup({ account: 'done', workspace: 'failed', error: 'Your account is ready, but your workspace didn’t finish loading. Check your connection and try again.' });
+    }
+  };
+
+  // All tasks done: hold "You're all set" just long enough to read, then go.
+  useEffect(() => {
+    if (!destination) return;
+    const timer = window.setTimeout(() => router.replace(destination), 700);
+    return () => window.clearTimeout(timer);
+  }, [destination, router]);
+
   const handleVerifyToken = async (tokenToVerify: string) => {
     setVerifying(true);
     setError('');
     setNeedsNewSignup(false);
+    // Task 1: creating the account (verify-email creates the user, workspace
+    // and plan in one transaction and starts the session).
+    setSetup({ account: 'current', workspace: 'upcoming', error: null });
     try {
       const res = await fetch(`${API_BASE}/auth/verify-email`, {
         method: 'POST',
@@ -66,12 +103,17 @@ function VerifyEmailContent() {
       if (res.ok && data.success) {
         setSession(data.user, data.expiresAt);
         setVerified(true);
-        router.replace(planDestination());
+        // This screen introduces Oyinca; the dashboard entrance doesn't replay it.
+        markEntranceSeen();
+        void prepareWorkspace();
       } else {
+        // Back to the form, which shows the reason and lets them try again.
+        setSetup(null);
         setNeedsNewSignup(data.code === 'PASSWORD_MISMATCH');
         setError(data.message || 'This link has expired or was already used. Sign in to get a new one.');
       }
     } catch (e) {
+      setSetup(null);
       setError('Can’t reach Oyinca. Check your connection and try again.');
     } finally {
       setVerifying(false);
@@ -112,11 +154,24 @@ function VerifyEmailContent() {
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
         className="oy-auth-card space-y-8 text-center"
       >
-        <Link href="/" className="inline-block">
-          <Logo className="h-9" />
-        </Link>
+        {/* The setup screen carries its own mark. */}
+        {!setup && (
+          <Link href="/" className="inline-block">
+            <Logo className="h-9" />
+          </Link>
+        )}
 
-        {token && !verifying && !verified ? (
+        {setup ? (
+          <WorkspaceSetup
+            tasks={[
+              { id: 'account', label: 'Creating your account', state: setup.account },
+              { id: 'workspace', label: 'Preparing your dashboard', state: setup.workspace },
+            ] satisfies SetupTask[]}
+            error={setup.error}
+            onRetry={setup.error ? () => { void prepareWorkspace(); } : undefined}
+            onContinue={setup.error ? () => router.replace(planDestination()) : undefined}
+          />
+        ) : token && !verifying && !verified ? (
           <form
             className="space-y-6 text-left"
             onSubmit={(e) => { e.preventDefault(); if (password) void handleVerifyToken(token); }}
@@ -160,14 +215,6 @@ function VerifyEmailContent() {
               </div>
             )}
           </form>
-        ) : verifying ? (
-          <div className="space-y-4 py-8">
-            <div className="h-16 w-16 rounded-full flex items-center justify-center mx-auto" style={{ backgroundColor: 'var(--accent-secondary-subtle)', color: 'var(--accent-secondary)' }}>
-              <RefreshCw className="h-8 w-8 animate-spin" />
-            </div>
-            <h1 className="text-h2" style={{ color: 'var(--text-primary)' }}>Verifying your email…</h1>
-            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>This takes a few seconds.</p>
-          </div>
         ) : verified ? (
           <div className="space-y-6">
             <div className="h-16 w-16 rounded-full flex items-center justify-center mx-auto border" style={{ backgroundColor: 'var(--accent-success-subtle)', color: 'var(--accent-success)', borderColor: 'var(--accent-success)' }}>

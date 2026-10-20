@@ -24,6 +24,11 @@ export function shouldPlayEntrance(): boolean {
   }
 }
 
+/** The first-run setup screen already introduced Oyinca in this tab; don't play the entrance on top of it. */
+export function markEntranceSeen() {
+  try { window.sessionStorage.setItem(ENTRANCE_SEEN_KEY, '1'); } catch { /* storage blocked: the entrance is skipped anyway */ }
+}
+
 /** Lets the next sign-in in this tab play the entrance again. */
 export function resetEntrance() {
   try { window.sessionStorage.removeItem(ENTRANCE_SEEN_KEY); } catch { /* nothing to reset */ }

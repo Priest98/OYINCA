@@ -84,3 +84,24 @@ test('the entrance plays once per tab, between 500 and 700ms, and resets on sign
   assert.match(css, /\.oy-entrance-ring \{[^}]*forwards/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{[^@]*\.oy-entrance-ring \{ stroke-dashoffset: 0; \}/);
 });
+
+test('first-run setup: each task follows a real request, failures offer a retry, no AI work', () => {
+  const v = read('apps/web/src/app/verify-email/page.tsx');
+  // task 1 is the verify-email request; task 2 starts only after it succeeds
+  assert.match(v, /setSetup\(\{ account: 'current', workspace: 'upcoming', error: null \}\);\s*try \{\s*const res = await fetch\(`\$\{API_BASE\}\/auth\/verify-email`/);
+  assert.match(v, /markEntranceSeen\(\);\s*void prepareWorkspace\(\);/);
+  // task 2 is light reads only
+  const prep = v.slice(v.indexOf('const prepareWorkspace'), v.indexOf('// All tasks done'));
+  assert.match(prep, /apiFetch[^(]*\('\/auth\/me'\)/);
+  assert.match(prep, /brandFetch\('\/dashboard\/bootstrap'\)/);
+  assert.doesNotMatch(prep, /method: '(POST|PATCH|PUT|DELETE)'|\bai\b|generat|\/process/i);
+  assert.match(prep, /workspace: 'failed', error:/);
+  // a refused activation goes back to the form, not a stuck screen
+  assert.match(v, /\/\/ Back to the form[^\n]*\n\s*setSetup\(null\);/);
+  // first-run setup next unless already finished; a chosen plan still goes to Billing
+  assert.match(v, /me\.onboardingCompleted \|\| me\.onboardingSkipped \? '\/dashboard' : '\/welcome'/);
+  const ui = read('apps/web/src/components/onboarding/WorkspaceSetup.tsx');
+  assert.doesNotMatch(ui, /setTimeout|setInterval/, 'the screen never advances on a timer');
+  assert.match(ui, /Try again/);
+  assert.match(read('apps/web/src/components/BrandEntrance.tsx'), /export function markEntranceSeen/);
+});
