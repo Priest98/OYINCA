@@ -112,6 +112,8 @@ class TikTokTerminalPublishError extends Error {
 const TIKTOK_STATUS_CHECKS_PER_PASS = 20;
 /** Direct Post jobs not finished after this are failed with a clear reason. */
 const TIKTOK_DIRECT_POST_TIMEOUT_MS = 24 * 60 * 60 * 1000;
+/** An inbox upload the creator hasn't finished in TikTok after this long stops showing as "publishing". */
+const TIKTOK_INBOX_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * How long one publishDuePosts() pass is allowed to keep starting new
@@ -1200,7 +1202,24 @@ export class PublishingService {
       await this.confirmTikTokPublication(targetId);
       return { outcome: 'published' };
     }
-    if (status === 'SEND_TO_USER_INBOX' && method === 'MEDIA_UPLOAD') return { outcome: 'inbox' };
+    if (status === 'SEND_TO_USER_INBOX' && method === 'MEDIA_UPLOAD') {
+      // Still waiting in the creator's TikTok inbox. Measured from when it was
+      // sent (not the post's creation, which can be days before a scheduled send).
+      const sent = await this.prisma.postTarget.findUnique({ where: { id: targetId }, select: { submittedAt: true, lastAttemptAt: true } });
+      const sentAt = sent?.submittedAt ?? sent?.lastAttemptAt;
+      if (sentAt && Date.now() - sentAt.getTime() > TIKTOK_INBOX_TIMEOUT_MS) {
+        // The creator may still post it from the inbox later, so this is an
+        // unclear outcome, not a plain failure: Retry asks "Is this already on
+        // TikTok?" before sending anything again.
+        await this.failTikTokPublication(
+          targetId,
+          'It wasn’t finished in your TikTok inbox within 7 days. If you posted it there, it’s already live. If not, retry it.',
+          { unresolved: true },
+        );
+        return { outcome: 'failed' };
+      }
+      return { outcome: 'inbox' };
+    }
     if (method === 'DIRECT_POST' && Date.now() - startedAt.getTime() > TIKTOK_DIRECT_POST_TIMEOUT_MS) {
       await this.failTikTokPublication(targetId, 'TikTok did not finish processing this post within 24 hours. Retry the post or reconnect the account.');
       return { outcome: 'failed' };
@@ -1241,24 +1260,36 @@ export class PublishingService {
   }
 
   /**
-   * Resolves in-flight Direct Post jobs within minutes instead of waiting
-   * for the daily metrics sync, so the dashboard reflects TikTok's real
-   * outcome soon after posting. Inbox jobs depend on the creator finishing
-   * in TikTok and stay on the daily sync. Bounded per pass.
+   * Resolves in-flight TikTok jobs within minutes instead of waiting for the
+   * daily metrics sync, so the dashboard reflects TikTok's real outcome soon
+   * after posting. Direct Posts are checked first; inbox uploads (finished by
+   * the creator in TikTok) use the remaining budget, and close as an unclear
+   * outcome after 7 days unfinished. Bounded per pass.
    */
   async reconcileTikTokDirectPosts(deadlineAt: number): Promise<{ checked: number; resolved: number }> {
-    const inFlight = await this.prisma.postTarget.findMany({
-      where: {
-        platform: Platform.TIKTOK,
-        status: TargetStatus.PUBLISHING,
-        claimedAt: null,
-        providerPostId: { not: null },
-        NOT: { providerPostId: { startsWith: 'inbox:' } },
-      },
+    const waiting = {
+      platform: Platform.TIKTOK,
+      status: TargetStatus.PUBLISHING,
+      claimedAt: null,
+      providerPostId: { not: null },
+    };
+    // Direct Posts first; inbox uploads (waiting for the creator to finish in
+    // TikTok) share whatever budget is left, so they clear within minutes of
+    // the creator posting instead of at the next daily sync, and can never
+    // crowd out a Direct Post.
+    const direct = await this.prisma.postTarget.findMany({
+      where: { ...waiting, NOT: { providerPostId: { startsWith: 'inbox:' } } },
       include: { socialAccount: true },
       orderBy: { lastAttemptAt: 'asc' },
       take: TIKTOK_STATUS_CHECKS_PER_PASS,
     });
+    const inbox = direct.length >= TIKTOK_STATUS_CHECKS_PER_PASS ? [] : await this.prisma.postTarget.findMany({
+      where: { ...waiting, providerPostId: { startsWith: 'inbox:' } },
+      include: { socialAccount: true },
+      orderBy: { lastAttemptAt: 'asc' },
+      take: TIKTOK_STATUS_CHECKS_PER_PASS - direct.length,
+    });
+    const inFlight = [...direct, ...inbox];
     let checked = 0;
     let resolved = 0;
     const tokens = new Map<string, string>();
@@ -1321,7 +1352,7 @@ export class PublishingService {
   /** Reconciles TikTok's asynchronous terminal failure into Oyinca's own
    * state. Idempotent because metrics/QStash may observe the same terminal
    * status more than once before the next query snapshot is refreshed. */
-  async failTikTokPublication(postTargetId: string, reason: string): Promise<void> {
+  async failTikTokPublication(postTargetId: string, reason: string, options: { unresolved?: boolean } = {}): Promise<void> {
     const target = await this.prisma.postTarget.findUnique({ where: { id: postTargetId }, include: { post: true } });
     if (!target || target.platform !== Platform.TIKTOK || target.status === TargetStatus.FAILED) return;
 
@@ -1329,7 +1360,7 @@ export class PublishingService {
     const moved = await this.prisma.$transaction(async (tx) => {
       const r = await tx.postTarget.updateMany({
         where: { id: postTargetId, status: { notIn: [TargetStatus.FAILED, TargetStatus.PUBLISHED] } },
-        data: { status: TargetStatus.FAILED, claimedAt: null },
+        data: { status: TargetStatus.FAILED, claimedAt: null, ...(options.unresolved ? { unresolvedAt: new Date() } : {}) },
       });
       if (r.count === 0) return false;
       await tx.publishingLog.create({

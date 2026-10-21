@@ -233,6 +233,9 @@ test('Direct Post status polling confirms, fails, and times out jobs', async (t)
   data = { status: 'PUBLISH_COMPLETE', publicaly_available_post_id: [7123] };
   assert.deepEqual(await service.applyTikTokPublishStatus('t', 'pub1', 'target', new Date()), { outcome: 'published', videoId: '7123' });
   data = { status: 'SEND_TO_USER_INBOX' };
+  // Inbox uploads are timed from when they were sent (stored on the target),
+  // not the caller's start time: sent yesterday, it is still waiting.
+  service.prisma = { postTarget: { findUnique: async () => ({ submittedAt: new Date(Date.now() - 24 * 60 * 60 * 1000), lastAttemptAt: null }) } };
   assert.equal((await service.applyTikTokPublishStatus('t', 'inbox:pub2', 'target', old)).outcome, 'inbox');
   assert.equal(outcomes[0][0], 'failed');
   assert.deepEqual(outcomes[1], ['published', 'target', '7123']);
