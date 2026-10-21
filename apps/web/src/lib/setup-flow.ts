@@ -77,12 +77,18 @@ export interface FirstRunFacts {
   /** At least one post has left the Approval Queue (scheduled or published). */
   hasApproved: boolean;
   pendingCount: number;
+  /** The business description is saved; undefined while unknown (the step stays hidden until known). */
+  describedBusiness?: boolean;
 }
 
-export interface ChecklistItem { key: 'connect' | 'upload' | 'review'; label: string; href: string; done: boolean }
+export interface ChecklistItem { key: 'describe' | 'connect' | 'upload' | 'review'; label: string; href: string; done: boolean }
 
 export function firstRunChecklist(f: FirstRunFacts): ChecklistItem[] {
+  const describe: ChecklistItem[] = f.describedBusiness === undefined ? []
+    // The guided page opens at its one question when the business isn't described yet.
+    : [{ key: 'describe', label: 'Tell Oyinca about your business', href: '/welcome', done: f.describedBusiness }];
   return [
+    ...describe,
     { key: 'connect', label: 'Connect TikTok', href: '/dashboard/integrations', done: f.tiktokConnected },
     { key: 'upload', label: 'Upload your first video or photo', href: '/dashboard/media', done: f.hasMedia },
     { key: 'review', label: 'Review and approve your first draft', href: '/dashboard/approval-queue', done: f.hasApproved },
@@ -93,6 +99,7 @@ export function firstRunChecklist(f: FirstRunFacts): ChecklistItem[] {
 export function firstRunLine(f: FirstRunFacts): string | null {
   const next = firstRunChecklist(f).find((item) => !item.done);
   if (!next) return null;
+  if (next.key === 'describe') return 'Tell me what your business does, so your captions sound like you.';
   if (next.key === 'connect') return f.hasMedia
     ? 'Connect TikTok next, so the posts you approve have somewhere to go.'
     : 'Start by connecting TikTok, or upload first and connect before you approve.';

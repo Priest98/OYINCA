@@ -78,6 +78,21 @@ test('the dashboard checklist reflects real state and Kayo names the next step',
   assert.equal(f.firstRunLine(run({ tiktokConnected: true, hasMedia: true, hasApproved: true })), null);
 });
 
+test('the business question is a checklist step once known, leading to the guided page', () => {
+  // unknown: the step stays hidden rather than flashing in
+  assert.equal(Array.from(f.firstRunChecklist(run()), (i) => i.key).includes('describe'), false);
+  const items = Array.from(f.firstRunChecklist(run({ describedBusiness: false })));
+  assert.equal(items[0].key, 'describe');
+  assert.equal(items[0].href, '/welcome');
+  assert.match(f.firstRunLine(run({ describedBusiness: false })), /what your business does/);
+  // described: ticked, and the next step takes over
+  assert.match(f.firstRunLine(run({ describedBusiness: true })), /connecting TikTok/);
+  assert.equal(f.firstRunLine(run({ describedBusiness: true, tiktokConnected: true, hasMedia: true, hasApproved: true })), null);
+  // the read happens only while setup is unfinished
+  const home = read('apps/web/src/app/dashboard/page.tsx');
+  assert.match(home, /if \(!setupUnfinished \|\| describedBusiness !== undefined\) return;/);
+});
+
 test('connection problems come from the health check, not status alone', () => {
   const ok = { platform: 'TIKTOK', status: 'CONNECTED', health: 'CONNECTED' };
   assert.equal(f.connectionAttention([ok]), null);

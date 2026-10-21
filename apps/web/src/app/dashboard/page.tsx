@@ -147,6 +147,20 @@ export default function DashboardPage() {
     brandFetch<PerformanceSummary | LockedPerformanceSummary>('/posts/performance-summary').then(setPerformance).catch(() => setPerformanceError(true));
   }, [bootstrapReady]);
 
+  // Whether the business is described, for the first-run checklist. Read only
+  // while the checklist's other steps are unfinished (one light GET), never
+  // after setup is done.
+  const [describedBusiness, setDescribedBusiness] = useState<boolean | undefined>(undefined);
+  const setupUnfinished = bootstrapReady && !(connectedAccounts.some((a) => a.platform === 'TIKTOK' && a.status === 'CONNECTED') && mediaCount > 0 && scheduledCount + publishedCount + (bootstrap?.stats.failedCount ?? 0) > 0);
+  useEffect(() => {
+    if (!setupUnfinished || describedBusiness !== undefined) return;
+    let active = true;
+    brandFetch<{ businessDescription?: string | null }>('/business-brain')
+      .then((brain) => { if (active) setDescribedBusiness(Boolean(brain.businessDescription?.trim())); })
+      .catch(() => { /* unknown: the step stays hidden rather than nagging */ });
+    return () => { active = false; };
+  }, [setupUnfinished, describedBusiness]);
+
   // The dashboard data is loaded once per visit and kept while moving between
   // pages, and this page only hears live events while it is on screen. So when
   // Home is opened again (after approving in the queue or the calendar) or the
@@ -222,6 +236,7 @@ export default function DashboardPage() {
           hasMedia: mediaCount > 0,
           hasApproved: scheduledCount + publishedCount + (bootstrap?.stats.failedCount ?? 0) > 0,
           pendingCount,
+          describedBusiness,
         }} />
       )}
 
