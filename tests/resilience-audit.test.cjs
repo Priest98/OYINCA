@@ -195,3 +195,17 @@ test('Kayo foreign keys have covering indexes, in the schema and an additive mig
   assert.ok(!/DROP|ALTER TABLE .* DROP|DELETE/i.test(sql), 'additive only');
   assert.equal((sql.match(/CREATE INDEX IF NOT EXISTS/g) || []).length, 3);
 });
+
+test('F9 upgrades: the patched versions are pinned and the blob 1.0 overwrite change is handled', () => {
+  const lock = JSON.parse(read('package-lock.json')).packages;
+  const at = (k) => lock[k]?.version;
+  const gte = (v, min) => { const a = v.split('.').map(Number), b = min.split('.').map(Number); for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return true; };
+  assert.ok(gte(at('node_modules/next'), '15.5.28'), 'next has the RCE fix');
+  assert.equal(lock['apps/web/node_modules/next'], undefined, 'the web app uses the patched root copy, not an older nested one');
+  assert.ok(gte(at('node_modules/multer'), '2.1.1'));
+  assert.ok(gte(at('node_modules/nodemailer'), '8.0.9'));
+  assert.ok(gte(at('node_modules/sharp'), '0.35.5'));
+  for (const k of ['node_modules/@vercel/blob/node_modules/undici', 'apps/web/node_modules/undici']) if (lock[k]) assert.ok(gte(lock[k].version, '6.23.0'), `${k} is a patched undici`);
+  const storage = read('apps/api/src/storage/storage.service.ts');
+  assert.match(storage, /addRandomSuffix: false,[\s\S]*?allowOverwrite: true/, 'exact-path upload can still replace its file');
+});

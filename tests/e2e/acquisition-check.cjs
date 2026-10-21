@@ -29,7 +29,7 @@ const fs = require('fs');
      await expect(page.getByLabel('Email address',{exact:true})).toHaveValue('qa@example.com');
     } else {
      await page.getByLabel('Full name').fill('QA User');await page.getByLabel('Confirm password',{exact:true}).fill('different');
-     await page.locator('button[type=submit]').click();await expect(page.locator('.oy-auth-card [role=alert]')).toContainText('Passwords do not match');
+     await page.locator('button[type=submit]').click();await expect(page.locator('.oy-auth-card [role=alert]')).toContainText('The passwords don’t match');
     }
    }
    results.push({width,path,...geometry});

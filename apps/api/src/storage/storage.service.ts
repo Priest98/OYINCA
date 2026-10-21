@@ -99,6 +99,9 @@ export class StorageService {
       contentType,
       token: this.token,
       addRandomSuffix: false,
+      // @vercel/blob 1.0+ refuses to replace an existing path unless asked;
+      // re-uploading the verification file must keep working as before.
+      allowOverwrite: true,
     });
     return { url: blob.url };
   }

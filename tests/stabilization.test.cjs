@@ -260,7 +260,10 @@ test('sharp is resolved once, kept external, and its native binary is traced', (
   const apiPackage = JSON.parse(fs.readFileSync(path.join(root, 'apps/api/package.json'), 'utf8'));
   const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
   assert.equal(lock.packages['apps/api/node_modules/sharp'], undefined, 'a nested sharp copy gets bundled by webpack');
-  assert.match(apiPackage.dependencies.sharp, /^\^0\.34\./);
+  assert.match(apiPackage.dependencies.sharp, /^\^0\.35\./);
+  // Vercel builds on linux-x64: without these lockfile entries sharp installs with no native binary.
+  assert.ok(lock.packages['node_modules/@img/sharp-linux-x64'], 'linux-x64 sharp binary is in the lockfile');
+  assert.ok(lock.packages['node_modules/@img/sharp-libvips-linux-x64'], 'linux-x64 libvips is in the lockfile');
   const config = fs.readFileSync(path.join(root, 'apps/web/next.config.ts'), 'utf8');
   assert.match(config, /request === "sharp"/);
   assert.match(config, /outputFileTracingIncludes/);
