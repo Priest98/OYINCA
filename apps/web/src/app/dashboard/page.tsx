@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -146,6 +146,19 @@ export default function DashboardPage() {
     // chance to capture at least one snapshot.
     brandFetch<PerformanceSummary | LockedPerformanceSummary>('/posts/performance-summary').then(setPerformance).catch(() => setPerformanceError(true));
   }, [bootstrapReady]);
+
+  // The dashboard data is loaded once per visit and kept while moving between
+  // pages, and this page only hears live events while it is on screen. So when
+  // Home is opened again (after approving in the queue or the calendar) or the
+  // tab comes back into view (after acting on another device), re-read the
+  // counts and queue preview instead of showing the copy from earlier.
+  const hadDataOnMount = useRef(Boolean(bootstrap));
+  useEffect(() => {
+    if (hadDataOnMount.current) void refreshStats();
+    const onVisible = () => { if (document.visibilityState === 'visible') void refreshStats(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refreshStats]);
 
   // Post and media events only invalidate the compact stats slice. Engine,
   // account, and billing data remain stable, so a publishing event no longer

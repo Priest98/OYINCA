@@ -1,5 +1,6 @@
 "use client";
 
+import { useDashboardData } from '@/lib/DashboardDataContext';
 import { LoadingStatus, SkeletonPostCards } from '@/components/ui/Skeleton';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import PendingRepliesList from './PendingRepliesList';
@@ -83,6 +84,11 @@ function combineDateTime(dateStr: string, timeStr: string): string | undefined {
 export default function ApprovalQueuePage() {
   const [activeTab, setActiveTab] = useState<'posts' | 'replies'>('posts');
   const [posts, setPosts] = useState<QueuePost[]>([]);
+  // Home keeps the queue preview and counts from when the dashboard was first
+  // opened. Once the server has answered an action here, refresh that shared
+  // copy so Home is already current when the person goes back to it.
+  const { refreshStats } = useDashboardData();
+  const syncHome = () => { void refreshStats(); };
   const [accounts, setAccounts] = useState<ConnectedAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -244,6 +250,7 @@ export default function ApprovalQueuePage() {
       flash(e.message || 'Couldn’t reject this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
+      syncHome();
     }
   };
 
@@ -263,6 +270,7 @@ export default function ApprovalQueuePage() {
       flash(e.message || 'Couldn’t approve this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
+      syncHome();
     }
   };
 
@@ -307,6 +315,7 @@ export default function ApprovalQueuePage() {
       flash(e.message || 'Couldn’t save your changes. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
+      syncHome();
     }
   };
 
@@ -326,6 +335,7 @@ export default function ApprovalQueuePage() {
       flash(e.message || 'Couldn’t schedule this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
+      syncHome();
     }
   };
 
@@ -417,6 +427,7 @@ export default function ApprovalQueuePage() {
       }
     } finally {
       setBusyId(null); setBusyAction(null); setLiveProgress(null); setPublishing(null);
+      syncHome();
     }
   };
 
@@ -465,6 +476,7 @@ export default function ApprovalQueuePage() {
     if (batchAccountId && settingsByPost && approved) rememberTikTokChoices(batchAccountId, Object.values(settingsByPost)[0]);
     setBatchProgress(null);
     setSelected(new Set());
+    syncHome();
     flash(failures.length
       ? `Approved ${approved} of ${batch.length}. ${failures[0]}`
       : `${approved} ${approved === 1 ? 'post' : 'posts'} approved and scheduled.`,

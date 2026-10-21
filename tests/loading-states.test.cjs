@@ -98,10 +98,22 @@ test('first-run setup: each task follows a real request, failures offer a retry,
   assert.match(prep, /workspace: 'failed', error:/);
   // a refused activation goes back to the form, not a stuck screen
   assert.match(v, /\/\/ Back to the form[^\n]*\n\s*setSetup\(null\);/);
-  // first-run setup next unless already finished; a chosen plan still goes to Billing
-  assert.match(v, /me\.onboardingCompleted \|\| me\.onboardingSkipped \? '\/dashboard' : '\/welcome'/);
+  // straight into the dashboard (or Billing for a chosen plan), with a hard-navigation safety net
+  assert.match(v, /const next = planDestination\(\);\s*router\.prefetch\(next\);/);
+  assert.match(v, /window\.location\.assign\(destination\)/);
+  assert.doesNotMatch(v, /'\/welcome'/);
   const ui = read('apps/web/src/components/onboarding/WorkspaceSetup.tsx');
   assert.doesNotMatch(ui, /setTimeout|setInterval/, 'the screen never advances on a timer');
   assert.match(ui, /Try again/);
   assert.match(read('apps/web/src/components/BrandEntrance.tsx'), /export function markEntranceSeen/);
+});
+
+test('Home shows the current approval queue after acting elsewhere, without a manual refresh', () => {
+  const home = read('apps/web/src/app/dashboard/page.tsx');
+  assert.match(home, /if \(hadDataOnMount\.current\) void refreshStats\(\);/);
+  assert.match(home, /visibilitychange/);
+  const q = read('apps/web/src/app/dashboard/approval-queue/page.tsx');
+  // refreshed after the server answers, never on the optimistic removal
+  assert.equal((q.match(/syncHome\(\);/g) || []).length, 6, 'approve, reject, save, schedule, share, approve-selected');
+  assert.match(q, /finally \{\s*setBusyId\(null\); setBusyAction\(null\);\s*syncHome\(\);/);
 });

@@ -61,15 +61,15 @@ function VerifyEmailContent() {
   const prepareWorkspace = async () => {
     setSetup({ account: 'done', workspace: 'current', error: null });
     try {
-      const [me] = await Promise.all([
-        apiFetch<{ onboardingCompleted?: boolean; onboardingSkipped?: boolean }>('/auth/me'),
+      await Promise.all([
+        apiFetch('/auth/me'),
         brandFetch('/dashboard/bootstrap'),
       ]);
-      const planPage = planDestination();
-      // A chosen paid plan goes to Billing as before; otherwise first-run
-      // setup (connect TikTok etc., all optional) unless it is already done.
-      const next = planPage !== '/dashboard' ? planPage
-        : me.onboardingCompleted || me.onboardingSkipped ? '/dashboard' : '/welcome';
+      // Straight into Oyinca: the dashboard's "Get your first post out"
+      // checklist carries the rest of setup (TikTok stays optional). A paid
+      // plan chosen before signing up goes to Billing, as before.
+      const next = planDestination();
+      router.prefetch(next);
       setSetup({ account: 'done', workspace: 'done', error: null });
       setDestination(next);
     } catch {
@@ -80,8 +80,14 @@ function VerifyEmailContent() {
   // All tasks done: hold "You're all set" just long enough to read, then go.
   useEffect(() => {
     if (!destination) return;
-    const timer = window.setTimeout(() => router.replace(destination), 700);
-    return () => window.clearTimeout(timer);
+    const go = window.setTimeout(() => router.replace(destination), 700);
+    // Safety net: if the in-app navigation hasn't happened (a slow or failed
+    // route load), load the page directly instead of leaving "You're all set"
+    // on screen.
+    const fallback = window.setTimeout(() => {
+      if (window.location.pathname.startsWith('/verify-email')) window.location.assign(destination);
+    }, 4000);
+    return () => { window.clearTimeout(go); window.clearTimeout(fallback); };
   }, [destination, router]);
 
   const handleVerifyToken = async (tokenToVerify: string) => {

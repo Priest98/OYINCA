@@ -57,12 +57,15 @@ const success = (delay) => async (route) => { await sleep(delay); route.fulfill(
     await page.screenshot({ path: `${OUT}/setup-workspace-${theme}-${width}.png` });
     await expect(page.getByRole('heading', { name: 'You’re all set' })).toBeVisible({ timeout: 5000 });
     await page.screenshot({ path: `${OUT}/setup-done-${theme}-${width}.png` });
-    await page.waitForURL('**/welcome', { timeout: 5000 });
+    await page.waitForURL('**/dashboard', { timeout: 5000 });
+    await sleep(1500);
+    expect(new URL(page.url()).pathname).toBe('/dashboard'); // a brand-new account is not bounced to another setup page
+    await expect(page.locator('.oy-product-dashboard')).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem('oyinca_entrance_seen'))).toBe('1');
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     expect(overflow).toBe(false);
     expect(errors).toEqual([]);
-    ok(`setup ${theme} ${width}: states follow real requests, lands on first-run setup, entrance suppressed`, { seq });
+    ok(`setup ${theme} ${width}: states follow real requests, lands on the dashboard, entrance suppressed`, { seq });
     await ctx.close();
   }
 
@@ -91,8 +94,8 @@ const success = (delay) => async (route) => { await sleep(delay); route.fulfill(
     await expect(page.locator('.oy-setup')).not.toHaveAttribute('aria-busy', 'true');
     await page.screenshot({ path: `${OUT}/setup-failed-390.png` });
     await page.getByRole('button', { name: 'Try again' }).click();
-    await page.waitForURL('**/welcome', { timeout: 5000 });
-    ok('workspace load failure: retry shown, retry completes setup', { bootstrapCalls: calls });
+    await page.waitForURL('**/dashboard', { timeout: 5000 });
+    ok('workspace load failure: retry shown, retry completes setup and lands on the dashboard', { bootstrapCalls: calls });
     await ctx.close();
   }
 

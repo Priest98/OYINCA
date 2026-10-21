@@ -92,10 +92,10 @@ test('connection problems come from the health check, not status alone', () => {
   assert.doesNotMatch(f.connectionAttention([{ ...ok, health: 'REAUTH_REQUIRED' }]).line, /!|oops|uh-oh/i);
 });
 
-test('first-time users are sent to setup only from the dashboard home', () => {
+test('new accounts land on the dashboard; the guided setup page is never forced', () => {
   const ctxSrc = read('apps/web/src/components/onboarding/OnboardingContext.tsx');
-  assert.match(ctxSrc, /pathname === '\/dashboard'/);
-  assert.match(ctxSrc, /router\.replace\('\/welcome'\)/);
+  assert.doesNotMatch(ctxSrc, /router\.replace\('\/welcome'\)/);
+  assert.match(read('apps/web/src/app/dashboard/page.tsx'), /<FirstRunChecklist/);
   assert.equal(fs.existsSync(path.join(root, 'apps/web/src/components/onboarding/BrainCaptureWizard.tsx')), false);
 });
 
