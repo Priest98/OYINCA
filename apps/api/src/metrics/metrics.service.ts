@@ -34,6 +34,40 @@ const MAX_PAGES_PER_ACCOUNT = 5;
  * OAuthService.getTikTokVideos, which is functionally identical but a
  * separate copy for that reason.
  */
+type TrackedTarget = { targetId: string; createdAt: Date; sentAt: Date | null; caption: string; publishId?: string };
+type TikTokListedVideo = { id: string; title?: string; create_time?: number; view_count?: number; like_count?: number; comment_count?: number; share_count?: number };
+
+// A listed video is the same post when its caption starts the same way and
+// it was created between just before Oyinca sent it and two days after
+// (TikTok processing, or a creator finishing it later).
+const MATCH_PREFIX_CHARS = 40;
+const MATCH_WINDOW_BEFORE_MS = 10 * 60 * 1000;
+const MATCH_WINDOW_AFTER_MS = 48 * 60 * 60 * 1000;
+
+function normalizeCaption(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+export function matchListedVideo(target: { sentAt: Date | null; caption: string }, videos: TikTokListedVideo[]): TikTokListedVideo | null {
+  const caption = normalizeCaption(target.caption || '');
+  if (!target.sentAt || caption.length < 12) return null;
+  const sent = target.sentAt.getTime();
+  const prefix = caption.slice(0, MATCH_PREFIX_CHARS);
+  let best: TikTokListedVideo | null = null;
+  let bestGap = Infinity;
+  for (const v of videos) {
+    if (!v.create_time) continue;
+    const created = v.create_time * 1000;
+    if (created < sent - MATCH_WINDOW_BEFORE_MS || created > sent + MATCH_WINDOW_AFTER_MS) continue;
+    const title = normalizeCaption(v.title || '');
+    if (title.length < 12) continue;
+    if (!(title.startsWith(prefix) || caption.startsWith(title.slice(0, MATCH_PREFIX_CHARS)))) continue;
+    const gap = Math.abs(created - sent);
+    if (gap < bestGap) { best = v; bestGap = gap; }
+  }
+  return best;
+}
+
 @Injectable()
 export class MetricsService {
   private readonly logger = new Logger(MetricsService.name);
@@ -61,7 +95,7 @@ export class MetricsService {
           ],
         },
       },
-      select: { id: true, providerPostId: true, socialAccountId: true, lastAttemptAt: true },
+      select: { id: true, providerPostId: true, socialAccountId: true, lastAttemptAt: true, submittedAt: true, post: { select: { caption: true } } },
     });
 
     if (trackableTargets.length === 0) {
@@ -70,11 +104,16 @@ export class MetricsService {
 
     // Group by account so each account's video.list is paginated at most
     // once per run, regardless of how many tracked posts it has.
-    const targetsByAccount = new Map<string, Map<string, { targetId: string; createdAt: Date }>>();
+    const targetsByAccount = new Map<string, Map<string, TrackedTarget>>();
     for (const t of trackableTargets) {
       if (!t.providerPostId) continue;
       if (!targetsByAccount.has(t.socialAccountId)) targetsByAccount.set(t.socialAccountId, new Map());
-      targetsByAccount.get(t.socialAccountId)!.set(t.providerPostId, { targetId: t.id, createdAt: t.lastAttemptAt || new Date() });
+      targetsByAccount.get(t.socialAccountId)!.set(t.providerPostId, {
+        targetId: t.id,
+        createdAt: t.lastAttemptAt || new Date(),
+        sentAt: t.submittedAt ?? t.lastAttemptAt ?? null,
+        caption: t.post?.caption ?? '',
+      });
     }
 
     let snapshotsCreated = 0;
@@ -95,7 +134,7 @@ export class MetricsService {
 
   private async syncOneAccount(
     socialAccountId: string,
-    providerIdToTarget: Map<string, { targetId: string; createdAt: Date }>,
+    providerIdToTarget: Map<string, TrackedTarget>,
   ): Promise<number> {
     const account = await this.prisma.socialAccount.findUnique({ where: { id: socialAccountId } });
     if (!account || account.platform !== Platform.TIKTOK) return 0;
@@ -104,6 +143,10 @@ export class MetricsService {
     const accessToken = await this.publishing.ensureFreshAccessToken(account);
     // Content Posting returns a publish job ID, not the public video ID
     // used by Display API. Resolve it before matching engagement records.
+    // A post published privately (SELF_ONLY), or made public later in the
+    // TikTok app, completes without a public id; those are matched to the
+    // account's video list by caption and time below.
+    const needsMatch: TrackedTarget[] = [];
     for (const [providerId, target] of [...providerIdToTarget]) {
       if (/^\d+$/.test(providerId)) continue;
       const { outcome, videoId } = await this.publishing.applyTikTokPublishStatus(
@@ -116,13 +159,16 @@ export class MetricsService {
       providerIdToTarget.delete(providerId);
       // A resolved public video id joins this run's engagement lookup.
       if (outcome === 'published' && videoId) providerIdToTarget.set(videoId, target);
+      else if (outcome === 'published') needsMatch.push({ ...target, publishId: providerId });
     }
     const remainingIds = new Set(providerIdToTarget.keys());
     const statsByVideoId = new Map<string, { views: number; likes: number; comments: number; shares: number; raw: any }>();
+    const listed: TikTokListedVideo[] = [];
 
     let cursor: number | undefined;
-    for (let page = 0; page < MAX_PAGES_PER_ACCOUNT && remainingIds.size > 0; page++) {
+    for (let page = 0; page < MAX_PAGES_PER_ACCOUNT && (remainingIds.size > 0 || needsMatch.length > 0); page++) {
       const { videos, cursor: nextCursor, hasMore } = await this.fetchTikTokVideoPage(accessToken, cursor);
+      listed.push(...videos);
       for (const v of videos) {
         if (remainingIds.has(v.id)) {
           statsByVideoId.set(v.id, {
@@ -135,8 +181,29 @@ export class MetricsService {
           remainingIds.delete(v.id);
         }
       }
-      if (!hasMore || remainingIds.size === 0) break;
+      if (!hasMore || (remainingIds.size === 0 && needsMatch.length === 0)) break;
       cursor = nextCursor ?? undefined;
+    }
+
+    // Match publish-id-only targets to listed videos, then store the public
+    // video id so later runs match directly (no more status calls).
+    const taken = new Set(providerIdToTarget.keys());
+    for (const target of needsMatch) {
+      const video = matchListedVideo(target, listed.filter((v) => !taken.has(v.id)));
+      if (!video) continue;
+      taken.add(video.id);
+      await this.prisma.postTarget.updateMany({
+        where: { id: target.targetId, providerPostId: target.publishId },
+        data: { providerPostId: video.id },
+      });
+      providerIdToTarget.set(video.id, target);
+      statsByVideoId.set(video.id, {
+        views: video.view_count ?? 0,
+        likes: video.like_count ?? 0,
+        comments: video.comment_count ?? 0,
+        shares: video.share_count ?? 0,
+        raw: video,
+      });
     }
 
     if (statsByVideoId.size === 0) return 0;
@@ -157,9 +224,9 @@ export class MetricsService {
   private async fetchTikTokVideoPage(
     accessToken: string,
     cursor?: number,
-  ): Promise<{ videos: Array<{ id: string; view_count?: number; like_count?: number; comment_count?: number; share_count?: number }>; cursor: number | null; hasMore: boolean }> {
+  ): Promise<{ videos: TikTokListedVideo[]; cursor: number | null; hasMore: boolean }> {
     const res = await timedFetch(
-      'https://open.tiktokapis.com/v2/video/list/?fields=id,view_count,like_count,comment_count,share_count',
+      'https://open.tiktokapis.com/v2/video/list/?fields=id,title,create_time,view_count,like_count,comment_count,share_count',
       {
         method: 'POST',
         signal: AbortSignal.timeout(10_000),
