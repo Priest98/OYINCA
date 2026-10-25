@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { resolveBillingMarket } from './billing-market';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlanTier, SubscriptionStatus, BillingInterval } from '@prisma/client';
 import type { NormalizedSubscriptionEvent, PaymentProvider } from './providers/payment-provider.interface';
@@ -111,20 +112,17 @@ export class BillingService {
     brandId: string,
     userEmail: string,
     plan: 'PRO' | 'CREATOR' | 'AGENCY',
-    requestedCurrency?: string,
+    market: { requestCountry: string | null; chosenCountry?: string | null },
     requestedInterval?: string,
   ) {
     const organizationId = await this.entitlementsService.getOrganizationIdForBrand(brandId);
     const subscription = await this.entitlementsService.getSubscription(organizationId);
     const appUrl = getAppUrl();
 
-    // Never trust an arbitrary client-supplied string as-is -- fall back to
-    // the default rather than letting a typo'd/forged currency reach Stripe
-    // (Stripe would just reject an unconfigured Price lookup anyway, but
-    // failing closed here gives a clearer error path).
-    const currency: SupportedCurrency = SUPPORTED_CURRENCIES.includes(requestedCurrency as SupportedCurrency)
-      ? (requestedCurrency as SupportedCurrency)
-      : DEFAULT_CURRENCY;
+    // The server decides the market and currency (billing-market.ts); a
+    // currency sent by the browser is never used, so the charge always
+    // matches the regional price this server showed.
+    const { currency } = resolveBillingMarket({ subscription, ...market });
 
     const billingInterval: BillingInterval =
       requestedInterval === BillingInterval.ANNUAL ? BillingInterval.ANNUAL : BillingInterval.MONTHLY;
@@ -151,6 +149,13 @@ export class BillingService {
       successUrl: `${appUrl}/dashboard/settings?tab=billing&checkout=success`,
       cancelUrl: `${appUrl}/dashboard/settings?tab=billing&checkout=cancelled`,
     });
+  }
+
+  /** The market this customer is billed in, for the billing page (same rule checkout uses). */
+  async getBillingMarket(brandId: string, market: { requestCountry: string | null; chosenCountry?: string | null }) {
+    const organizationId = await this.entitlementsService.getOrganizationIdForBrand(brandId);
+    const subscription = await this.entitlementsService.getSubscription(organizationId);
+    return resolveBillingMarket({ subscription, ...market });
   }
 
   /** LOCAL DEV / QA ONLY -- see the NODE_ENV guard in BillingController.devSetPlan, the actual enforcement point. */

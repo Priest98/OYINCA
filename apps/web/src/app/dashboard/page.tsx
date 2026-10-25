@@ -493,8 +493,8 @@ export default function DashboardPage() {
 
               {billing.plan === 'FREE' ? (
                 <div className="space-y-3">
-                  <UsageBar label="AI Generations" used={billing.usage.aiGenerations.used} limit={billing.usage.aiGenerations.limit} planName="Free" />
-                  <UsageBar label="Posts" used={billing.usage.posts.used} limit={billing.usage.posts.limit} planName="Free" />
+                  <UsageBar label="AI generations" used={billing.usage.aiGenerations.used} limit={billing.usage.aiGenerations.limit} planName="Free" monthly />
+                  <UsageBar label="Posts" used={billing.usage.posts.used} limit={billing.usage.posts.limit} planName="Free" monthly />
                 </div>
               ) : (
                 <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { apiFetch, brandFetch } from './api';
-import { detectCurrency, type Currency } from './currency';
+import { type Currency } from './currency';
 
 export type PlanTier = 'FREE' | 'PRO' | 'CREATOR' | 'AGENCY';
 export type SubscriptionStatus = 'ACTIVE' | 'TRIALING' | 'PAST_DUE' | 'CANCELLED' | 'EXPIRED';
@@ -61,7 +61,7 @@ export interface BillingSummary {
   };
 }
 
-/** Public plan catalogue -- no auth, safe for the marketing site. Pricing is nested per currency (USD/GBP/NGN); pick the visitor's currency with detectCurrency(). */
+/** Public plan catalogue -- no auth, safe for the marketing site. Pricing is nested per currency (USD/GBP/NGN); the server decides which currency a customer is billed in (getBillingMarket). */
 export function getPlans() {
   return apiFetch<{ plans: PlanEntitlements[]; pricing: Record<PlanTier, Record<Currency, PlanPricing>> }>('/billing/plans');
 }
@@ -71,10 +71,16 @@ export function getBillingSummary() {
 }
 
 /** Currency defaults to the visitor's browser-detected currency (see lib/currency.ts) if not passed explicitly; billingInterval defaults to MONTHLY. */
-export async function startCheckout(plan: 'PRO' | 'CREATOR' | 'AGENCY', currency?: Currency, billingInterval?: BillingInterval): Promise<void> {
+/**
+ * The server decides the currency from the customer's market
+ * (apps/api/src/billing/billing-market.ts); the browser never sends one.
+ * `billingCountry` is only used by the server when it can't tell where the
+ * customer is.
+ */
+export async function startCheckout(plan: 'PRO' | 'CREATOR' | 'AGENCY', billingInterval?: BillingInterval, billingCountry?: BillingCountry): Promise<void> {
   const { url } = await brandFetch<{ url: string }>('/billing/checkout', {
     method: 'POST',
-    body: JSON.stringify({ plan, currency: currency || detectCurrency(), billingInterval: billingInterval || 'MONTHLY' }),
+    body: JSON.stringify({ plan, billingInterval: billingInterval || 'MONTHLY', ...(billingCountry ? { billingCountry } : {}) }),
   });
   window.location.href = url;
 }
@@ -113,4 +119,18 @@ export function usageStage(percentUsed: number): 'approaching' | 'near' | 'reach
   if (percentUsed >= 90) return 'near';
   if (percentUsed >= 70) return 'approaching';
   return null;
+}
+
+export type BillingCountry = 'NG' | 'GB' | 'OTHER';
+export interface BillingMarket {
+  currency: Currency;
+  country: string | null;
+  source: 'subscription' | 'location' | 'chosen' | 'default';
+  /** Location unknown: the customer may confirm their billing country. */
+  canChooseCountry: boolean;
+}
+
+/** Which market this customer is billed in, as decided by the server (same rule checkout uses). */
+export async function getBillingMarket(billingCountry?: BillingCountry): Promise<BillingMarket> {
+  return brandFetch<BillingMarket>(`/billing/market${billingCountry ? `?country=${billingCountry}` : ''}`);
 }

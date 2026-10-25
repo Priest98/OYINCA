@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -7,13 +8,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch, brandFetch, getCurrentUser, logout } from '@/lib/api';
 import PageStatus from '@/components/ui/PageStatus';
 import SectionHeader from '@/components/ui/SectionHeader';
-import { getBillingSummary, startCheckout, openBillingPortal, devSetPlan, formatBytes, getPlans, BillingSummary, PlanPricing, PlanTier as BillingPlanTier } from '@/lib/billing';
-import { detectCurrency, formatPrice, CURRENCY_SYMBOLS, type Currency } from '@/lib/currency';
+import { getBillingSummary, startCheckout, openBillingPortal, devSetPlan, formatBytes, getPlans, getBillingMarket, BillingSummary, type BillingMarket, type BillingCountry, PlanPricing, PlanTier as BillingPlanTier } from '@/lib/billing';
+import { formatPrice, type Currency } from '@/lib/currency';
 import UsageBar from '@/components/billing/UsageBar';
 import ProductsManager from '@/components/products/ProductsManager';
 import { useOnboarding } from '@/components/onboarding/OnboardingContext';
 import {
-  Building,
   User,
   Check,
   Zap,
@@ -222,19 +222,16 @@ export default function SettingsPage() {
   // yet, so the fields don't flash locked-then-unlocked on every page load.
   const businessBrainLocked = billing ? billing.entitlements.businessBrainLevel !== 'advanced' : false;
 
-  // Which currency an upgrade will actually be charged in. Defaults to the
-  // browser-detected guess (timezone/locale, see lib/currency.ts) but is
-  // never used silently -- it's shown next to the checkout buttons with the
-  // real price in that currency, and the visitor can change it before
-  // clicking. Previously handleUpgrade called startCheckout(plan) with no
-  // currency at all, so this same detectCurrency() guess decided what a
-  // customer was charged with zero visibility or chance to correct it --
-  // exactly the gap that let GBP visitors get silently charged in USD.
-  const [checkoutCurrency, setCheckoutCurrency] = useState<Currency>('USD');
+  // The billing market (and so the currency and price table) is decided by
+  // the server: an existing paid subscription's currency, else the visitor's
+  // country, else USD. There is no currency picker; when the location is
+  // unknown the customer can confirm their billing country instead.
+  const [market, setMarket] = useState<BillingMarket | null>(null);
+  const [billingCountry, setBillingCountry] = useState<BillingCountry | undefined>(undefined);
+  const checkoutCurrency: Currency = market?.currency ?? 'USD';
   const [planPricing, setPlanPricing] = useState<Record<BillingPlanTier, Record<Currency, PlanPricing>> | null>(null);
   // Annual = 10x monthly (2 months free), same discount rule for every plan
-  // and currency -- see plans.config.ts. Defaults to MONTHLY so switching
-  // currency never silently switches billing cycle too.
+  // and currency -- see plans.config.ts.
   const [checkoutInterval, setCheckoutInterval] = useState<'MONTHLY' | 'ANNUAL'>('MONTHLY');
 
   const loadBilling = () => {
@@ -247,9 +244,13 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
-    setCheckoutCurrency(detectCurrency());
     getPlans().then((d) => setPlanPricing(d.pricing)).catch(() => {});
   }, []);
+  useEffect(() => {
+    let active = true;
+    getBillingMarket(billingCountry).then((m) => { if (active) setMarket(m); }).catch(() => {});
+    return () => { active = false; };
+  }, [billingCountry]);
 
   useEffect(loadBilling, []);
 
@@ -259,8 +260,8 @@ export default function SettingsPage() {
     try {
       await devSetPlan(plan);
       loadBilling();
-    } catch (e: any) {
-      flash(e.message || 'Couldn’t switch plans. Try again.');
+    } catch (e) {
+      flash(errorText(e) || 'Couldn’t switch plans. Try again.');
     } finally {
       setDevPlanLoading(false);
     }
@@ -272,7 +273,10 @@ export default function SettingsPage() {
     if (!p) return null;
     if (checkoutInterval === 'ANNUAL') {
       const annual = p.newUserAnnual ?? p.regularAnnual ?? 0;
-      return `${formatPrice(annual, checkoutCurrency)}/year`;
+      // What annual saves against twelve monthly payments at the same price tier.
+      const monthlyEquivalent = (p.newUserAnnual != null ? p.newUserMonthly : p.regularMonthly) ?? 0;
+      const saved = monthlyEquivalent * 12 - annual;
+      return `${formatPrice(annual, checkoutCurrency)}/year${saved > 0 ? ` · save ${formatPrice(saved, checkoutCurrency)}` : ''}`;
     }
     const monthly = p.newUserMonthly ?? p.regularMonthly ?? 0;
     return `${formatPrice(monthly, checkoutCurrency)}/month`;
@@ -281,9 +285,9 @@ export default function SettingsPage() {
   const handleUpgrade = async (plan: 'PRO' | 'CREATOR' | 'AGENCY') => {
     setCheckoutLoading(plan);
     try {
-      await startCheckout(plan, checkoutCurrency, checkoutInterval);
-    } catch (e: any) {
-      flash(e.message || 'Couldn’t start checkout. Try again.');
+      await startCheckout(plan, checkoutInterval, market?.canChooseCountry ? billingCountry : undefined);
+    } catch (e) {
+      flash(errorText(e) || 'Couldn’t start checkout. Try again.');
       setCheckoutLoading(null);
     }
   };
@@ -292,8 +296,8 @@ export default function SettingsPage() {
     setPortalLoading(true);
     try {
       await openBillingPortal();
-    } catch (e: any) {
-      flash(e.message || 'Couldn’t open billing. Try again.');
+    } catch (e) {
+      flash(errorText(e) || 'Couldn’t open billing. Try again.');
       setPortalLoading(false);
     }
   };
@@ -378,7 +382,7 @@ export default function SettingsPage() {
       const updated = await brandFetch<BusinessBrain>('/business-brain', { method: 'PATCH', body: JSON.stringify(dto) });
       setBrain(updated);
       flash('Saved. New captions will use this.');
-    } catch (e: any) {
+    } catch {
       flash("Couldn't save changes. Try again.");
     } finally {
       setBrainSaving(false);
@@ -399,8 +403,8 @@ export default function SettingsPage() {
       anchor.click();
       URL.revokeObjectURL(url);
       flash('Your data is downloaded.');
-    } catch (error: any) {
-      flash(error.message || "Couldn't export your data.");
+    } catch (error) {
+      flash(errorText(error) || "Couldn't export your data.");
     } finally {
       setPrivacyAction(null);
     }
@@ -413,8 +417,8 @@ export default function SettingsPage() {
     try {
       await apiFetch('/auth/account', { method: 'DELETE' });
       await logout();
-    } catch (error: any) {
-      flash(error.message || "Couldn't delete your account.");
+    } catch (error) {
+      flash(errorText(error) || "Couldn't delete your account.");
       setPrivacyAction(null);
     }
   };
@@ -449,9 +453,9 @@ export default function SettingsPage() {
       if (result.ideas.length === 0) {
         setIdeasMessage(result.reason || "Couldn’t get ideas. Try again in a minute.");
       }
-    } catch (e: any) {
+    } catch (e) {
       setContentIdeas(null);
-      setIdeasMessage(e.message || "Couldn't generate content ideas. Try again.");
+      setIdeasMessage(errorText(e) || "Couldn't generate content ideas. Try again.");
     } finally {
       setIdeasLoading(false);
     }
@@ -964,7 +968,7 @@ export default function SettingsPage() {
               {billing.status === 'PAST_DUE' && (
                 <div className="exec-card p-4 flex items-center justify-between gap-4" style={{ borderColor: 'var(--accent-warning)', backgroundColor: 'var(--accent-warning-subtle)' }}>
                   <div>
-                    <p className="text-xs font-extrabold" style={{ color: 'var(--accent-warning)' }}>We couldn't process your {billing.entitlements.displayName} payment.</p>
+                    <p className="text-xs font-extrabold" style={{ color: 'var(--accent-warning)' }}>We couldn’t process your {billing.entitlements.displayName} payment.</p>
                     <p className="text-caption mt-0.5" style={{ color: 'var(--text-secondary)' }}>Update your payment method to keep {billing.entitlements.displayName} features active.</p>
                   </div>
                   <button onClick={handleManageBilling} disabled={portalLoading} className="btn-primary-gradient px-4 py-2 rounded-[var(--radius-md)] text-xs font-bold whitespace-nowrap touch-target disabled:opacity-60">
@@ -1029,7 +1033,7 @@ export default function SettingsPage() {
                 )}
 
                 <div className="space-y-4 pt-2 border-t" style={{ borderColor: 'var(--card-border)' }}>
-                  <UsageBar label="AI Generations" used={billing.usage.aiGenerations.used} limit={billing.usage.aiGenerations.limit} planName={billing.entitlements.displayName} />
+                  <UsageBar label="AI generations" used={billing.usage.aiGenerations.used} limit={billing.usage.aiGenerations.limit} planName={billing.entitlements.displayName} monthly />
                   <UsageBar
                     label="Posts"
                     used={billing.usage.posts.used}
@@ -1055,19 +1059,17 @@ export default function SettingsPage() {
                       <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Upgrade your plan</h3>
                       <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>More posts, more accounts, more insight.</p>
                     </div>
-                    {/* Explicit, visible currency choice -- not a silent
-                        guess. detectCurrency() only picks the default
-                        selection; the price shown below always matches
-                        whatever's selected here, and that's what actually
-                        gets charged (see BillingService.providerForCurrency). */}
+                    {/* Prices are in the customer's market currency, decided by the
+                        server (billing-market.ts) -- the same rule checkout charges by. */}
                     <div className="flex flex-wrap items-end gap-3">
-                      <label className="flex flex-col items-end gap-1">
-                        <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Billing cycle</span>
-                        <div className="flex rounded-[var(--radius-md)] border overflow-hidden" style={{ borderColor: 'var(--card-border)' }}>
+                      <div className="flex flex-col items-start sm:items-end gap-1">
+                        <span id="billing-cycle-label" className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Billing cycle</span>
+                        <div role="group" aria-labelledby="billing-cycle-label" className="flex rounded-[var(--radius-md)] border overflow-hidden" style={{ borderColor: 'var(--card-border)' }}>
                           {(['MONTHLY', 'ANNUAL'] as const).map((i) => (
                             <button
                               key={i}
                               type="button"
+                              aria-pressed={checkoutInterval === i}
                               onClick={() => setCheckoutInterval(i)}
                               className="px-3 py-1.5 text-xs font-bold touch-target"
                               style={{
@@ -1079,20 +1081,29 @@ export default function SettingsPage() {
                             </button>
                           ))}
                         </div>
-                      </label>
-                      <label className="flex flex-col items-end gap-1">
-                        <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Billing currency</span>
-                        <select
-                          value={checkoutCurrency}
-                          onChange={(e) => setCheckoutCurrency(e.target.value as Currency)}
-                          className="px-3 py-1.5 rounded-[var(--radius-md)] border text-xs font-bold touch-target"
-                          style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
-                        >
-                          {(['USD', 'GBP', 'NGN'] as Currency[]).map((c) => (
-                            <option key={c} value={c}>{c} ({CURRENCY_SYMBOLS[c]})</option>
-                          ))}
-                        </select>
-                      </label>
+                      </div>
+                      {market?.canChooseCountry && (
+                        <div className="flex flex-col items-start sm:items-end gap-1">
+                          <span id="billing-country-label" className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Billing country</span>
+                          <div role="group" aria-labelledby="billing-country-label" className="flex rounded-[var(--radius-md)] border overflow-hidden" style={{ borderColor: 'var(--card-border)' }}>
+                            {([['NG', 'Nigeria'], ['GB', 'UK'], ['OTHER', 'Elsewhere']] as const).map(([code, label]) => (
+                              <button
+                                key={code}
+                                type="button"
+                                aria-pressed={(billingCountry ?? 'OTHER') === code}
+                                onClick={() => setBillingCountry(code)}
+                                className="px-3 py-1.5 text-xs font-bold touch-target"
+                                style={{
+                                  backgroundColor: (billingCountry ?? 'OTHER') === code ? 'var(--accent-primary)' : 'var(--bg-surface)',
+                                  color: (billingCountry ?? 'OTHER') === code ? 'var(--text-on-accent)' : 'var(--text-primary)',
+                                }}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

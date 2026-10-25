@@ -1,4 +1,5 @@
 import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpStatus, Logger, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { requestCountry } from './billing-market';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
@@ -43,12 +44,21 @@ export class BillingController {
   async startCheckout(
     @Param('brandId') brandId: string,
     @Body('plan') plan: 'PRO' | 'CREATOR' | 'AGENCY',
-    @Body('currency') currency: string | undefined,
+    @Body('billingCountry') billingCountry: string | undefined,
     @Body('billingInterval') billingInterval: string | undefined,
     @Req() req: Request,
   ) {
     const user = (req as any).user;
-    return this.billingService.startCheckout(brandId, user.email, plan, currency, billingInterval);
+    // Any `currency` in the body is ignored: the server picks the market.
+    return this.billingService.startCheckout(brandId, user.email, plan, { requestCountry: requestCountry(req.headers), chosenCountry: billingCountry }, billingInterval);
+  }
+
+  /** The market (currency) this customer is billed in, decided by the server. */
+  @UseGuards(JwtAuthGuard, BrandAccessGuard)
+  @Get('brands/:brandId/billing/market')
+  async getMarket(@Param('brandId') brandId: string, @Req() req: Request) {
+    const chosen = typeof req.query.country === 'string' ? req.query.country : null;
+    return this.billingService.getBillingMarket(brandId, { requestCountry: requestCountry(req.headers), chosenCountry: chosen });
   }
 
   @UseGuards(JwtAuthGuard, BrandAccessGuard)

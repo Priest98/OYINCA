@@ -14,6 +14,8 @@ interface UsageBarProps {
   unitLabel?: string;
   /** Overrides the default "reached" copy with exact, caller-supplied text (e.g. the plan-specific monthly post-limit messaging). */
   reachedMessage?: string;
+  /** The allowance resets each billing period (AI generations, posts), so copy may say "this month". */
+  monthly?: boolean;
 }
 
 /**
@@ -23,12 +25,13 @@ interface UsageBarProps {
  * than one line of copy, never a modal -- the bar itself is the constant
  * visual, the copy only appears once it's actually relevant.
  */
-export default function UsageBar({ label, used, limit, formatValue, planName, unitLabel, reachedMessage }: UsageBarProps) {
+export default function UsageBar({ label, used, limit, formatValue, planName, unitLabel, reachedMessage, monthly = false }: UsageBarProps) {
   const unlimited = limit === -1;
   const percent = unlimited ? 0 : Math.min(100, Math.round((used / Math.max(limit, 1)) * 100));
   const stage = unlimited ? null : usageStage(percent);
   const fmt = formatValue || ((n: number) => String(n));
   const remaining = unlimited ? null : Math.max(0, limit - used);
+  const what = label.toLowerCase();
 
   const barColor = stage === 'reached' ? 'var(--accent-error)' : stage === 'near' ? 'var(--accent-warning)' : 'var(--accent-primary, var(--accent-success))';
 
@@ -52,14 +55,16 @@ export default function UsageBar({ label, used, limit, formatValue, planName, un
       </div>
       {stage && (
         <p className="mt-1.5 text-caption" style={{ color: stage === 'reached' ? 'var(--accent-error)' : 'var(--text-muted)' }}>
-          {stage === 'approaching' && `You’re close to your ${planName || 'plan'} limit.`}
+          {/* Name the limit itself: "your Pro limit" under the Social accounts bar
+              read as if the whole plan were used up. */}
+          {stage === 'approaching' && `You’re close to your ${what} limit.`}
           {stage === 'near' && (
             unitLabel ? (
               `${fmt(used)} / ${fmt(limit)} ${unitLabel} used. ${fmt(remaining!)} ${unitLabel} remaining this month.`
             ) : (
               <>
-                You've used {fmt(used)} of {fmt(limit)} this month.{' '}
-                <Link href="/dashboard/settings?tab=billing" className="underline font-semibold">See Pro</Link>
+                You’ve used {fmt(used)} of {fmt(limit)}{monthly ? ' this month' : ''}.{' '}
+                <Link href="/dashboard/settings?tab=billing" className="underline font-semibold">See plans</Link>
               </>
             )
           )}
@@ -73,7 +78,7 @@ export default function UsageBar({ label, used, limit, formatValue, planName, un
               </>
             ) : (
               <>
-                You've reached your {planName || 'plan'} limit.{' '}
+                You’ve reached your {what} limit on {planName || 'your plan'}. Upgrade to add more.{' '}
                 <Link href="/dashboard/settings?tab=billing" className="underline font-semibold">See plans</Link>
               </>
             )
