@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { TracedLogger, attemptId, newPassId, publishTrace } from '../common/publish-trace';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { deriveConnectionHealth, withRefreshExpiry } from '../oauth/connection-health';
@@ -175,7 +176,7 @@ const TIKTOK_TOKEN_REFRESH_BUFFER_MS = 10 * 60 * 1000; // refresh if expiring wi
  */
 @Injectable()
 export class PublishingService {
-  private readonly logger = new Logger(PublishingService.name);
+  private readonly logger: Logger = new TracedLogger(PublishingService.name);
 
   constructor(
     private prisma: PrismaService,
@@ -199,6 +200,11 @@ export class PublishingService {
    * if nobody's dashboard happens to load.
    */
   async publishDuePosts(brandId?: string) {
+    // One id for the whole pass; every attempt inside it inherits it (F13).
+    return publishTrace.run({ pass: newPassId() }, () => this.runPublishPass(brandId));
+  }
+
+  private async runPublishPass(brandId?: string) {
     const passStart = Date.now();
 
     // Also sweeps up posts stuck in PUBLISHING for more than 5 minutes —
@@ -618,6 +624,11 @@ export class PublishingService {
    * marked permanently FAILED.
    */
   async publishOne(postTargetId: string) {
+    // A Publish Now (outside a pass) still gets its own trace scope.
+    return publishTrace.run({}, () => this.publishOneTraced(postTargetId));
+  }
+
+  private async publishOneTraced(postTargetId: string) {
     const target = await this.prisma.postTarget.findUnique({
       where: { id: postTargetId },
       include: {
@@ -713,6 +724,8 @@ export class PublishingService {
       previous = prev[0] ?? null;
       return 'claimed' as const;
     });
+    // The claim token identifies this attempt; from here every log line carries it.
+    publishTrace.set({ post: target.postId, ...(claimed === 'claimed' ? { attempt: attemptId(target.id, myClaim) } : {}) });
 
     if (claimed === 'autopilot-not-authorized') {
       this.logger.log(`PostTarget ${target.id}: its post was auto-scheduled and autopilot no longer allows it — moved to the Approval Queue, not published.`);
@@ -736,6 +749,7 @@ export class PublishingService {
 
     const prev = previous as { status: string; submittedAt: Date | null; providerPostId: string | null } | null;
     const reclaimed = prev?.status === TargetStatus.PUBLISHING;
+    this.logger.log(`PostTarget ${target.id}: claimed for ${platformName(target.platform)}${reclaimed ? ' (reclaimed from a stale attempt)' : ''}.`);
     // A reclaimed TikTok target that already has a publish id was accepted
     // by TikTok before the previous run died. Initiating again would create a
     // duplicate post, so hand it to status reconciliation instead.
@@ -987,6 +1001,8 @@ export class PublishingService {
             apiResponse: JSON.stringify({
               providerPostId,
               publishingMethod: awaitingTikTokCompletion ? 'MEDIA_UPLOAD' : 'DIRECT_POST',
+              // Matches the attempt=… on this attempt's log lines (F13).
+              attempt: publishTrace.current()?.attempt ?? null,
             }),
           },
         });
@@ -1000,6 +1016,7 @@ export class PublishingService {
         return;
       }
 
+      this.logger.log(`PostTarget ${target.id}: sent; ${awaitingTikTokCompletion ? 'waiting for the creator in TikTok' : awaitingTikTokConfirmation ? 'waiting for TikTok to finish processing' : 'published'}.`);
       const event = await this.prisma.engineEvent.create({
         data: awaitingTikTokConfirmation
           ? {

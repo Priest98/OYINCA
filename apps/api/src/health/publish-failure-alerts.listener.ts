@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { publishTrace } from '../common/publish-trace';
 import { OnEvent } from '@nestjs/event-emitter';
 import { EngineEventType } from '@prisma/client';
 import { TelegramService } from '../common/telegram.service';
@@ -38,11 +39,15 @@ export class PublishFailureAlertsListener {
       const oldest = this.alerted.keys().next();
       if (!oldest.done) this.alerted.delete(oldest.value);
     }
+    const t = publishTrace.current();
+    const trace = t ? [t.pass, t.attempt].filter(Boolean).join(' ') : '';
     const text = [
       '<b>Oyinca: a post didn’t publish</b>',
       `Brand: <code>${escapeHtml(String(event.brandId || 'unknown'))}</code>`,
       event.postId ? `Post: <code>${escapeHtml(event.postId)}</code>` : null,
       `Reason: ${escapeHtml(String(event.message || 'No reason recorded.').slice(0, 400))}`,
+      // Search the logs for this to see the whole attempt (F13).
+      trace ? `Trace: <code>${escapeHtml(trace)}</code>` : null,
     ].filter(Boolean).join('\n');
     await this.telegram.send(text).catch((error: unknown) => {
       this.logger.warn(`Publish failure alert not sent: ${error instanceof Error ? error.message : 'unknown error'}`);
