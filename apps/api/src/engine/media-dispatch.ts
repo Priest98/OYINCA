@@ -55,3 +55,34 @@ export async function dispatchMediaProcessing(assetId: string, kind: 'process-me
     throw new MediaDispatchError(`Media dispatch returned HTTP ${response.status}${detail ? `: ${detail}` : ''}.`, response.status);
   }
 }
+
+/**
+ * Starts the next publish pass right away when the scheduled one ran out of
+ * time or batch with work left (audit F11). Without this a burst drains at
+ * one pass per 5 minutes. One pass at a time (flow control parallelism=1), no
+ * retries: the 5-minute schedule stays the backstop, and publishOne's atomic
+ * claim makes overlapping passes safe anyway.
+ */
+export async function dispatchPublishContinuation(): Promise<void> {
+  const token = process.env.QSTASH_TOKEN;
+  const secret = process.env.CRON_SECRET;
+  if (!token || !secret) throw new MediaDispatchError('Publish continuation is not configured (QSTASH_TOKEN/CRON_SECRET).');
+  const destination = `${getAppUrl().replace(/\/$/, '')}/api/cron/publish-due`;
+  const response = await fetch(`${getQStashBaseUrl()}/v2/publish/${destination}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      'Upstash-Forward-Authorization': `Bearer ${secret}`,
+      'Upstash-Retries': '0',
+      'Upstash-Flow-Control-Key': 'oyinca-publish-continue',
+      'Upstash-Flow-Control-Value': 'parallelism=1',
+    },
+    body: '{}',
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => '')).slice(0, 200);
+    throw new MediaDispatchError(`Publish continuation returned HTTP ${response.status}${detail ? `: ${detail}` : ''}.`, response.status);
+  }
+}

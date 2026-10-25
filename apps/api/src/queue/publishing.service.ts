@@ -140,6 +140,8 @@ const PHOTO_COPY_PENDING_MESSAGE = 'Oyinca is still preparing this photo for Tik
  * would risk tripping THEIR rate limits instead of ours.
  */
 const PUBLISH_CONCURRENCY = 5;
+/** Due posts (and, separately, stale in-flight posts) picked up per pass. */
+const DUE_BATCH_SIZE = 50;
 
 /**
  * How long a PUBLISHING claim is respected before another runner may take
@@ -229,7 +231,7 @@ export class PublishingService {
         // from one whose targets are all already resolved.
         include: { targets: true },
         orderBy: { scheduledAt: 'asc' },
-        take: 50,
+        take: DUE_BATCH_SIZE,
       }),
       this.prisma.post.findMany({
         where: {
@@ -245,7 +247,7 @@ export class PublishingService {
         },
         include: { targets: true },
         orderBy: { updatedAt: 'asc' },
-        take: 50,
+        take: DUE_BATCH_SIZE,
       }),
     ]);
     const due = [...dueScheduled, ...stalePublishing];
@@ -347,7 +349,13 @@ export class PublishingService {
         `; TikTok status checks ${tiktokStatus.checked}, resolved ${tiktokStatus.resolved}.`,
       );
     }
-    return { checked: due.length, published, failed, tiktokStatusChecked: tiktokStatus.checked };
+    // Work was left for later (time ran out, or a full batch was picked up),
+    // and this pass got somewhere: the caller may start the next pass now
+    // instead of waiting for the 5-minute schedule. No progress means no
+    // continuation, so a post that can't be sent never drives a loop.
+    const moreWork = (deadlineHit || dueScheduled.length >= DUE_BATCH_SIZE || stalePublishing.length >= DUE_BATCH_SIZE)
+      && published + failed > 0;
+    return { checked: due.length, published, failed, tiktokStatusChecked: tiktokStatus.checked, moreWork };
   }
 
   /**

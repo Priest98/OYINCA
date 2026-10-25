@@ -1,4 +1,5 @@
 import { KayoService } from '../kayo/kayo.service';
+import { dispatchPublishContinuation } from '../engine/media-dispatch';
 import { Controller, Get, Post, Param, Headers, UnauthorizedException, Logger } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { timingSafeEqual } from 'crypto';
@@ -81,8 +82,16 @@ export class CronController {
   private async runPublishDue(authHeader?: string) {
     this.assertAuthorized(authHeader);
     const result = await this.trackedRun('publish_due', () => this.publishingService.publishDuePosts());
-    this.logger.log(`publish-due: ${JSON.stringify(result)}`);
-    return { success: true, ...result };
+    let continued = false;
+    if ((result as { moreWork?: boolean })?.moreWork) {
+      // Backlog: start the next pass now rather than in 5 minutes (F11).
+      continued = await dispatchPublishContinuation().then(() => true).catch((error: any) => {
+        this.logger.warn(`publish-due continuation not started; the 5-minute schedule will pick it up: ${error?.message || error}`);
+        return false;
+      });
+    }
+    this.logger.log(`publish-due: ${JSON.stringify({ ...result, continued })}`);
+    return { success: true, ...result, continued };
   }
 
   @Get('publish-due')
