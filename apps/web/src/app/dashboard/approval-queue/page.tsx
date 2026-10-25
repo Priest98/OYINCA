@@ -569,15 +569,20 @@ export default function ApprovalQueuePage() {
             <>
             {posts.length > 1 && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>{posts.length} posts waiting for you</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{posts.length} posts waiting for you</p>
+                  {/* The fast path: choose TikTok settings once for many posts (TikTok requires
+                      a person to choose them; nothing is pre-filled). */}
+                  <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Approve them together: select, choose TikTok settings once, done.</p>
+                </div>
                 <button
                   type="button"
-                  className="tt-chip tt-chip-quiet"
+                  className="tt-chip"
                   disabled={!!batchProgress}
                   onClick={() => setSelected(selectedPosts.length === posts.length ? new Set() : new Set(posts.map((p) => p.id)))}
                 >
                   <ListChecks className="h-4 w-4" aria-hidden />
-                  {selectedPosts.length === posts.length ? 'Clear selection' : 'Select all'}
+                  {selectedPosts.length === posts.length ? 'Clear selection' : 'Select all to approve'}
                 </button>
               </div>
             )}

@@ -162,7 +162,7 @@ const bootstrap = {
       await expect(first.getByLabel('Comment')).toBeChecked();
 
       // Approve all: select, one set of choices in a dialog previewing every post.
-      await page.getByRole('button', { name: 'Select all' }).click();
+      await page.getByRole('button', { name: 'Select all to approve' }).click();
       const bar = page.getByRole('region', { name: 'Approve selected posts' });
       await expect(bar).toContainText('3 selected');
       await page.getByLabel(/Select post: Tuesday special/).uncheck();
