@@ -89,11 +89,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // `next dev` would otherwise write apps/web/AGENTS.md; the repo keeps its own at the root.
+  agentRules: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
-  },
-  eslint: {
-    ignoreDuringBuilds: true,
   },
   typescript: {
     ignoreBuildErrors: false,

@@ -2,7 +2,7 @@
 
 ## Purpose and boundaries
 
-`apps/web` is the Next.js 15 App Router product UI, landing site, authenticated dashboard, and same-origin gateway to the Nest application. It renders workflows and calls domain APIs; domain policy, authorization, entitlement, publishing, and durable data logic belong in `apps/api`.
+`apps/web` is the Next.js 16 App Router (built with webpack: `next build --webpack`, because `next.config.ts` keeps sharp external through a webpack hook) product UI, landing site, authenticated dashboard, and same-origin gateway to the Nest application. It renders workflows and calls domain APIs; domain policy, authorization, entitlement, publishing, and durable data logic belong in `apps/api`.
 
 ## Architecture and data flow
 
