@@ -49,3 +49,5 @@ Thumbs.db
 /landing-mobile.png
 /apps/api/index.html
 /tests/e2e/tour/
+/tests/e2e/loading/
+/tests/e2e/landing-motion/
