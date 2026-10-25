@@ -6,10 +6,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
-const src = fs.readFileSync(path.join(__dirname, '../apps/web/src/lib/upload-file.ts'), 'utf8');
-const mod = { exports: {} };
-new Function('module', 'exports', ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText)(mod, mod.exports);
-const u = mod.exports;
+// Load a web lib file (and its local ./ imports, e.g. ./errors) without a bundler.
+function loadLib(name) {
+  const src = fs.readFileSync(path.join(__dirname, '../apps/web/src/lib', `${name}.ts`), 'utf8');
+  const mod = { exports: {} };
+  const localRequire = (spec) => (spec.startsWith('./') ? loadLib(spec.slice(2)) : require(spec));
+  new Function('module', 'exports', 'require', ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText)(mod, mod.exports, localRequire);
+  return mod.exports;
+}
+const u = loadLib('upload-file');
 const route = fs.readFileSync(path.join(__dirname, '../apps/web/src/app/api/media-upload-token/route.ts'), 'utf8');
 // The token route's own rule, copied from the source so a change there fails this test.
 const routeIsImage = new RegExp(/const isImage = \/(.+)\/i\.test\(pathname\)/.exec(route)[1], 'i');

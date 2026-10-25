@@ -35,6 +35,15 @@ const TAKE_OFF_PLATE_OPTIONS = [
   'Everything above',
 ];
 
+/** UTM/referral details saved when the visitor first arrived (see the landing page). */
+type StoredAttribution = { referralCode?: string; utmSource?: string; utmMedium?: string; utmCampaign?: string };
+/** The founding-creator application response, as far as this form reads it. */
+type FoundingCreatorResult = {
+  isExisting?: boolean;
+  message?: string;
+  application: { id: string; status: string; preferredContact: string };
+};
+
 export function FoundingCreatorForm() {
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [formData, setFormData] = useState({
@@ -64,7 +73,7 @@ export function FoundingCreatorForm() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<any | null>(null);
+  const [result, setResult] = useState<FoundingCreatorResult | null>(null);
 
   const totalSteps = 5;
 
@@ -171,7 +180,7 @@ export function FoundingCreatorForm() {
     const takeOffPlateText = formData.takeOffPlateWishes.join(', ');
 
     try {
-      let attribution: any = {};
+      let attribution: StoredAttribution = {};
       try {
         const stored = localStorage.getItem('oyinca_attribution');
         if (stored) attribution = JSON.parse(stored);

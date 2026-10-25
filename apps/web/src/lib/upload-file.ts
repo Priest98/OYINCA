@@ -1,3 +1,4 @@
+import { errorText } from './errors';
 // Pure helpers for browser-to-Blob uploads. Kept free of React and browser
 // globals so tests can run them directly.
 //
@@ -93,8 +94,8 @@ export function checkFile(file: FileLike, policy?: UploadPolicy | null): { ok: t
 }
 
 /** Turns Blob/network errors into a message a creator can act on. */
-export function friendlyUploadError(err: any, cancelledByUser = false): string {
-  const message = String(err?.message || '');
+export function friendlyUploadError(err: unknown, cancelledByUser = false): string {
+  const message = errorText(err) || '';
   if (cancelledByUser) return 'Upload cancelled.';
   if (/too large|cannot be greater than/i.test(message)) {
     return 'This file is larger than allowed. Videos can be up to 64 MB; compress or shorten it and try again.';
@@ -103,7 +104,7 @@ export function friendlyUploadError(err: any, cancelledByUser = false): string {
   if (/content type|not allowed/i.test(message) && /blob/i.test(message)) {
     return 'Unsupported file type. Allowed: JPG, PNG, GIF, WEBP images and MP4, MOV, WebM videos.';
   }
-  if (err?.name === 'AbortError' || /aborted|fetch|network|timed? ?out/i.test(message) || err instanceof TypeError) {
+  if ((err as { name?: unknown } | null)?.name === 'AbortError' || /aborted|fetch|network|timed? ?out/i.test(message) || err instanceof TypeError) {
     return 'The upload was interrupted (weak or changing connection). Keep this page open and tap Retry upload.';
   }
   return message.replace(/^Vercel Blob:\s*/i, '') || 'Upload failed. Try again.';

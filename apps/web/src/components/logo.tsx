@@ -26,7 +26,7 @@ export function Monogram({ className = "h-8 w-8", ...props }: React.ComponentPro
   );
 }
 
-export function Logo({ className = "", variant = "full", size = "md", ...props }: LogoProps) {
+export function Logo({ className = "", variant = "full", size, ...props }: LogoProps) {
   if (variant === "monogram") {
     // LogoProps extends ComponentProps<"div">, so `props` carries
     // div-typed event handlers (onCopy, etc.) that are not assignable to

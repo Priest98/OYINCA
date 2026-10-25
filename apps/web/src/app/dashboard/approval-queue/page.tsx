@@ -81,6 +81,11 @@ function combineDateTime(dateStr: string, timeStr: string): string | undefined {
   return new Date(y, m - 1, d, h, min, 0, 0).toISOString();
 }
 
+/** Default slot when editing a post that has no time yet. Called from click handlers only. */
+function oneHourFromNow(): Date {
+  return new Date(Date.now() + 60 * 60 * 1000);
+}
+
 export default function ApprovalQueuePage() {
   const [activeTab, setActiveTab] = useState<'posts' | 'replies'>('posts');
   const [posts, setPosts] = useState<QueuePost[]>([]);
@@ -280,7 +285,7 @@ export default function ApprovalQueuePage() {
     setEditHashtags(post.hashtags?.join(' ') || '');
     setEditCta(post.ctaText || '');
     setEditPlatforms(new Set((post.targets || []).map((t) => t.platform)));
-    const base = post.scheduledAt ? new Date(post.scheduledAt) : new Date(Date.now() + 60 * 60 * 1000);
+    const base = post.scheduledAt ? new Date(post.scheduledAt) : oneHourFromNow();
     setEditDate(toDateInputValue(base));
     setEditTime(toTimeInputValue(base));
   };
@@ -879,7 +884,8 @@ export default function ApprovalQueuePage() {
               <motion.div
                 key="batch-bar"
                 {...notice}
-                className="sticky bottom-4 z-20 exec-card px-4 py-3 flex flex-wrap items-center gap-3"
+                className="sticky z-20 exec-card px-4 py-3 flex flex-wrap items-center gap-3"
+                style={{ bottom: 'var(--kayo-fab-clearance, 1rem)' }}
                 role="region"
                 aria-label="Approve selected posts"
               >

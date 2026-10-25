@@ -34,3 +34,5 @@ jobs:
         run: npx tsc --noEmit -p apps/api/tsconfig.build.json
       - name: Web type check
         run: npx tsc --noEmit -p apps/web/tsconfig.json
+      - name: Web lint
+        run: npm run lint --workspace=apps/web

@@ -28,6 +28,8 @@ export default function AgencyCalendarPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [needsUpgrade, setNeedsUpgrade] = useState(false);
+  // Captured once per visit so Today/Tomorrow labels are stable across re-renders.
+  const [now] = useState(() => Date.now());
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [retry, setRetry] = useState(0);
 
@@ -84,8 +86,8 @@ export default function AgencyCalendarPage() {
   }
   if (error) return <PageStatus className="space-y-6" title="Client calendar" subtitle="Everything scheduled across your clients for the next 30 days." error={error} onRetry={() => setRetry((value) => value + 1)} retryLabel="Retry calendar" />;
 
-  const todayKey = dayKey(new Date());
-  const tomorrowKey = dayKey(new Date(Date.now() + DAY_MS));
+  const todayKey = dayKey(new Date(now));
+  const tomorrowKey = dayKey(new Date(now + DAY_MS));
 
   const labelFor = (key: string) => {
     if (key === todayKey) return 'Today';

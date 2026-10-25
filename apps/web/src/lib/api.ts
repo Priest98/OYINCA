@@ -205,8 +205,8 @@ export async function logout(): Promise<void> {
 // cache away, and pages that need fresh data after a mutation already
 // call their own reload function, which simply repopulates the cache.
 const GET_CACHE_TTL_MS = 15_000;
-const getCache = new Map<string, { expiresAt: number; data: any }>();
-const inFlight = new Map<string, Promise<any>>();
+const getCache = new Map<string, { expiresAt: number; data: unknown }>();
+const inFlight = new Map<string, Promise<unknown>>();
 
 function clearGetCache() {
   getCache.clear();
@@ -254,7 +254,7 @@ export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}
       throw new Error('You’ve been signed out. Sign in again.');
     }
 
-    let data: any = null;
+    let data: unknown = null;
     try {
       data = await res.json();
     } catch {
@@ -262,8 +262,9 @@ export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}
     }
 
     if (!res.ok) {
-      const message = data?.message || `Request failed (${res.status})`;
-      const err: any = new Error(Array.isArray(message) ? message.join(', ') : message);
+      const bodyMessage = (data as { message?: unknown } | null)?.message;
+      const message = typeof bodyMessage === 'string' || Array.isArray(bodyMessage) ? bodyMessage : `Request failed (${res.status})`;
+      const err = new Error(Array.isArray(message) ? message.join(', ') : message) as Error & { status?: number };
       // Attached (not just thrown as a string) so callers that need to
       // distinguish e.g. 403 (access denied) from a generic failure can --
       // see the /dashboard/admin layout's use of this for platformRole

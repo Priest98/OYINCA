@@ -12,6 +12,12 @@
 
 
 /* ── Help with Kayo: corner button + side panel (full screen on phones) ── */
+/* Space a bottom-sticky bar must leave so Kayo's button never covers it
+   (button offset + 48px button + 12px gap). Used by the approval batch bar. */
+:root { --kayo-fab-clearance: 80px; }
+@media (max-width: 1023px) {
+  :root { --kayo-fab-clearance: calc(4rem + env(safe-area-inset-bottom) + 72px); }
+}
 .kayo-fab {
   position: fixed; right: 20px; bottom: 20px; z-index: 40;
   display: inline-flex; align-items: center; gap: 8px;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Eye,
@@ -63,8 +63,8 @@ export default function EngineWorkflowVisualization() {
   // of blending in with routine progress messages in the same neutral
   // gray -- a failed publish is not "just more pipeline activity."
   const [latestIsFailure, setLatestIsFailure] = useState(false);
-  const [, forceTick] = useState(0);
-  const latestEventAtRef = useRef<number>(0);
+  const [now, setNow] = useState(() => Date.now());
+  const [latestEventAt, setLatestEventAt] = useState(0);
 
   useEngineEvents((event: EngineEvent) => {
     const now = Date.now();
@@ -76,18 +76,17 @@ export default function EngineWorkflowVisualization() {
       setLatestMessage(event.message);
       setLatestIsFailure(event.type === 'PUBLISH_FAILED');
     }
-    latestEventAtRef.current = now;
+    setLatestEventAt(now);
   });
 
   // Re-render periodically so nodes decay from "pulsing" -> "recent" ->
   // "idle" over time even with no new events arriving.
   useEffect(() => {
-    const interval = setInterval(() => forceTick((n) => n + 1), 1000);
+    const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const now = Date.now();
-  const isLive = now - latestEventAtRef.current < PULSE_WINDOW_MS;
+  const isLive = now - latestEventAt < PULSE_WINDOW_MS;
 
   const stateFor = (key: StageKey): "pulsing" | "recent" | "idle" => {
     const at = lastActive[key];

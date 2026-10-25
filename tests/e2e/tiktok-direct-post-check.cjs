@@ -66,7 +66,7 @@ const bootstrap = {
         const panel = page.getByRole('region', { name: 'TikTok post settings' });
         await expect(panel).toBeVisible({ timeout: 30000 });
         await expect(panel).toContainText('Oyinca QA');
-        const approve = page.getByRole('button', { name: /Approve &/ });
+        const approve = page.getByRole('button', { name: 'Approve', exact: true });
         const chip = (name) => panel.locator('label.tt-chip', { hasText: name });
         const radio = (name) => panel.getByRole('radio', { name });
         // One-tap privacy chips; no default, posting blocked until the creator chooses.

@@ -598,7 +598,8 @@ export default function MediaLibraryPage() {
         )}
 
         <UploadDropzone
-          onUploaded={handleUploaded}
+          // register returns the full MediaAsset row; the dropzone only types what it reads.
+          onUploaded={(asset) => handleUploaded(asset as unknown as MediaAsset)}
           mode={composerMode}
           onCarouselAssetReady={handleCarouselAssetReady}
         />

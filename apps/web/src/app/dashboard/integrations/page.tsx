@@ -149,7 +149,7 @@ export default function ConnectedAccountsPage() {
       // switched to a different client. The backend re-verifies this
       // brandId against real membership (assertBrandAccess in
       // oauth.controller.ts) rather than trusting it outright.
-      const data = await apiFetch<{ socialAccounts?: any[] }>(`/oauth/accounts?brandId=${encodeURIComponent(getBrandId())}`);
+      const data = await apiFetch<{ socialAccounts?: ConnectedAccount[] }>(`/oauth/accounts?brandId=${encodeURIComponent(getBrandId())}`);
       setAccounts(data.socialAccounts || []);
     } catch {
       setLoadError(true);

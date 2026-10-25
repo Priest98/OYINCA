@@ -105,7 +105,9 @@ export function EngineEventsProvider({ children }: { children: React.ReactNode }
  */
 export function useEngineEvents(onEvent: (event: EngineEvent) => void) {
   const handlerRef = useRef(onEvent);
-  handlerRef.current = onEvent;
+  useEffect(() => {
+    handlerRef.current = onEvent;
+  });
   const ctx = useContext(EngineEventsContext);
 
   useEffect(() => {
@@ -141,6 +143,5 @@ export function useEngineEvents(onEvent: (event: EngineEvent) => void) {
     return () => {
       source?.close();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx]);
 }

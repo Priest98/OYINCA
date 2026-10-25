@@ -34,7 +34,12 @@ interface UploadItem {
 }
 
 /** Status fields the upload poll reads for one asset. */
-type PolledAsset = { id: string; status: string; processingNextAttemptAt?: string | null };
+type PolledAsset = { id: string; status: string; processingNextAttemptAt?: string | null; processingAttempts?: number; createdAt: string; processingStage?: string | null; lastErrorMessage?: string | null };
+/** What /media/register returns, as far as this component reads it. */
+/** What /media/register returns: the new MediaAsset row (the fields this component itself reads). */
+export interface RegisteredAsset { id: string; filename: string; blobUrl: string; mimeType: string; status: string; createdAt: string }
+/** JSON bodies from the media endpoints (errors, policy, processing result). */
+type MediaApiBody = { message?: string | string[]; status?: string; lastErrorMessage?: string | null } | null;
 
 /** A registered upload still untouched after this long is re-requested once. */
 const QUEUE_STALL_MS = 30_000;
@@ -61,7 +66,7 @@ async function uploadAndRegister(
   onProgress: (pct: number) => void,
   signal: AbortSignal,
   mode: 'single' | 'carousel',
-): Promise<any> {
+): Promise<RegisteredAsset> {
   const brandId = getBrandId();
   // Security audit fix (3.5): no client-readable token to check or attach
   // anymore -- the httpOnly session cookie travels automatically on these
@@ -74,7 +79,7 @@ async function uploadAndRegister(
   // Check against this brand's live limits (storage left, video cap) before
   // sending any bytes, so the creator sees a clear reason instead of Blob's.
   const policyRes = await fetch(`${API_BASE}/brands/${brandId}/media/upload-policy`, { signal, credentials: "include" });
-  let policyBody: any = null;
+  let policyBody: (MediaApiBody & Partial<UploadPolicy>) | null = null;
   try { policyBody = await policyRes.json(); } catch {}
   if (!policyRes.ok) {
     if (policyRes.status === 401) throw new Error("You’ve been signed out. Sign in again.");
@@ -115,7 +120,7 @@ async function uploadAndRegister(
     }),
   });
 
-  let body: any = null;
+  let body: MediaApiBody = null;
   try { body = await res.json(); } catch {}
 
   if (!res.ok) {
@@ -126,7 +131,7 @@ async function uploadAndRegister(
     throw new Error(message);
   }
 
-  return body;
+  return body as unknown as RegisteredAsset;
 }
 
 /** Fires Oyinca's processing pipeline for a just-registered asset.
@@ -135,14 +140,14 @@ async function uploadAndRegister(
  * queue loop (so the next file can start immediately); its own resolution
  * is used purely to catch the case where the request itself never made it
  * (network drop) since the live stage checklist otherwise comes from SSE. */
-async function triggerProcessing(brandId: string, assetId: string, automatic = false): Promise<any> {
+async function triggerProcessing(brandId: string, assetId: string, automatic = false): Promise<MediaApiBody> {
   // automatic: only starts a retry the server already scheduled and that is
   // now due (the server checks); it never resets the attempt limit.
   const res = await fetch(`${API_BASE}/brands/${brandId}/media/assets/${assetId}/process${automatic ? "?mode=auto" : ""}`, {
     method: "POST",
     credentials: "include",
   });
-  let body: any = null;
+  let body: MediaApiBody = null;
   try { body = await res.json(); } catch {}
   if (!res.ok) {
     const message = body?.message || "This file didn’t start processing. Retry it.";
@@ -155,7 +160,7 @@ async function triggerProcessing(brandId: string, assetId: string, automatic = f
 }
 
 interface UploadDropzoneProps {
-  onUploaded?: (asset: any) => void;
+  onUploaded?: (asset: RegisteredAsset) => void;
   /**
    * 'single' (default): unchanged behavior -- every uploaded file
    * immediately triggers the automatic Oyinca pipeline and becomes its
@@ -233,10 +238,10 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           // Queue delivery never arrived (e.g. dispatch refused): ask the
           // server once per upload to start it; it processes inline if the
           // queue is unavailable.
-          const stalled = Array.isArray(assets) ? assets.filter((asset: any) => asset.status === "PENDING"
+          const stalled = Array.isArray(assets) ? (assets as PolledAsset[]).filter((asset) => asset.status === "PENDING"
             && !asset.processingAttempts
             && !nudgedRef.current.has(asset.id)
-            && Date.now() - new Date(asset.createdAt).getTime() > QUEUE_STALL_MS).map((asset: any) => asset.id as string) : [];
+            && Date.now() - new Date(asset.createdAt).getTime() > QUEUE_STALL_MS).map((asset) => asset.id) : [];
           for (const assetId of stalled) {
             nudgedRef.current.add(assetId);
             void triggerProcessing(getBrandId(), assetId, true).catch(() => { /* the poll reports the eventual state */ });
@@ -254,7 +259,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           }
           if (Array.isArray(assets)) setItems((current) => current.map((item) => {
             if (item.status !== "processing" && !(item.status === "error" && item.autoRetryAt)) return item;
-            const asset = assets.find((value: any) => value.id === item.assetId);
+            const asset = (assets as PolledAsset[]).find((value) => value.id === item.assetId);
             if (!asset) return item;
             if (asset.status === "FAILED") {
               const autoRetryAt = asset.processingNextAttemptAt ? new Date(asset.processingNextAttemptAt).getTime() : undefined;

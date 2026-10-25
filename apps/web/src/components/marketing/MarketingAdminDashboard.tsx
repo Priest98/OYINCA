@@ -3,10 +3,23 @@
 import React, { useEffect, useState } from 'react';
 import { Users, Trophy, TrendingUp, RefreshCw, Search, ExternalLink, ShieldCheck } from 'lucide-react';
 
+type EarlyAccessRow = {
+  id: string; position: number; fullName: string; email?: string; tiktokUsername: string; niche: string;
+  followerRange: string; country: string; referralCode?: string; referralCount: number; createdAt: string;
+};
+type CreatorRow = {
+  id: string; fullName: string; email?: string; internalScore: number; tiktokUsername: string; tiktokProfileUrl?: string;
+  followerRange: string; niche: string; status: string; sampleVideoUrls?: string[]; willingAutopilotChallenge?: string;
+};
+type MarketingStats = {
+  earlyAccess?: { total?: number; targetRange?: string; today?: number; thisWeek?: number; recent?: EarlyAccessRow[] };
+  foundingCreators?: { totalApplications?: number; accepted?: number; underReview?: number; recent?: CreatorRow[] };
+};
+
 export function MarketingAdminDashboard() {
-  const [stats, setStats] = useState<any | null>(null);
-  const [earlyAccessList, setEarlyAccessList] = useState<any[]>([]);
-  const [creatorsList, setCreatorsList] = useState<any[]>([]);
+  const [stats, setStats] = useState<MarketingStats | null>(null);
+  const [earlyAccessList, setEarlyAccessList] = useState<EarlyAccessRow[]>([]);
+  const [creatorsList, setCreatorsList] = useState<CreatorRow[]>([]);
   const [activeTab, setActiveTab] = useState<'overview' | 'early-access' | 'creators'>('overview');
 
   const [search, setSearch] = useState('');
@@ -178,7 +191,7 @@ export function MarketingAdminDashboard() {
             </h3>
 
             <div className="space-y-3">
-              {(stats?.earlyAccess?.recent || []).map((item: any) => (
+              {(stats?.earlyAccess?.recent || []).map((item) => (
                 <div key={item.id} className="p-4 rounded-xl lp-glass flex items-center justify-between">
                   <div>
                     <div className="text-xs font-bold text-white flex items-center gap-2">
@@ -210,7 +223,7 @@ export function MarketingAdminDashboard() {
             </h3>
 
             <div className="space-y-3">
-              {(stats?.foundingCreators?.recent || []).map((item: any) => (
+              {(stats?.foundingCreators?.recent || []).map((item) => (
                 <div key={item.id} className="p-4 rounded-xl lp-glass flex items-center justify-between">
                   <div>
                     <div className="text-xs font-bold text-white flex items-center gap-2">

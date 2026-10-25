@@ -52,7 +52,6 @@ function useSpotlightRect(target: string | null): Rect | null {
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, pathname]);
 
   return rect;

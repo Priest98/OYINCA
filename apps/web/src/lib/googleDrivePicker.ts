@@ -42,7 +42,11 @@
 
 declare global {
   interface Window {
+    // Google Identity Services and the Picker API are loaded from Google's
+    // script tags and ship no TypeScript types; the shapes used are narrowed below.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     google?: any;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     gapi?: any;
   }
 }
@@ -78,7 +82,7 @@ async function getDriveFileAccessToken(clientId: string): Promise<string> {
     const tokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: 'https://www.googleapis.com/auth/drive.file',
-      callback: (response: any) => {
+      callback: (response: { error?: string; error_description?: string; access_token?: string }) => {
         if (response.error) {
           reject(new Error(response.error_description || response.error));
           return;
@@ -134,7 +138,7 @@ export async function pickGoogleDriveFolder(): Promise<PickedGoogleDriveFolder |
       .setOAuthToken(accessToken)
       .setDeveloperKey(apiKey)
       .setTitle('Choose a folder for Oyinca to watch')
-      .setCallback((data: any) => {
+      .setCallback((data: { action: string; docs?: { id: string; name: string }[] }) => {
         if (data.action === picker.picker.Action.PICKED) {
           const doc = data.docs?.[0];
           resolve(doc ? { id: doc.id, name: doc.name } : null);

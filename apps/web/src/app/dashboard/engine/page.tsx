@@ -52,7 +52,6 @@ const COMMON_TIME_ZONES = [
 
 function timeZoneOptions(): string[] {
   try {
-    // @ts-ignore -- supportedValuesOf isn't in older TS lib targets
     const all: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
     return all.length > 0 ? all : COMMON_TIME_ZONES;
   } catch {
@@ -173,20 +172,6 @@ export default function AmaiEnginePage() {
     } finally { setSaving(false); }
   };
 
-  // One-time nudge: if the saved time zone is still the default (meaning
-  // it's never been explicitly set), suggest the browser's detected zone.
-  // Doesn't fire again once the config actually has a real value saved.
-  useEffect(() => {
-    if (!config || config.timeZone !== 'UTC') return;
-    try {
-      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (detected && detected !== 'UTC') {
-        savePostingSchedule({ timeZone: detected });
-      }
-    } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config?.id]);
-
   const savePostingSchedule = async (patch: Partial<Pick<EngineConfig, 'postsPerDay' | 'scheduleStartFrom' | 'customStartDate' | 'timeZone' | 'schedulingPlatform'>>) => {
     if (!config || saving) return;
     const next = { ...config, ...patch };
@@ -201,6 +186,20 @@ export default function AmaiEnginePage() {
       setSaving(false);
     }
   };
+
+  // One-time nudge: if the saved time zone is still the default (meaning
+  // it's never been explicitly set), suggest the browser's detected zone.
+  // Doesn't fire again once the config actually has a real value saved.
+  useEffect(() => {
+    if (!config || config.timeZone !== 'UTC') return;
+    try {
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected && detected !== 'UTC') {
+        savePostingSchedule({ timeZone: detected });
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config?.id]);
 
   if (loading || loadError || !config) {
     return (

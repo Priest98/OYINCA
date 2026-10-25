@@ -38,6 +38,16 @@ const SOURCE_OPTIONS = [
   'Other',
 ];
 
+/** UTM/referral details saved when the visitor first arrived (see the landing page). */
+type StoredAttribution = { referralCode?: string; utmSource?: string; utmMedium?: string; utmCampaign?: string };
+/** The early-access signup response, as far as this form reads it. */
+type EarlyAccessResult = {
+  isExisting?: boolean;
+  message?: string;
+  totalCount: number;
+  signup: { fullName: string; position: number; referralCode: string; referralCount?: number; rewardTier?: string };
+};
+
 export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
   const [currentStep, setCurrentStep] = useState<number>(1);
   const [formData, setFormData] = useState({
@@ -59,7 +69,7 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successResult, setSuccessResult] = useState<any | null>(null);
+  const [successResult, setSuccessResult] = useState<EarlyAccessResult | null>(null);
 
   const totalSteps = 5;
 
@@ -163,7 +173,7 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
       .join(', ');
 
     try {
-      let attribution: any = {};
+      let attribution: StoredAttribution = {};
       try {
         const stored = localStorage.getItem('oyinca_attribution');
         if (stored) attribution = JSON.parse(stored);

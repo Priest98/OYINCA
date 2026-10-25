@@ -114,12 +114,10 @@ export default function Home() {
     <div className="light ls">
       <script
         type="application/ld+json"
-        // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       {/* Before first paint: mark the page for the hero entrance (skipped for reduced motion). */}
       <script
-        // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: "try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('oy-motion')}catch(e){}" }}
       />
       <LandingMotion />
