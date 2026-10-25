@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -57,7 +58,7 @@ export default function ErrorDetailPage() {
     setError(null);
     apiFetch<ErrorGroupDetail>(`/admin/errors/${id}`)
       .then(setData)
-      .catch((e: any) => setError(e?.message || "Couldn't load this error."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load this error."))
       .finally(() => setLoading(false));
   };
 
@@ -70,8 +71,8 @@ export default function ErrorDetailPage() {
       const action = data.group.resolved ? 'unresolve' : 'resolve';
       await apiFetch(`/admin/errors/${id}/${action}`, { method: 'POST' });
       load();
-    } catch (e: any) {
-      setError(e?.message || 'Failed to update.');
+    } catch (e) {
+      setError(errorText(e) || 'Failed to update.');
     } finally {
       setActing(false);
     }
@@ -82,8 +83,8 @@ export default function ErrorDetailPage() {
     try {
       await apiFetch(`/admin/errors/${id}/ignore`, { method: 'POST' });
       load();
-    } catch (e: any) {
-      setError(e?.message || 'Failed to update.');
+    } catch (e) {
+      setError(errorText(e) || 'Failed to update.');
     } finally {
       setActing(false);
     }
@@ -94,8 +95,8 @@ export default function ErrorDetailPage() {
     try {
       await apiFetch(`/admin/errors/${id}/acknowledge`, { method: 'POST' });
       load();
-    } catch (e: any) {
-      setError(e?.message || 'Failed to update.');
+    } catch (e) {
+      setError(errorText(e) || 'Failed to update.');
     } finally {
       setActing(false);
     }

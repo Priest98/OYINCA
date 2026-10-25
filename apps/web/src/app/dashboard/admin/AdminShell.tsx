@@ -1,5 +1,6 @@
 "use client";
 
+import { errorStatus } from '@/lib/errors';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -49,9 +50,9 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       .then(() => {
         if (!cancelled) setGate('allowed');
       })
-      .catch((err: any) => {
+      .catch((err: unknown) => {
         if (cancelled) return;
-        setGate(err?.status === 401 || err?.status === 403 ? 'denied' : 'unavailable');
+        setGate(errorStatus(err) === 401 || errorStatus(err) === 403 ? 'denied' : 'unavailable');
       });
     return () => {
       cancelled = true;

@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/errors';
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, ArrowLeft, Loader2, Check, AlertCircle } from 'lucide-react';
 import { ReferralShareCard } from './ReferralShareCard';
@@ -195,8 +196,8 @@ export function EarlyAccessForm({ initialReferralCode }: EarlyAccessFormProps) {
       }
 
       setSuccessResult(data);
-    } catch (err: any) {
-      setError(err.message || 'That didn’t go through. Try again.');
+    } catch (err) {
+      setError(errorText(err) || 'That didn’t go through. Try again.');
     } finally {
       setLoading(false);
     }

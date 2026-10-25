@@ -151,7 +151,7 @@ export default function ConnectedAccountsPage() {
       // oauth.controller.ts) rather than trusting it outright.
       const data = await apiFetch<{ socialAccounts?: any[] }>(`/oauth/accounts?brandId=${encodeURIComponent(getBrandId())}`);
       setAccounts(data.socialAccounts || []);
-    } catch (err) {
+    } catch {
       setLoadError(true);
     } finally {
       setLoading(false);

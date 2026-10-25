@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Logo } from '@/components/logo';
 import Input from '@/components/ui/Input';
@@ -14,7 +14,6 @@ import "@/styles/auth.css";
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
-  const router = useRouter();
   const token = searchParams.get('token') || '';
 
   const [newPassword, setNewPassword] = useState('');
@@ -59,7 +58,7 @@ function ResetPasswordContent() {
       } else {
         setError(data.message || 'This reset link has expired or was already used. Request a new one.');
       }
-    } catch (err) {
+    } catch {
       setError('Can’t reach Oyinca. Check your connection and try again.');
     } finally {
       setLoading(false);

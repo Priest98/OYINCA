@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -54,7 +55,7 @@ export default function ErrorsPage() {
     if (source) qs.set('source', source);
     apiFetch<ErrorsResponse>(`/admin/errors?${qs.toString()}`)
       .then(setData)
-      .catch((e: any) => setError(e?.message || "Couldn't load errors."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load errors."))
       .finally(() => setLoading(false));
   }, [page, showResolved, subsystem, source, retry]);
 

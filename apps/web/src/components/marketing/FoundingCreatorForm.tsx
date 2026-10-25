@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from '@/lib/errors';
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, ArrowLeft, Loader2, Trophy, AlertCircle, Check } from 'lucide-react';
 
@@ -216,8 +217,8 @@ export function FoundingCreatorForm() {
       }
 
       setResult(data);
-    } catch (err: any) {
-      setError(err.message || 'That didn’t go through. Try again.');
+    } catch (err) {
+      setError(errorText(err) || 'That didn’t go through. Try again.');
     } finally {
       setLoading(false);
     }
@@ -555,7 +556,7 @@ export function FoundingCreatorForm() {
 
               <div>
                 <label className="block text-sm font-bold mb-1" style={{ color: 'var(--lp-text-primary)' }}>
-                  Share 1–3 TikToks you're proud of.
+                  Share 1–3 TikToks you’re proud of.
                 </label>
                 <p className="text-xs mb-2" style={{ color: 'var(--lp-text-secondary)' }}>Paste the links.</p>
                 <div className="space-y-3">
@@ -592,7 +593,7 @@ export function FoundingCreatorForm() {
 
               <div className="pt-2">
                 <label className="block text-sm font-bold mb-1" style={{ color: 'var(--lp-text-primary)' }}>
-                  What's the hardest part of keeping your TikTok running?
+                  What’s the hardest part of keeping your TikTok running?
                 </label>
                 <p className="text-xs text-[var(--lp-cyan)] mb-2">Select all that apply.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

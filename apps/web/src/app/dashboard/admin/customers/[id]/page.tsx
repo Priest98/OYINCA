@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -50,7 +51,7 @@ export default function CustomerDetailPage() {
     setError(null);
     apiFetch<CustomerDetail>(`/admin/customers/${id}`)
       .then(setData)
-      .catch((e: any) => setError(e?.message || "Couldn't load this customer."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load this customer."))
       .finally(() => setLoading(false));
   }, [id, retry]);
 

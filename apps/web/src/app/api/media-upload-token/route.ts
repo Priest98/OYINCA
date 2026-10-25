@@ -1,4 +1,5 @@
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
+import { errorText } from '@/lib/errors';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getBackendPort } from '@/lib/backendPort';
 
@@ -86,9 +87,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       onUploadCompleted: async () => {},
     });
     return NextResponse.json(jsonResponse);
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error?.message || 'Upload authorization failed.' },
+      { error: errorText(error) || 'Upload authorization failed.' },
       { status: 400 },
     );
   }

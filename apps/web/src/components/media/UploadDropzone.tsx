@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
 import {
@@ -301,7 +302,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
 
       // Registration durably queues the work. SSE observes its progress.
 
-    } catch (err: any) {
+    } catch (err) {
       setItems((prev) =>
         prev.map((i) => (i.id === item.id ? { ...i, status: "error", error: friendlyUploadError(err, controller.signal.aborted) } : i))
       );
@@ -354,9 +355,9 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
     try {
       await triggerProcessing(getBrandId(), item.assetId);
       setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, retrying: false } : i)));
-    } catch (err: any) {
+    } catch (err) {
       // The upload itself is safe; only this processing attempt failed.
-      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "error", retrying: false, error: err?.message || "Oyinca failed to start." } : i)));
+      setItems((prev) => prev.map((i) => (i.id === item.id ? { ...i, status: "error", retrying: false, error: errorText(err) || "Oyinca failed to start." } : i)));
     }
   };
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -48,7 +49,7 @@ export default function CustomersPage() {
     const qs = new URLSearchParams({ page: String(page), limit: '25', ...(search ? { search } : {}) });
     apiFetch<CustomersResponse>(`/admin/customers?${qs.toString()}`)
       .then(setData)
-      .catch((e: any) => setError(e?.message || "Couldn't load customers."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load customers."))
       .finally(() => setLoading(false));
   }, [page, search, retry]);
 

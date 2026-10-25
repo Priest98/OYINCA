@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
@@ -37,7 +38,7 @@ export default function AuditLogPage() {
     const qs = new URLSearchParams({ page: String(page), limit: '50' });
     apiFetch<AuditLogResponse>(`/admin/audit-log?${qs.toString()}`)
       .then(setData)
-      .catch((e: any) => setError(e?.message || "Couldn't load the audit log."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load the audit log."))
       .finally(() => setLoading(false));
   }, [page, retry]);
 

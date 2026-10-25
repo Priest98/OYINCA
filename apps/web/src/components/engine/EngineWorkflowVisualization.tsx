@@ -129,7 +129,7 @@ export default function EngineWorkflowVisualization() {
           className="absolute top-6 left-0 right-0 h-px hidden sm:block"
           style={{ backgroundColor: "var(--card-border)" }}
         />
-        {STAGES.map((stage, i) => {
+        {STAGES.map((stage) => {
           const state = stateFor(stage.key);
           const Icon = stage.icon;
           return (

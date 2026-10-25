@@ -118,7 +118,7 @@ function VerifyEmailContent() {
         setNeedsNewSignup(data.code === 'PASSWORD_MISMATCH');
         setError(data.message || 'This link has expired or was already used. Sign in to get a new one.');
       }
-    } catch (e) {
+    } catch {
       setSetup(null);
       setError('Can’t reach Oyinca. Check your connection and try again.');
     } finally {
@@ -144,7 +144,7 @@ function VerifyEmailContent() {
       } else {
         setError(data.message || 'Couldn’t resend the email. Try again in a minute.');
       }
-    } catch (e) {
+    } catch {
       setError('Can’t reach Oyinca. Check your connection and try again.');
     } finally {
       setResending(false);

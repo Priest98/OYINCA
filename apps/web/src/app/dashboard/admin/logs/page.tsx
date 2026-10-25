@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
@@ -37,7 +38,7 @@ export default function LogsPage() {
     const qs = new URLSearchParams({ page: String(page), limit: '50' });
     apiFetch<LogsResponse>(`/admin/logs?${qs.toString()}`)
       .then(setData)
-      .catch((e: any) => setError(e?.message || "Couldn't load logs."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load logs."))
       .finally(() => setLoading(false));
   }, [page, retry]);
 
@@ -46,7 +47,7 @@ export default function LogsPage() {
       <div>
         <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Logs</h1>
         <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-          Real captured-exception events, flat and ungrouped. Not a general request log: Oyinca doesn't
+          Real captured-exception events, flat and ungrouped. Not a general request log: Oyinca doesn’t
           have a unified application logger beyond this yet, so this is scoped to real errors only.
         </p>
       </div>

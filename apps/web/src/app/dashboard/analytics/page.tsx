@@ -9,7 +9,7 @@ import StatCard from '@/components/ui/StatCard';
 import EmptyState from '@/components/ui/EmptyState';
 import { SkeletonListRows } from '@/components/ui/Skeleton';
 import { Reveal } from '@/components/ui/Reveal';
-import { CheckCircle2, XCircle, CalendarClock, Clock, Loader2, Activity } from 'lucide-react';
+import { CheckCircle2, XCircle, CalendarClock, Clock, Activity } from 'lucide-react';
 
 const EVENT_LABEL: Record<string, string> = {
   MEDIA_UPLOADED: 'Media uploaded',
@@ -52,7 +52,7 @@ export default function AnalyticsPage() {
     try {
       const stats = await brandFetch<{needsApprovalCount:number; scheduledCount:number; publishedCount:number; failedCount:number}>('/posts/stats');
       setCounts({ pending: stats.needsApprovalCount, scheduled: stats.scheduledCount, published: stats.publishedCount, failed: stats.failedCount });
-    } catch (e) {
+    } catch {
       setLoadError(true);
     } finally {
       setLoading(false);

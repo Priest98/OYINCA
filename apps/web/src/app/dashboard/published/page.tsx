@@ -10,7 +10,7 @@ import { SkeletonListRows } from '@/components/ui/Skeleton';
 import { Reveal } from '@/components/ui/Reveal';
 import { brandFetch } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
-import { CheckCircle2, Video, Loader2, Eye, Heart, MessageCircle, Share2 } from 'lucide-react';
+import { CheckCircle2, Video, Eye, Heart, MessageCircle, Share2 } from 'lucide-react';
 
 interface PerformanceSnapshot {
   views: number;
@@ -54,7 +54,7 @@ export default function PublishedPostsPage() {
     try {
       const data = await brandFetch<PublishedPost[]>('/posts?status=PUBLISHED');
       setPosts(Array.isArray(data) ? data : []);
-    } catch (e: any) {
+    } catch {
       setError('Your published posts couldn’t load.');
     } finally {
       setLoading(false);

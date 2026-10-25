@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { Pencil } from 'lucide-react';
@@ -48,7 +49,7 @@ export default function AdminPricingPage() {
     setError(null);
     apiFetch<{ prices: PriceRow[] }>('/admin/pricing')
       .then((d) => setRows(d.prices))
-      .catch((e: any) => setError(e?.message || "Couldn't load pricing."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load pricing."))
       .finally(() => setLoading(false));
   };
 
@@ -181,8 +182,8 @@ function EditPriceModal({ row, onClose, onSaved }: { row: PriceRow; onClose: () 
         }),
       });
       onSaved();
-    } catch (e: any) {
-      setError(e?.message || 'Could not save this price. Check that the required Stripe/Paystack setup (Product id / secret key) is configured.');
+    } catch (e) {
+      setError(errorText(e) || 'Could not save this price. Check that the required Stripe/Paystack setup (Product id / secret key) is configured.');
     } finally {
       setSaving(false);
     }
@@ -198,7 +199,7 @@ function EditPriceModal({ row, onClose, onSaved }: { row: PriceRow; onClose: () 
         </div>
 
         <label className="block">
-          <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Regular price (display "was" price)</span>
+          <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Regular price (display “was” price)</span>
           <input aria-label="Regular price"
             type="number"
             min={0}

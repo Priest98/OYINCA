@@ -64,7 +64,7 @@ test('Share shows its progress above the queue and checks an unclear result befo
   assert.match(q, /Publishing to \$\{publishing\.platform\}…/);
   assert.match(q, /Checking whether it was sent…/);
   // a clear 4xx refusal restores the card; anything else asks the server first
-  assert.match(q, /e\.status < 500\) \{\s*\/\/ A clear refusal[^\n]*\n\s*setPosts\(snapshot\)/);
+  assert.match(q, /const status = errorStatus\(e\);\s*if \(status !== undefined && status < 500\) \{\s*\/\/ A clear refusal[^\n]*\n\s*setPosts\(snapshot\)/);
   assert.match(q, /await settleUncertainPublish\(id, snapshot\)/);
   // when the server can't be reached, the post is not offered for Share again
   assert.match(q, /setPosts\(snapshot\.filter\(\(p\) => p\.id !== id\)\)/);

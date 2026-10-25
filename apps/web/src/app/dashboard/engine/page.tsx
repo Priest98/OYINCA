@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import Modal from '@/components/ui/Modal';
@@ -17,7 +18,6 @@ import {
   Zap,
   Pause,
   CheckCircle2,
-  Users,
   AlertTriangle,
   Activity,
   CalendarClock,
@@ -90,7 +90,7 @@ export default function AmaiEnginePage() {
     try {
       const cfg = await brandFetch<EngineConfig>('/engine/state');
       setConfig(cfg);
-    } catch (e: any) {
+    } catch {
       setLoadError(true);
     } finally {
       setLoading(false);
@@ -122,8 +122,8 @@ export default function AmaiEnginePage() {
       await brandFetch('/engine/state', { method: 'PATCH', body: JSON.stringify({ state: next }) });
       setConfig({ ...config, state: next });
       showToast(next === 'ACTIVE' ? 'Oyinca is on.' : 'Oyinca is paused.');
-    } catch (e: any) {
-      showToast(e.message || 'Couldn’t change that. Try again.');
+    } catch (e) {
+      showToast(errorText(e) || 'Couldn’t change that. Try again.');
       setConfig(config); // revert on failure
     } finally {
       setSaving(false);
@@ -139,8 +139,8 @@ export default function AmaiEnginePage() {
       setConfig({ ...config, approvalMode: mode });
       setShowAutoConfirm(false);
       showToast(mode === 'AUTO' ? 'Autopilot is on.' : 'Assistant mode is on.');
-    } catch (e: any) {
-      showToast(e.message || 'Couldn’t change the mode. Try again.');
+    } catch (e) {
+      showToast(errorText(e) || 'Couldn’t change the mode. Try again.');
       setConfig((c) => (c ? { ...c, approvalMode: previous } : c)); // revert the optimistic flip -- e.g. a Free plan 403
     } finally {
       setSaving(false);
@@ -168,8 +168,8 @@ export default function AmaiEnginePage() {
     try {
       await brandFetch('/engine/config', { method: 'PATCH', body: JSON.stringify({ defaultTone: tone }) });
       setConfig({ ...config, defaultTone: tone });
-    } catch (e: any) {
-      showToast(e.message || 'Couldn’t save the persona. Try again.');
+    } catch (e) {
+      showToast(errorText(e) || 'Couldn’t save the persona. Try again.');
     } finally { setSaving(false); }
   };
 
@@ -194,8 +194,8 @@ export default function AmaiEnginePage() {
     setSaving(true);
     try {
       await brandFetch('/engine/posting-schedule', { method: 'PATCH', body: JSON.stringify(patch) });
-    } catch (e: any) {
-      showToast(e.message || 'Couldn’t save the schedule. Try again.');
+    } catch (e) {
+      showToast(errorText(e) || 'Couldn’t save the schedule. Try again.');
       setConfig(config); // revert on failure
     } finally {
       setSaving(false);
@@ -470,7 +470,7 @@ export default function AmaiEnginePage() {
                 })}
               </div>
               <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                "Both" alternates between Instagram and TikTok posting times.
+                “Both” alternates between Instagram and TikTok posting times.
               </p>
             </>
           ) : (

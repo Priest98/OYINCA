@@ -1,12 +1,12 @@
 "use client";
 
+import { errorStatus } from '@/lib/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckSquare, ArrowRight } from 'lucide-react';
 import { getAgencyApprovalQueue, AgencyQueuePost } from '@/lib/agency';
 import { setActiveClientId } from '@/lib/api';
 import AgencyUpgradePrompt from '@/components/dashboard/AgencyUpgradePrompt';
-import RetryPanel from '@/components/ui/RetryPanel';
 import PageStatus from '@/components/ui/PageStatus';
 import SectionHeader from '@/components/ui/SectionHeader';
 
@@ -37,8 +37,8 @@ export default function AgencyApprovalsPage() {
     setNeedsUpgrade(false);
     getAgencyApprovalQueue()
       .then((r) => setPosts(r.posts))
-      .catch((err: any) => {
-        if (err?.status === 403) {
+      .catch((err: unknown) => {
+        if (errorStatus(err) === 403) {
           setNeedsUpgrade(true);
         } else {
           setError("Couldn't load the approval queue.");

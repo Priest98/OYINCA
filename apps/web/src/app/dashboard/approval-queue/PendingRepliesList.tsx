@@ -46,7 +46,7 @@ export default function PendingRepliesList() {
     try {
       await brandFetch(`/growth/replies/${id}/approve`, { method: 'POST' });
       setReplies((prev) => prev.filter((r) => r.id !== id));
-    } catch (err) {
+    } catch {
       alert('Couldn’t approve the reply. Try again.');
     } finally {
       setActionLoading(null);
@@ -58,7 +58,7 @@ export default function PendingRepliesList() {
     try {
       await brandFetch(`/growth/replies/${id}/reject`, { method: 'POST' });
       setReplies((prev) => prev.filter((r) => r.id !== id));
-    } catch (err) {
+    } catch {
       alert('Couldn’t reject the reply. Try again.');
     } finally {
       setActionLoading(null);

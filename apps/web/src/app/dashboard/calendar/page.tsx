@@ -1,4 +1,5 @@
 "use client";
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonWeek } from '@/components/ui/Skeleton';
 import Modal from "@/components/ui/Modal";
 import TikTokPostSettings, { type TikTokPanelState } from "@/components/tiktok/TikTokPostSettings";
@@ -9,7 +10,6 @@ import Badge from '@/components/ui/Badge';
 import CalendarInsights from '@/components/calendar/CalendarInsights';
 import { Reveal } from '@/components/ui/Reveal';
 import RetryPanel from '@/components/ui/RetryPanel';
-import PageStatus from '@/components/ui/PageStatus';
 import { brandFetch } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import {
@@ -126,7 +126,7 @@ export default function CalendarPage() {
       ]);
       setConfig(cfg);
       setPosts([...(needsApproval || []), ...(scheduled || []), ...(published || []), ...(failed || [])]);
-    } catch (e: any) {
+    } catch {
       setLoadError('Your calendar couldn’t load. Your scheduled posts are unchanged.');
     } finally {
       setLoading(false);
@@ -164,8 +164,8 @@ export default function CalendarPage() {
     try {
       await brandFetch(`/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: newDate.toISOString() }) });
       flash('Post moved.');
-    } catch (e: any) {
-      flash(e.message || 'Couldn’t move this post. Try again.', 'error');
+    } catch (e) {
+      flash(errorText(e) || 'Couldn’t move this post. Try again.', 'error');
       load();
     }
   };
@@ -201,8 +201,8 @@ export default function CalendarPage() {
       flash('Changes saved.');
       closeEdit();
       load();
-    } catch (e: any) {
-      flash(e.message || 'Couldn’t save your changes. Try again.', 'error');
+    } catch (e) {
+      flash(errorText(e) || 'Couldn’t save your changes. Try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -216,8 +216,8 @@ export default function CalendarPage() {
       flash('Post removed from the calendar.');
       closeEdit();
       load();
-    } catch (e: any) {
-      flash(e.message || 'Couldn’t remove this post. Try again.', 'error');
+    } catch (e) {
+      flash(errorText(e) || 'Couldn’t remove this post. Try again.', 'error');
     } finally {
       setSaving(false);
     }
@@ -232,8 +232,8 @@ export default function CalendarPage() {
       flash('Post approved and scheduled.');
       closeEdit();
       load();
-    } catch (e: any) {
-      flash(e.message || 'Couldn’t approve this post. Try again.', 'error');
+    } catch (e) {
+      flash(errorText(e) || 'Couldn’t approve this post. Try again.', 'error');
     } finally {
       setSaving(false);
     }

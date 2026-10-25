@@ -35,7 +35,7 @@ export default function PrivacyPolicy() {
       </div>
 
       <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
-        Oyinca is a product of Turaab Technology ("Turaab Technology," "we," "us," or "our"), providing
+        Oyinca is a product of Turaab Technology (“Turaab Technology,” “we,” “us,” or “our”), providing
         an AI-powered content scheduling and publishing tool that lets you upload media,
         automatically generates captions and hashtags, and publishes or schedules that content to
         your own connected TikTok account (and, where enabled, Instagram). This Privacy Policy
@@ -92,13 +92,13 @@ export default function PrivacyPolicy() {
       </Section>
 
       <Section id="data-retention-deletion" title="5. Data Retention & Deletion">
-        <p>We retain your account data, uploaded media, and activity history for as long as your account remains active, so you can review past posts and re-use past uploads. You can disconnect any connected platform account at any time from within Oyinca, which immediately revokes our ability to act on that account and deletes the stored token. To request full deletion of your account and associated data, contact us at the email below. We will delete it within a reasonable time, except where we're required to retain records for legal or fraud-prevention purposes.</p>
+        <p>We retain your account data, uploaded media, and activity history for as long as your account remains active, so you can review past posts and re-use past uploads. You can disconnect any connected platform account at any time from within Oyinca, which immediately revokes our ability to act on that account and deletes the stored token. To request full deletion of your account and associated data, contact us at the email below. We will delete it within a reasonable time, except where we’re required to retain records for legal or fraud-prevention purposes.</p>
         <p>Screenshots attached to help requests are deleted automatically 30 days after upload. You can delete a help conversation, with its screenshots, at any time from the Kayo panel. Deleting your account deletes all of your help conversations.</p>
       </Section>
 
       <Section title="6. Your Rights and Choices">
         <ul className="list-disc list-inside space-y-1">
-          <li>You can disconnect Instagram, TikTok, or Google Drive at any time from Oyinca's settings.</li>
+          <li>You can disconnect Instagram, TikTok, or Google Drive at any time from Oyinca’s settings.</li>
           <li>You can delete individual uploaded media files and scheduled posts from within the app.</li>
           <li>You can request a copy of the personal data we hold about you.</li>
           <li>You can request deletion of your account and all associated data.</li>
@@ -111,7 +111,7 @@ export default function PrivacyPolicy() {
       </Section>
 
       <Section title="8. Changes to This Policy">
-        <p>We may update this Privacy Policy from time to time. Material changes will be reflected by updating the "Last updated" date above. Continued use of Oyinca after a change constitutes acceptance of the updated policy.</p>
+        <p>We may update this Privacy Policy from time to time. Material changes will be reflected by updating the “Last updated” date above. Continued use of Oyinca after a change constitutes acceptance of the updated policy.</p>
       </Section>
 
       <Section title="9. Contact Us">

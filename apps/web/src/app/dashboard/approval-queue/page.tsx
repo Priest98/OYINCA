@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText, errorStatus } from '@/lib/errors';
 import { useDashboardData } from '@/lib/DashboardDataContext';
 import { LoadingStatus, SkeletonPostCards } from '@/components/ui/Skeleton';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -23,7 +24,6 @@ import {
   Video,
   Gem,
   Edit3,
-  Trash2,
   Send,
   Calendar,
   Loader2,
@@ -134,7 +134,7 @@ export default function ApprovalQueuePage() {
     try {
       const data = await brandFetch<QueuePost[]>('/posts?status=NEEDS_APPROVAL');
       setPosts(Array.isArray(data) ? data : []);
-    } catch (e: any) {
+    } catch {
       setLoadError('Your review queue could not be loaded.');
     } finally {
       setLoading(false);
@@ -245,9 +245,9 @@ export default function ApprovalQueuePage() {
     try {
       await brandFetch(`/posts/${id}/reject`, { method: 'POST' });
       flash('Post rejected and removed from the queue.');
-    } catch (e: any) {
+    } catch (e) {
       setPosts(snapshot);
-      flash(e.message || 'Couldn’t reject this post. Try again.', 'error');
+      flash(errorText(e) || 'Couldn’t reject this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
       syncHome();
@@ -265,9 +265,9 @@ export default function ApprovalQueuePage() {
       rememberChoices(snapshot.find((p) => p.id === id), false);
       capture('post_approved', { via: 'approve' });
       flash('Post approved and scheduled.');
-    } catch (e: any) {
+    } catch (e) {
       setPosts(snapshot);
-      flash(e.message || 'Couldn’t approve this post. Try again.', 'error');
+      flash(errorText(e) || 'Couldn’t approve this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
       syncHome();
@@ -311,8 +311,8 @@ export default function ApprovalQueuePage() {
       const updated = await brandFetch<QueuePost>(`/posts/${id}`, { method: 'PATCH', body: JSON.stringify(buildEditBody()) });
       setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updated } : p)));
       flash('Changes saved.');
-    } catch (e: any) {
-      flash(e.message || 'Couldn’t save your changes. Try again.', 'error');
+    } catch (e) {
+      flash(errorText(e) || 'Couldn’t save your changes. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
       syncHome();
@@ -330,9 +330,9 @@ export default function ApprovalQueuePage() {
       rememberChoices(snapshot.find((p) => p.id === id), true);
       capture('post_approved', { via: 'schedule' });
       flash('Post scheduled.');
-    } catch (e: any) {
+    } catch (e) {
       setPosts(snapshot);
-      flash(e.message || 'Couldn’t schedule this post. Try again.', 'error');
+      flash(errorText(e) || 'Couldn’t schedule this post. Try again.', 'error');
     } finally {
       setBusyId(null); setBusyAction(null);
       syncHome();
@@ -413,11 +413,12 @@ export default function ApprovalQueuePage() {
       } else {
         flash('Sent to TikTok. It can take a few minutes to go live.');
       }
-    } catch (e: any) {
-      if (typeof e?.status === 'number' && e.status < 500) {
+    } catch (e) {
+      const status = errorStatus(e);
+      if (status !== undefined && status < 500) {
         // A clear refusal (validation, plan limit, conflict): nothing was sent.
         setPosts(snapshot);
-        flash(e.message || 'Couldn’t publish this post. Try again.', 'error');
+        flash(errorText(e) || 'Couldn’t publish this post. Try again.', 'error');
       } else {
         // Connection lost or the server timed out: the post may already have
         // gone out. Ask the server before offering Share again, so an unclear

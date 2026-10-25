@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
@@ -65,7 +66,7 @@ export default function AdminOverviewPage() {
     setError(null);
     apiFetch<AdminOverview>('/admin/overview')
       .then(setData)
-      .catch((e: any) => setError(e?.message || "Couldn't load the admin overview."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load the admin overview."))
       .finally(() => setLoading(false));
   }, [retry]);
 

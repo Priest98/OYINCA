@@ -35,7 +35,7 @@ export default function TermsOfService() {
       </div>
 
       <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed">
-        These Terms of Service ("Terms") govern your use of Oyinca, an AI-powered content
+        These Terms of Service (“Terms”) govern your use of Oyinca, an AI-powered content
         scheduling and publishing tool provided by Turaab Technology. By creating an account or
         otherwise using Oyinca, you agree to these Terms.
       </p>
@@ -55,11 +55,11 @@ export default function TermsOfService() {
           <li>Publish content to the connected Instagram/TikTok account, either after your explicit approval or automatically if you enable Auto Approval mode.</li>
           <li>Read and download files from a Google Drive folder you explicitly select, for the sole purpose of importing them as media to publish.</li>
         </ul>
-        <p>You may revoke this authorization at any time by disconnecting the account within Oyinca, or through the platform's own connected-apps settings (e.g. Instagram, TikTok, or Google account security settings).</p>
+        <p>You may revoke this authorization at any time by disconnecting the account within Oyinca, or through the platform’s own connected-apps settings (e.g. Instagram, TikTok, or Google account security settings).</p>
       </Section>
 
       <Section title="4. Your Content">
-        <p>You retain all ownership rights to the media you upload and any resulting posts. By uploading content, you grant Oyinca a limited license to store, process, analyze, and transmit that content solely for the purpose of providing the Service, including sending it to Google's Gemini API for AI analysis and to Instagram's/TikTok's APIs for publishing. You are solely responsible for ensuring your content complies with applicable law and with Instagram's and TikTok's own platform policies and community guidelines.</p>
+        <p>You retain all ownership rights to the media you upload and any resulting posts. By uploading content, you grant Oyinca a limited license to store, process, analyze, and transmit that content solely for the purpose of providing the Service, including sending it to Google’s Gemini API for AI analysis and to Instagram’s/TikTok’s APIs for publishing. You are solely responsible for ensuring your content complies with applicable law and with Instagram’s and TikTok’s own platform policies and community guidelines.</p>
       </Section>
 
       <Section title="5. AI-Generated Content">
@@ -67,7 +67,7 @@ export default function TermsOfService() {
       </Section>
 
       <Section title="6. Acceptable Use">
-        <p>You agree not to use Oyinca to publish content that is illegal, infringing, defamatory, or that violates Instagram's, TikTok's, or Google's respective terms of service. We reserve the right to suspend or terminate accounts that we reasonably believe are using Oyinca to violate this section or any connected platform's policies.</p>
+        <p>You agree not to use Oyinca to publish content that is illegal, infringing, defamatory, or that violates Instagram’s, TikTok’s, or Google’s respective terms of service. We reserve the right to suspend or terminate accounts that we reasonably believe are using Oyinca to violate this section or any connected platform’s policies.</p>
       </Section>
 
       <Section title="7. Service Availability">
@@ -75,15 +75,15 @@ export default function TermsOfService() {
       </Section>
 
       <Section title="8. Disclaimer & Limitation of Liability">
-        <p>Oyinca is provided "as is" without warranties of any kind, express or implied. To the maximum extent permitted by law, Turaab Technology and its operators are not liable for any indirect, incidental, or consequential damages arising from your use of the Service, including content published to your connected accounts.</p>
+        <p>Oyinca is provided “as is” without warranties of any kind, express or implied. To the maximum extent permitted by law, Turaab Technology and its operators are not liable for any indirect, incidental, or consequential damages arising from your use of the Service, including content published to your connected accounts.</p>
       </Section>
 
       <Section title="9. Termination">
-        <p>You may stop using Oyinca and delete your account at any time. We may suspend or terminate your access if you violate these Terms or if required to comply with a connected platform's policies.</p>
+        <p>You may stop using Oyinca and delete your account at any time. We may suspend or terminate your access if you violate these Terms or if required to comply with a connected platform’s policies.</p>
       </Section>
 
       <Section title="10. Changes to These Terms">
-        <p>We may update these Terms from time to time. Material changes will be reflected by updating the "Last updated" date above. Continued use of Oyinca after a change constitutes acceptance of the updated Terms.</p>
+        <p>We may update these Terms from time to time. Material changes will be reflected by updating the “Last updated” date above. Continued use of Oyinca after a change constitutes acceptance of the updated Terms.</p>
       </Section>
 
       <Section title="11. Contact Us">

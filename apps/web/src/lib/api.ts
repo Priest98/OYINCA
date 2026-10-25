@@ -213,7 +213,7 @@ function clearGetCache() {
 }
 
 /** fetch() wrapper that adds the Authorization header and JSON handling. */
-export async function apiFetch<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method || 'GET').toUpperCase();
   const cacheKey = `${method} ${path}`;
 
@@ -289,7 +289,7 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
 }
 
 /** Same as apiFetch but automatically scoped to the current user's brand. */
-export function brandFetch<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+export function brandFetch<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
   const brandId = getBrandId();
   return apiFetch<T>(`/brands/${brandId}${path}`, init);
 }

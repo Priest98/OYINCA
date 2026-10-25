@@ -47,7 +47,7 @@ export function ReferralShareCard({
       {/* Top Banner */}
       <div className="text-center">
         <h2 className="lp-heading text-2xl md:text-3xl font-bold" style={{ color: 'var(--lp-text-primary)' }}>
-          You're in, {fullName.split(' ')[0]}!
+          You’re in, {fullName.split(' ')[0]}!
         </h2>
         <p className="text-sm mt-2" style={{ color: 'var(--lp-text-secondary)' }}>
           You’re on the list. Invite other creators to move up and unlock perks.

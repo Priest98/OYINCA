@@ -40,7 +40,7 @@ export default function ForgotPasswordPage() {
         const data = await res.json().catch(() => null);
         setError(data?.message || 'Couldn’t send the link. Try again.');
       }
-    } catch (err) {
+    } catch {
       setError('Can’t reach Oyinca. Check your connection and try again.');
     } finally {
       setLoading(false);

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
@@ -114,7 +115,7 @@ export default function SystemHealthPage() {
       apiFetch<AdminOverview>('/admin/overview').then(setData),
       loadHealth(),
     ])
-      .catch((e: any) => setError(e?.message || "Couldn't load system health."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load system health."))
       .finally(() => setLoading(false));
   }, [retry]);
 
@@ -124,8 +125,8 @@ export default function SystemHealthPage() {
     try {
       await apiFetch('/admin/health/run-now', { method: 'POST' });
       await loadHealth();
-    } catch (e: any) {
-      setActionError(e?.message || 'Failed to run health check.');
+    } catch (e) {
+      setActionError(errorText(e) || 'Failed to run health check.');
     } finally {
       setRunning(false);
     }
@@ -137,8 +138,8 @@ export default function SystemHealthPage() {
     try {
       const res = await apiFetch<{ success: boolean; sent: boolean; reason?: string }>('/admin/health/send-daily-report', { method: 'POST' });
       setReportStatus(res.sent ? 'Sent. Check Telegram.' : res.reason || 'Not sent (unknown reason).');
-    } catch (e: any) {
-      setReportStatus(e?.message || 'Failed to send.');
+    } catch (e) {
+      setReportStatus(errorText(e) || 'Failed to send.');
     } finally {
       setSendingReport(false);
     }
@@ -217,7 +218,7 @@ export default function SystemHealthPage() {
         </div>
         {!health || health.subsystems.length === 0 ? (
           <div className="exec-card card-pad text-body-sm" style={{ color: 'var(--text-muted)' }}>
-            No health-check data yet. Runs on schedule via /api/cron/health-check, or click "Run now".
+            No health-check data yet. Runs on schedule via /api/cron/health-check, or click “Run now”.
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

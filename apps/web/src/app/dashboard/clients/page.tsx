@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText, errorStatus } from '@/lib/errors';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Plus, ArrowRight } from 'lucide-react';
@@ -8,7 +9,6 @@ import { setActiveClientId } from '@/lib/api';
 import SectionHeader from '@/components/ui/SectionHeader';
 import AgencyUpgradePrompt from '@/components/dashboard/AgencyUpgradePrompt';
 import Modal from '@/components/ui/Modal';
-import RetryPanel from '@/components/ui/RetryPanel';
 import PageStatus from '@/components/ui/PageStatus';
 
 /**
@@ -35,10 +35,10 @@ function AddClientDialog({ onClose, onCreated }: { onClose: () => void; onCreate
       await createClient(name.trim());
       onCreated();
       onClose();
-    } catch (err: any) {
+    } catch (err) {
       // Entitlement failures carry a useful, user-safe reason from the
       // server (e.g. plan brand cap); anything else gets a generic message.
-      setError(err?.message || "Couldn't create this client. Try again.");
+      setError(errorText(err) || "Couldn't create this client. Try again.");
       setSaving(false);
     }
   };
@@ -154,8 +154,8 @@ export default function ClientsPage() {
     setNeedsUpgrade(false);
     getPortfolio()
       .then(setPortfolio)
-      .catch((err: any) => {
-        if (err?.status === 403) {
+      .catch((err: unknown) => {
+        if (errorStatus(err) === 403) {
           setNeedsUpgrade(true);
         } else {
           setError("Couldn't load your clients.");

@@ -1,4 +1,5 @@
 "use client";
+import { errorText } from '@/lib/errors';
 import { currentStepLabel, stageFromAsset } from '@/lib/processing-stages';
 import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -198,8 +199,8 @@ function MediaSourceSection() {
       } else {
         setMessage({ text: 'Synced. No new files.', type: 'success' });
       }
-    } catch (e: any) {
-      setMessage({ text: e.message || 'Sync failed. Try again.', type: 'error' });
+    } catch (e) {
+      setMessage({ text: errorText(e) || 'Sync failed. Try again.', type: 'error' });
     } finally {
       setSyncing(false);
     }
@@ -229,8 +230,8 @@ function MediaSourceSection() {
       });
       setMessage({ text: `Watching folder "${chosen.name}".`, type: 'success' });
       fetchDriveStatus();
-    } catch (e: any) {
-      setMessage({ text: e.message || 'Couldn’t change the folder. Try again.', type: 'error' });
+    } catch (e) {
+      setMessage({ text: errorText(e) || 'Couldn’t change the folder. Try again.', type: 'error' });
     } finally {
       setUpdatingFolder(false);
     }
@@ -445,9 +446,9 @@ export default function MediaLibraryPage() {
     setCarouselItems((c) => c.filter((i) => i.id !== id));
     try {
       await brandFetch(`/media/assets/${id}`, { method: 'DELETE' });
-    } catch (e: any) {
+    } catch (e) {
       setAssets(prev); // revert on failure
-      setError(e.message || 'Couldn’t delete that file. Try again.');
+      setError(errorText(e) || 'Couldn’t delete that file. Try again.');
     }
   };
 
@@ -463,11 +464,11 @@ export default function MediaLibraryPage() {
       if (updated.status === 'FAILED') {
         setError(updated.lastErrorMessage || 'Your file is saved, but captions are unavailable right now. Try again in a few minutes.');
       }
-    } catch (e: any) {
+    } catch (e) {
       setAssets((prev) => prev.map((item) => item.id === asset.id
-        ? { ...item, status: 'FAILED', lastErrorMessage: e.message || asset.lastErrorMessage }
+        ? { ...item, status: 'FAILED', lastErrorMessage: errorText(e) || asset.lastErrorMessage }
         : item));
-      setError(e.message || 'Your file is saved, but the caption couldn’t be retried. Try again.');
+      setError(errorText(e) || 'Your file is saved, but the caption couldn’t be retried. Try again.');
     } finally {
       setRetryingAssetIds((prev) => {
         const next = new Set(prev);
@@ -535,8 +536,8 @@ export default function MediaLibraryPage() {
       setComposeMessage({ text: `Carousel created with ${carouselItems.length} items. It’s in the Approval queue.`, type: 'success' });
       setCarouselItems([]);
       fetchMediaAssets();
-    } catch (e: any) {
-      setComposeMessage({ text: e.message || 'Couldn’t create the carousel. Try again.', type: 'error' });
+    } catch (e) {
+      setComposeMessage({ text: errorText(e) || 'Couldn’t create the carousel. Try again.', type: 'error' });
     } finally {
       setComposing(false);
     }

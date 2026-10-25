@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Zap, Gem, ArrowRight, TrendingUp, Plus } from 'lucide-react';
@@ -9,7 +10,6 @@ import { getBillingSummary, BillingSummary } from '@/lib/billing';
 import { setActiveClientId } from '@/lib/api';
 import SectionHeader from '@/components/ui/SectionHeader';
 import Modal from '@/components/ui/Modal';
-import RetryPanel from '@/components/ui/RetryPanel';
 import PageStatus from '@/components/ui/PageStatus';
 
 /**
@@ -40,8 +40,8 @@ function AddAccountDialog({ onClose, onCreated }: { onClose: () => void; onCreat
       await createClient(name.trim());
       onCreated();
       onClose();
-    } catch (err: any) {
-      setError(err?.message || "Couldn't add this account. Try again.");
+    } catch (err) {
+      setError(errorText(err) || "Couldn't add this account. Try again.");
       setSaving(false);
     }
   };

@@ -36,7 +36,7 @@ export default function ScheduledPostsPage() {
       ]);
       setPosts(Array.isArray(data) ? data : []);
       setInFlight(Array.isArray(sending) ? sending : []);
-    } catch (e: any) {
+    } catch {
       setError('Your scheduled posts couldn’t load.');
     } finally {
       setLoading(false);

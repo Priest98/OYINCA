@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from '@/lib/errors';
 import React, { useEffect, useState } from 'react';
 import { Plus, Pencil, Trash2 } from 'lucide-react';
 import { brandFetch } from '@/lib/api';
@@ -49,7 +50,7 @@ export default function ProductsManager() {
     setLoading(true);
     brandFetch<Product[]>('/products')
       .then(setProducts)
-      .catch((e: any) => setError(e?.message || "Couldn't load products."))
+      .catch((e: unknown) => setError(errorText(e) || "Couldn't load products."))
       .finally(() => setLoading(false));
   };
 
@@ -60,8 +61,8 @@ export default function ProductsManager() {
     try {
       await brandFetch(`/products/${id}`, { method: 'DELETE' });
       load();
-    } catch (e: any) {
-      alert(e?.message || 'Couldn’t remove this product. Try again.');
+    } catch (e) {
+      alert(errorText(e) || 'Couldn’t remove this product. Try again.');
     }
   };
 
@@ -171,8 +172,8 @@ function ProductModal({ product, onClose, onSaved }: { product: Product | null; 
         await brandFetch('/products', { method: 'POST', body: JSON.stringify(body) });
       }
       onSaved();
-    } catch (e: any) {
-      setError(e?.message || 'Couldn’t save this product. Try again.');
+    } catch (e) {
+      setError(errorText(e) || 'Couldn’t save this product. Try again.');
     } finally {
       setSaving(false);
     }
