@@ -27,9 +27,18 @@ export const metadata: Metadata = {
   description: 'Upload a photo or video and Oyinca writes the caption and hashtags, suggests a posting time and schedules it after you approve. Start free.',
   applicationName: 'Oyinca',
   icons: {
-    icon: '/icon.svg',
-    shortcut: '/icon.svg',
-    apple: '/apple-icon.png',
+    // One consistent, full-bleed square mark in every size. Google crops the
+    // search-result favicon to a circle and picks among declared sizes, so a
+    // transparent-cornered or half-rendered file shows as a blank or half logo.
+    icon: [
+      { url: '/favicon.ico', sizes: '48x48' },
+      { url: '/icon-48.png', sizes: '48x48', type: 'image/png' },
+      { url: '/icon-96.png', sizes: '96x96', type: 'image/png' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+    ],
+    shortcut: '/favicon.ico',
+    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
     title: 'Oyinca: AI social media manager',
