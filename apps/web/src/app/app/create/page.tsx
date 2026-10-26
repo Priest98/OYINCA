@@ -24,7 +24,7 @@ export default function MobileCreate() {
           <h1 className="m-display mt-2" style={{ fontSize: 40, color: 'var(--m-on-dark)' }}>Film it. <em style={{ color: 'var(--m-cream)' }}>We’ll do the rest.</em></h1>
           <p className="mt-3 text-[15px] leading-relaxed" style={{ color: 'var(--m-on-dark-2)' }}>Add a photo or video. Oyinca writes the caption and hashtags and suggests a time. You approve it.</p>
         </div>
-        <div className="mt-4 flex gap-2 overflow-x-auto">
+        <div className="mt-4 flex flex-wrap gap-2">
           {[[Clapperboard, 'Video or photo'], [Sparkles, 'AI caption'], [Hash, 'Hashtags']].map(([Icon, l]) => {
             const I = Icon as typeof Sparkles;
             return <span key={l as string} className="inline-flex flex-none items-center gap-2 rounded-full px-3 py-2 text-[13px] font-semibold" style={{ background: 'rgba(245,241,234,.12)' }}><I className="h-4 w-4" aria-hidden />{l as string}</span>;
@@ -34,7 +34,7 @@ export default function MobileCreate() {
 
       <section className="m-section" aria-label="Upload">
         <div className="m-group p-4">
-          <UploadDropzone onDraftReady={({ terminal }) => { setReady({ terminal }); void refreshStats(); }} />
+          <UploadDropzone touch onDraftReady={({ terminal }) => { setReady({ terminal }); void refreshStats(); }} />
         </div>
       </section>
 

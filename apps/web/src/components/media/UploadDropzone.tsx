@@ -11,6 +11,7 @@ import { useEngineEvents } from "@/lib/useEngineEvents";
 import { laterStage, stageFromAsset, stageFromEvent, type ProcessingStage } from "@/lib/processing-stages";
 import ProcessingStages from "@/components/media/ProcessingStages";
 import { capture } from "@/lib/posthog";
+import { clearIsland, showIsland } from "@/lib/island";
 import {
   checkFile, contentTypeOf, friendlyUploadError, uploadPathname, MULTIPART_THRESHOLD_BYTES, type UploadPolicy,
 } from "@/lib/upload-file";
@@ -176,9 +177,11 @@ interface UploadDropzoneProps {
   onCarouselAssetReady?: (asset: { id: string; filename: string; blobUrl: string; mimeType: string }) => void;
   /** Called once per upload when Oyinca has finished preparing it: a draft in the Approval Queue, or already scheduled (Autopilot). */
   onDraftReady?: (result: { assetId: string; terminal: "approval" | "scheduled" }) => void;
+  /** Phone layout (the mobile app): no drag-and-drop wording and no folder picker. */
+  touch?: boolean;
 }
 
-export default function UploadDropzone({ onUploaded, mode = 'single', onCarouselAssetReady, onDraftReady }: UploadDropzoneProps) {
+export default function UploadDropzone({ onUploaded, mode = 'single', onCarouselAssetReady, onDraftReady, touch = false }: UploadDropzoneProps) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -203,6 +206,16 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
       };
     }));
   });
+
+  // The mobile app's status island shows overall upload progress while you
+  // move around the app (lib/island.ts); on the website nothing listens.
+  const uploading = items.filter((i) => i.status === "uploading");
+  const uploadPct = uploading.length ? Math.round(uploading.reduce((n, i) => n + i.progress, 0) / uploading.length) : null;
+  useEffect(() => {
+    if (uploadPct == null) { clearIsland("upload"); return; }
+    showIsland({ id: "upload", kind: "progress", title: uploading.length > 1 ? `Uploading ${uploading.length} files` : "Uploading", progress: uploadPct, detail: "Keep Oyinca open until it finishes." });
+  }, [uploadPct, uploading.length]);
+  useEffect(() => () => clearIsland("upload"), []);
 
   // Report each finished single upload once (funnel tracking + the setup flow's next step).
   const reportedRef = useRef<Set<string>>(new Set());
@@ -399,7 +412,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
         </div>
 
         <p className="text-xs sm:text-sm font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
-          Drag and drop videos or photos here
+          {touch ? "Add videos or photos from your phone" : "Drag and drop videos or photos here"}
         </p>
         <p className="text-[11px] sm:text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
           Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 64 MB.
@@ -415,14 +428,14 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
             <span>Choose files</span>
           </button>
 
-          <button
+          {!touch && <button
             type="button"
             onClick={() => folderInputRef.current?.click()}
             className="px-4 rounded-[var(--radius-md)] text-xs font-semibold transition flex items-center space-x-1.5 touch-target btn-secondary"
           >
             <FolderUp className="h-3.5 w-3.5" />
             <span>Choose folder</span>
-          </button>
+          </button>}
         </div>
 
         <input

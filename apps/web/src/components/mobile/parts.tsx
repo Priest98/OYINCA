@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useState } from 'react';
-import { ArrowLeft, ArrowRight, ImageIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ImageIcon, Play } from 'lucide-react';
 
 export interface MobilePost {
   id: string;
@@ -27,7 +27,9 @@ export function PostMedia({ post, className = '', controls = false }: { post: Pi
   const m = firstMedia(post);
   if (!m?.blobUrl) return <div className={`grid h-full w-full place-items-center ${className}`} aria-label="No preview"><ImageIcon className="h-6 w-6 opacity-50" aria-hidden /></div>;
   if (m.mimeType?.startsWith('video/')) {
-    return <video className={className} src={`${m.blobUrl}#t=0.1`} muted playsInline preload="metadata" controls={controls} aria-label="Post video" />;
+    const video = <video className={className} src={`${m.blobUrl}#t=0.1`} muted playsInline preload="metadata" controls={controls} aria-label="Post video" />;
+    // Thumbnails mark videos, so they read as videos even before a frame loads.
+    return controls ? video : <>{video}<span className="m-play" aria-hidden><Play className="h-3.5 w-3.5" fill="currentColor" /></span></>;
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img className={className} src={m.blobUrl} alt="" loading="lazy" />;
@@ -88,6 +90,9 @@ export function SectionHead({ title, href, linkLabel = 'See all' }: { title: str
 export function RowSkeleton({ count = 3 }: { count?: number }) {
   return <div className="m-list" aria-busy="true" aria-label="Loading">{Array.from({ length: count }, (_, i) => <div key={i} className="m-skel" style={{ height: 96 }} />)}</div>;
 }
+
+/** Delay for the nth item of a list entering (first six only, so long lists don't wait). */
+export const stagger = (i: number) => ({ ['--i' as string]: Math.min(i, 6) } as React.CSSProperties);
 
 /** One short message at a time, announced politely. */
 export function useNotice() {

@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react';
 import { CalendarDays, Home, Inbox, Plus, UserRound } from 'lucide-react';
-import { MotionConfig } from 'framer-motion';
+import { MotionConfig, motion } from 'framer-motion';
 import { isAuthenticated } from '@/lib/api';
 import { useTheme } from '@/lib/useTheme';
+import { setNativeStatusBar } from '@/lib/native';
+import StatusIsland from './StatusIsland';
 import { DashboardDataProvider, useDashboardData } from '@/lib/DashboardDataContext';
 import { EngineEventsProvider } from '@/lib/EngineEventsContext';
 import KayoHelp from '@/components/kayo/KayoHelp';
@@ -31,9 +33,18 @@ function Nav({ pathname }: { pathname: string }) {
     <nav className="m-nav" aria-label="Main">
       {TABS.map(({ href, label, icon: Icon, fab }) => {
         const active = pathname === href || (href !== '/app/home' && pathname.startsWith(href));
+        if (fab) {
+          return (
+            <Link key={href} href={href} aria-current={active ? 'page' : undefined} className="m-fab" aria-label={label}>
+              <Icon className="h-7 w-7" strokeWidth={2.4} aria-hidden />
+            </Link>
+          );
+        }
         return (
-          <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={fab ? 'm-fab' : undefined} aria-label={label}>
-            <Icon className={fab ? 'h-7 w-7' : 'h-[22px] w-[22px]'} strokeWidth={fab ? 2.4 : 2} aria-hidden />
+          <Link key={href} href={href} aria-current={active ? 'page' : undefined}>
+            {/* The cream highlight slides from the old tab to the new one. */}
+            {active && <motion.span layoutId="m-nav-active" className="m-nav-active" transition={{ type: 'spring', stiffness: 520, damping: 40 }} aria-hidden />}
+            <Icon className="relative h-[22px] w-[22px]" strokeWidth={active ? 2.3 : 2} aria-hidden />
             <span className="m-nav-label">{label}</span>
             {href === '/app/queue' && waiting > 0 && <span className="m-badge m-num" aria-label={`${waiting} waiting`}>{waiting > 9 ? '9+' : waiting}</span>}
           </Link>
@@ -41,6 +52,16 @@ function Nav({ pathname }: { pathname: string }) {
       })}
     </nav>
   );
+}
+
+/** Full-bleed sign-in screens sit on a dark photo; everything else on the canvas. */
+function useStatusBarColor(pathname: string, isDark: boolean, mounted: boolean) {
+  useEffect(() => {
+    if (!mounted) return;
+    const photo = pathname === '/app' || pathname === '/app/welcome' || pathname === '/app/login';
+    const color = photo ? '#1A2420' : isDark ? '#121815' : '#ECEFEA';
+    setNativeStatusBar(color, photo || isDark);
+  }, [pathname, isDark, mounted]);
 }
 
 /**
@@ -51,7 +72,8 @@ function Nav({ pathname }: { pathname: string }) {
 export default function MobileShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/app';
   const router = useRouter();
-  useTheme();
+  const { isDark, mounted } = useTheme();
+  useStatusBarColor(pathname, isDark, mounted);
   const isPublic = PUBLIC.includes(pathname);
   const [ready, setReady] = useState(isPublic);
 
@@ -71,6 +93,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
           <DashboardDataProvider>
             {children}
             {!FULL.some((p) => pathname === p) && <Nav pathname={pathname} />}
+            <StatusIsland />
             <KayoHelp />
           </DashboardDataProvider>
         </EngineEventsProvider>

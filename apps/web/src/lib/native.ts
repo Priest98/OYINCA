@@ -18,6 +18,7 @@ type CapacitorBridge = {
   Plugins?: {
     Browser?: { open: (o: { url: string; presentationStyle?: string }) => Promise<void>; close: () => Promise<void> };
     App?: { addListener: (event: 'appUrlOpen', cb: (e: { url: string }) => void) => Promise<Listener> | Listener };
+    StatusBar?: { setStyle: (o: { style: 'DARK' | 'LIGHT' }) => Promise<void>; setBackgroundColor: (o: { color: string }) => Promise<void> };
   };
 };
 
@@ -32,6 +33,17 @@ function bridge(): CapacitorBridge | null {
 export function isNativeApp(): boolean {
   const c = bridge();
   return !!c?.isNativePlatform?.();
+}
+
+/**
+ * Paint the phone's status bar to match the screen under it. `darkBackground`
+ * picks light icons. A no-op on the website and when the plugin is missing.
+ */
+export function setNativeStatusBar(color: string, darkBackground: boolean) {
+  const sb = bridge()?.Plugins?.StatusBar;
+  if (!isNativeApp() || !sb) return;
+  Promise.resolve(sb.setBackgroundColor({ color })).catch(() => {});
+  Promise.resolve(sb.setStyle({ style: darkBackground ? 'DARK' : 'LIGHT' })).catch(() => {});
 }
 
 export function nativePlatform(): 'android' | 'ios' | 'web' {

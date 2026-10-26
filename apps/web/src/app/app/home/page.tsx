@@ -1,13 +1,14 @@
 "use client";
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Sparkles } from 'lucide-react';
 import { brandFetch, getCurrentUser } from '@/lib/api';
 import { useDashboardData } from '@/lib/DashboardDataContext';
 import { openKayo } from '@/lib/kayo';
 import { platformLabel } from '@/lib/platform';
-import { Cta, MobilePost, PostMedia, greeting, when } from '@/components/mobile/parts';
+import { Cta, MobilePost, PostMedia, greeting, stagger, when } from '@/components/mobile/parts';
+import PullToRefresh from '@/components/mobile/PullToRefresh';
 
 const KAYO_PROMPTS = ['What happens when I approve a post?', 'When will my post go out?', 'How do I make captions sound like me?'];
 
@@ -16,7 +17,9 @@ export default function MobileHome() {
   const [user, setUser] = useState<{ name?: string } | null>(null);
   const [failed, setFailed] = useState<MobilePost[]>([]);
   useEffect(() => { setUser(getCurrentUser()); }, []);
-  useEffect(() => { brandFetch<MobilePost[]>('/posts?status=FAILED').then((p) => setFailed(Array.isArray(p) ? p : [])).catch(() => {}); }, []);
+  const loadFailed = useCallback(() => brandFetch<MobilePost[]>('/posts?status=FAILED').then((p) => setFailed(Array.isArray(p) ? p : [])).catch(() => {}), []);
+  useEffect(() => { void loadFailed(); }, [loadFailed]);
+  const refresh = useCallback(() => Promise.all([refreshBootstrap(), loadFailed()]), [refreshBootstrap, loadFailed]);
 
   const stats = bootstrap?.stats;
   const waiting = stats?.needsApprovalCount ?? 0;
@@ -27,6 +30,7 @@ export default function MobileHome() {
 
   return (
     <main className="m-screen">
+      <PullToRefresh onRefresh={refresh} />
       <div className="m-top">
         <div className="m-label">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
         <Link href="/app/profile" className="m-avatar" aria-label="Profile">{(first || 'O').charAt(0).toUpperCase()}</Link>
@@ -75,11 +79,11 @@ export default function MobileHome() {
 
       {/* Briefing tiles */}
       <section className="m-section" aria-label="Your numbers">
-        <div className="m-tiles">
-          <Link href="/app/queue" className="m-tile forest"><span className="m-label">Awaiting review</span><span className="m-big m-num">{stats?.needsApprovalCount ?? '–'}</span></Link>
-          <Link href="/app/calendar" className="m-tile"><span className="m-label">Scheduled</span><span className="m-big m-num">{stats?.scheduledCount ?? '–'}</span></Link>
-          <Link href="/app/calendar?view=published" className="m-tile"><span className="m-label">Published</span><span className="m-big m-num">{stats?.publishedCount ?? '–'}</span></Link>
-          <Link href="/app/profile" className="m-tile sage">
+        <div className="m-tiles m-stagger">
+          <Link href="/app/queue" className="m-tile forest" style={stagger(0)}><span className="m-label">Awaiting review</span><span className="m-big m-num">{stats?.needsApprovalCount ?? '–'}</span></Link>
+          <Link href="/app/calendar" className="m-tile" style={stagger(1)}><span className="m-label">Scheduled</span><span className="m-big m-num">{stats?.scheduledCount ?? '–'}</span></Link>
+          <Link href="/app/calendar?view=published" className="m-tile" style={stagger(2)}><span className="m-label">Published</span><span className="m-big m-num">{stats?.publishedCount ?? '–'}</span></Link>
+          <Link href="/app/profile" className="m-tile sage" style={stagger(3)}>
             <span className="m-label">TikTok</span>
             <span className="flex items-center gap-2 text-[15px] font-semibold"><span className="m-dot" style={{ background: tiktok?.status === 'CONNECTED' && !tiktok?.needsReauth ? '#2F8A5F' : '#C98552' }} />{tiktok ? (tiktok.needsReauth ? 'Reconnect' : tiktok.handle || 'Connected') : 'Not connected'}</span>
           </Link>

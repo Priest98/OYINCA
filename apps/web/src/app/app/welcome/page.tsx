@@ -20,7 +20,7 @@ export default function MobileWelcome() {
         <span className="text-[13px] font-extrabold tracking-[0.28em]">OYINCA</span>
       </div>
       <div className="m-auth-body m-fadein">
-        <h1 className="m-display" style={{ fontSize: 'clamp(48px, 14vw, 64px)' }}>You film it.<br /><em>Oyinca posts it.</em></h1>
+        <h1 className="m-display" style={{ fontSize: 'clamp(40px, 12.4vw, 60px)' }}>You film it.<br /><em>Oyinca posts it.</em></h1>
         <p className="mt-4 text-[16px] leading-relaxed" style={{ color: 'rgba(255,255,255,.78)' }}>Captions, hashtags, timing and posting, handled. You approve every post.</p>
         {error && <div role="alert" className="m-banner err mt-5">{error}</div>}
         <div className="mt-7 grid gap-3">

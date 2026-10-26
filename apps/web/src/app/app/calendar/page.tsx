@@ -7,7 +7,8 @@ import { brandFetch } from '@/lib/api';
 import { errorText } from '@/lib/errors';
 import { platformLabel } from '@/lib/platform';
 import FailedPosts from '@/components/dashboard/FailedPosts';
-import { MobilePost, PostMedia, RowSkeleton, TopBar, when } from '@/components/mobile/parts';
+import { MobilePost, PostMedia, RowSkeleton, TopBar, stagger, when } from '@/components/mobile/parts';
+import PullToRefresh from '@/components/mobile/PullToRefresh';
 
 type View = 'scheduled' | 'published' | 'failed';
 
@@ -46,6 +47,7 @@ function Calendar() {
 
   return (
     <main className="m-screen">
+      {view !== 'failed' && <PullToRefresh onRefresh={load} />}
       <TopBar />
       <h1 className="m-h1 m-fadein">Calendar</h1>
       <div className="m-chips mt-5" role="group" aria-label="Show">
@@ -75,15 +77,14 @@ function Calendar() {
           ) : Object.entries(groups).map(([k, list]) => (
             <section key={k} className="mb-6">
               <h2 className="m-label mb-3 ml-1">{k === 'Unscheduled' ? k : new Date(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-              <ul className="m-list">
-                {list.map((p) => (
-                  <li key={p.id} className="m-row m-fadein">
+              <ul className="m-list m-stagger">
+                {list.map((p, i) => (
+                  <li key={p.id} className="m-row" style={stagger(i)}>
                     <span className="m-thumb"><PostMedia post={p} /></span>
                     <span className="m-row-body">
                       <span className="m-row-title">{p.caption || 'No caption'}</span>
                       <span className="m-row-meta block">{platformLabel(p.targets?.[0]?.platform || 'TIKTOK')} · {when(timeOf(p), false)}</span>
                     </span>
-                    <span className="m-chip" style={{ minHeight: 30, padding: '0 10px', fontSize: 12, boxShadow: 'none', background: view === 'published' ? 'rgba(47,138,95,.14)' : 'var(--m-tile-2)' }}>{view === 'published' ? 'Live' : 'Scheduled'}</span>
                   </li>
                 ))}
               </ul>

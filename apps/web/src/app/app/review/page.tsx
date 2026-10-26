@@ -8,6 +8,7 @@ import { errorText } from '@/lib/errors';
 import { capture } from '@/lib/posthog';
 import { platformLabel } from '@/lib/platform';
 import { useDashboardData } from '@/lib/DashboardDataContext';
+import { showIsland } from '@/lib/island';
 import TikTokPostSettings, { rememberTikTokChoices, type TikTokPanelState } from '@/components/tiktok/TikTokPostSettings';
 import { MobilePost, PostMedia, TopBar, useNotice, when } from '@/components/mobile/parts';
 
@@ -30,6 +31,7 @@ function Review() {
   const [caption, setCaption] = useState('');
   const [tags, setTags] = useState('');
   const [busy, setBusy] = useState<'approve' | 'reject' | 'save' | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const { show, node } = useNotice();
 
   const load = useCallback(async () => {
@@ -68,13 +70,15 @@ function Review() {
       await brandFetch(`/posts/${post.id}/approve`, { method: 'POST', body: JSON.stringify(body) });
       if (tiktokAccountId && tiktok?.mode === 'direct') rememberTikTokChoices(tiktokAccountId, tiktok.settings);
       capture('post_approved', { via: 'app' });
-      done('Approved and scheduled.');
+      // The island confirms it (with a drawn check) on the next screen.
+      showIsland({ id: `approved:${post.id}`, kind: 'success', title: 'Approved', detail: post.scheduledAt ? `It posts ${/^(Today|Tomorrow)/.test(when(post.scheduledAt)) ? when(post.scheduledAt).replace(/^T/, 't') : `on ${when(post.scheduledAt)}`}.` : 'Oyinca will post it at the best time.', href: '/app/calendar', actionLabel: 'See calendar', ttl: 4500 });
+      void refreshStats(); router.replace('/app/queue');
     } catch (e) { show(errorText(e) || 'Couldn’t approve this post. Try again.', 'err'); setBusy(null); }
   };
 
   const reject = async () => {
     if (!post) return;
-    setBusy('reject');
+    setConfirmRemove(false); setBusy('reject');
     try { await brandFetch(`/posts/${post.id}/reject`, { method: 'POST' }); done('Post removed from your review list.'); }
     catch (e) { show(errorText(e) || 'Couldn’t remove this post. Try again.', 'err'); setBusy(null); }
   };
@@ -140,7 +144,7 @@ function Review() {
 
       <div className="m-actionbar">
         <div className="m-actionbar-inner">
-          <button type="button" className="m-iconbtn" style={{ width: 60, height: 60 }} aria-label="Remove this post" onClick={() => void reject()} disabled={!!busy}>
+          <button type="button" className="m-iconbtn" style={{ width: 60, height: 60 }} aria-label="Remove this post" onClick={() => setConfirmRemove(true)} disabled={!!busy}>
             {busy === 'reject' ? <Loader2 className="h-5 w-5 animate-spin" /> : <Trash2 className="h-5 w-5" style={{ color: '#B42318' }} />}
           </button>
           <button type="button" className="m-btn flex-1" style={{ minHeight: 60, fontSize: 17 }} onClick={() => void approve()} disabled={!!busy || !!blocked} title={blocked || undefined}>
@@ -149,6 +153,21 @@ function Review() {
         </div>
         {blocked && <p className="mx-auto mt-2 max-w-[520px] text-center text-[13px]" style={{ color: 'var(--m-muted)' }}>{blocked}</p>}
       </div>
+
+      {/* Removing can't be undone, so it asks first (Apple: warn before irreversible data loss). */}
+      {confirmRemove && (
+        <div className="m-scrim" onClick={() => setConfirmRemove(false)}>
+          <div className="m-sheet" role="dialog" aria-modal="true" aria-labelledby="remove-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') setConfirmRemove(false); }}>
+            <div className="m-grabber" aria-hidden />
+            <h2 id="remove-title" className="m-h2">Remove this post?</h2>
+            <p className="m-sub mt-2">It won’t be posted, and it leaves your review list. You can’t undo this.</p>
+            <div className="mt-6 grid gap-3">
+              <button type="button" className="m-btn full" style={{ background: '#B42318', color: '#fff', minHeight: 56 }} onClick={() => void reject()}>Remove post</button>
+              <button type="button" className="m-btn light full" style={{ minHeight: 56 }} onClick={() => setConfirmRemove(false)} autoFocus>Keep it</button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

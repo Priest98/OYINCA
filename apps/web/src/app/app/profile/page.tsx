@@ -3,10 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BarChart3, Brain, ChevronRight, CreditCard, HelpCircle, LogOut, Moon, Shield, Video, Zap } from 'lucide-react';
+import { BarChart3, Brain, ChevronRight, CreditCard, HelpCircle, LogOut, Shield, Video, Zap } from 'lucide-react';
 import { API_BASE, brandFetch, getBrandId, getCurrentUser, logout } from '@/lib/api';
 import { useDashboardData } from '@/lib/DashboardDataContext';
-import { useTheme } from '@/lib/useTheme';
 import { openKayo } from '@/lib/kayo';
 import { isNativeApp, startNativeTikTokConnect } from '@/lib/native';
 import { TopBar, useNotice } from '@/components/mobile/parts';
@@ -15,7 +14,6 @@ import { TopBar, useNotice } from '@/components/mobile/parts';
 export default function MobileProfile() {
   const router = useRouter();
   const { bootstrap, billing, refreshBootstrap } = useDashboardData();
-  const { isDark, toggleTheme } = useTheme();
   const [user, setUser] = useState<{ name?: string; email?: string } | null>(null);
   const [engineBusy, setEngineBusy] = useState(false);
   const { show, node } = useNotice();
@@ -100,7 +98,6 @@ export default function MobileProfile() {
             const I = Icon as typeof Zap;
             return <Link key={href as string} href={href as string} className="m-setting"><span className="m-set-ic"><I className="h-5 w-5" aria-hidden /></span>{label as string}<span className="m-set-val">{val as string}<ChevronRight className="h-5 w-5" aria-hidden /></span></Link>;
           })}
-          <div className="m-setting"><span className="m-set-ic"><Moon className="h-5 w-5" aria-hidden /></span>Dark mode<button type="button" role="switch" aria-checked={isDark} aria-label="Dark mode" className="m-toggle ml-auto" onClick={toggleTheme} /></div>
         </div>
       </section>
 

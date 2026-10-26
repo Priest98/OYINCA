@@ -40,7 +40,7 @@ export default function MobileInsights() {
           <span className="m-chip on" style={{ minHeight: 34, fontSize: 13 }}>Last 7 days</span>
         </div>
         <div className="m-bars mt-6" role="img" aria-label={days.map((x) => `${x.d.toLocaleDateString(undefined, { weekday: 'short' })}: ${x.n}`).join(', ')}>
-          {days.map((x) => <div key={x.d.toISOString()} className={`m-bar ${total > 0 && x === best ? 'on' : ''}`} style={{ height: `${Math.max(8, (x.n / max) * 100)}%` }} />)}
+          {days.map((x, i) => <div key={x.d.toISOString()} className={`m-bar ${total > 0 && x === best ? 'on' : ''}`} style={{ height: `${Math.max(8, (x.n / max) * 100)}%`, ['--i' as string]: i }} />)}
         </div>
         <div className="grid grid-cols-7 gap-[10px]">{days.map((x) => <div key={x.d.toISOString()} className="m-bar-day">{x.d.toLocaleDateString(undefined, { weekday: 'narrow' })}</div>)}</div>
       </section>
