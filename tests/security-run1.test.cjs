@@ -79,7 +79,7 @@ test('TikTok login and connect set the httpOnly nonce cookie, and the callback r
     getTikTokAuthUrl: async (o) => { received = o; return { url: 'https://www.tiktok.com/x' }; },
     handleTikTokCallback: async (code, state, nonce) => { received = nonce; return { handle: 'h' }; },
   };
-  await controller.getTikTokLogin(res);
+  await controller.getTikTokLogin(undefined, res); // no `app` challenge: an ordinary web sign-in
   assert.equal(received.nonce, 'nonce-123');
   assert.equal(cookies[0].n, 'oy_oauth_nonce');
   assert.equal(cookies[0].o.httpOnly, true);
