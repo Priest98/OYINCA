@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import AnalyticsInit from '@/components/analytics/AnalyticsInit';
+import NativeAppBridge from '@/components/native/NativeAppBridge';
 
 /** Keep the existing font identity, served locally without build-time network requests. */
 const inter = localFont({
@@ -82,6 +83,7 @@ export default function RootLayout({
       </head>
       <body className={`antialiased ${inter.variable} ${playfairDisplay.variable}`}>
         <AnalyticsInit />
+        <NativeAppBridge />
         {children}
       </body>
     </html>

@@ -6,6 +6,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { getAppUrl } from '../common/app-url.util';
 import { UpdateGoogleFolderDto, RefreshAccountDto, RenameAccountDto } from './dto';
 import { AUTH_COOKIE_NAME, OAUTH_NONCE_COOKIE_NAME, parseCookieHeader } from '../common/cookies.util';
+import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
+import { Throttle } from '@nestjs/throttler';
+import { AppHandoffService, APP_CHALLENGE_COOKIE_NAME, appCallbackUrl, isValidAppChallenge } from './app-handoff.service';
 
 @Controller('oauth')
 export class OAuthController {
@@ -14,6 +17,7 @@ export class OAuthController {
   constructor(
     private readonly oauthService: OAuthService,
     private readonly prisma: PrismaService,
+    private readonly appHandoff: AppHandoffService,
   ) {}
 
   private get appUrl(): string {
@@ -98,6 +102,22 @@ export class OAuthController {
       maxAge: 15 * 60 * 1000,
     });
     return nonce;
+  }
+
+  /** Marks a system-browser OAuth round trip as started by the native app (see AppHandoffService). */
+  private setAppChallenge(res: any, challenge: string | null): void {
+    if (challenge && isValidAppChallenge(challenge)) {
+      res.cookie(APP_CHALLENGE_COOKIE_NAME, challenge, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/api/oauth', maxAge: 15 * 60 * 1000 });
+    } else {
+      res.clearCookie(APP_CHALLENGE_COOKIE_NAME, { path: '/api/oauth' });
+    }
+  }
+
+  /** Reads and clears the app challenge; null for an ordinary web round trip. */
+  private consumeAppChallenge(req: any, res: any): string | null {
+    const value = parseCookieHeader(req?.headers?.cookie)[APP_CHALLENGE_COOKIE_NAME] || '';
+    if (value) res.clearCookie(APP_CHALLENGE_COOKIE_NAME, { path: '/api/oauth' });
+    return isValidAppChallenge(value) ? value : null;
   }
 
   /** Reads and clears the nonce; an absent cookie yields '' so verification fails closed. */
@@ -256,8 +276,10 @@ export class OAuthController {
   // ─────────────────────────────────────────────────────────────
 
   @Get('tiktok/login')
-  async getTikTokLogin(@Res() res: any) {
+  async getTikTokLogin(@Query('app') app: string, @Res() res: any) {
     try {
+      // `app` is the native app's PKCE challenge; this page is then open in the phone's browser.
+      this.setAppChallenge(res, isValidAppChallenge(app) ? app : null);
       const { url } = await this.oauthService.getTikTokAuthUrl({ intent: 'LOGIN', nonce: this.issueOAuthNonce(res) });
       this.logger.log(JSON.stringify({ event: 'tiktok_auth_started', provider: 'TIKTOK' }));
       return res.redirect(url);
@@ -285,6 +307,45 @@ export class OAuthController {
     }
   }
 
+  /**
+   * Native app: the signed-in WebView asks for a single-use ticket, then opens
+   * `url` in the phone's browser, where the normal nonce-bound connect flow runs.
+   */
+  @UseGuards(JwtAuthGuard, SameOriginJsonGuard)
+  @Post('app/connect-ticket')
+  async createAppConnectTicket(@Req() req: any, @Body() body: { provider?: string; brandId?: string; challenge?: string }) {
+    if (body?.provider !== 'tiktok' || !isValidAppChallenge(body?.challenge)) throw new ForbiddenException('This request must be sent from the Oyinca app.');
+    const targetBrand = body.brandId || req.user.brandId;
+    await this.assertBrandAccess(req.user.id, targetBrand);
+    const ticket = await this.appHandoff.createConnectTicket(req.user.id, targetBrand, body.challenge as string);
+    return { url: `${this.appUrl}/api/oauth/tiktok/connect-app?ticket=${encodeURIComponent(ticket)}` };
+  }
+
+  /** Native app: the WebView redeems the handoff code with its verifier for the normal session cookie. */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseGuards(SameOriginJsonGuard)
+  @Post('app/exchange')
+  async exchangeAppHandoff(@Body() body: { code?: string; verifier?: string }, @Res({ passthrough: true }) res: any) {
+    const { accessToken, user, expiresAt, maxAgeMs } = await this.appHandoff.exchangeLoginHandoff(String(body?.code || ''), String(body?.verifier || ''));
+    res.cookie(AUTH_COOKIE_NAME, accessToken, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: maxAgeMs });
+    return { user, expiresAt };
+  }
+
+  @Get('tiktok/connect-app')
+  async getTikTokConnectFromApp(@Query('ticket') ticket: string, @Res() res: any) {
+    try {
+      const claim = await this.appHandoff.consumeConnectTicket(ticket);
+      if (!claim) return res.redirect(appCallbackUrl({ error: 'This connect link has expired. Please try again from the app.' }));
+      await this.assertBrandAccess(claim.userId, claim.brandId);
+      this.setAppChallenge(res, claim.challenge);
+      const { url } = await this.oauthService.getTikTokAuthUrl({ intent: 'LINK', userId: claim.userId, brandId: claim.brandId, nonce: this.issueOAuthNonce(res) });
+      return res.redirect(url);
+    } catch (err: any) {
+      this.logger.error(`TikTok app connect failed: ${err?.message || err}`);
+      return res.redirect(appCallbackUrl({ error: this.connectErrorMessage(err, 'Failed to start TikTok connection. Please try again.') }));
+    }
+  }
+
   @Get('tiktok/callback')
   async handleTikTokCallback(
     @Req() req: any,
@@ -295,13 +356,18 @@ export class OAuthController {
     @Res() res: any,
   ) {
     const nonce = this.consumeOAuthNonce(req, res);
+    // Present only when the native app started this round trip in the phone's browser.
+    const appChallenge = this.consumeAppChallenge(req, res);
     if (error) {
+      const message = errorDescription || 'TikTok authorization was cancelled.';
+      if (appChallenge) return res.redirect(appCallbackUrl({ error: message }));
       return res.redirect(
-        `${this.appUrl}/login?error=${encodeURIComponent(errorDescription || 'TikTok authorization was cancelled.')}`,
+        `${this.appUrl}/login?error=${encodeURIComponent(message)}`,
       );
     }
 
     if (!code) {
+      if (appChallenge) return res.redirect(appCallbackUrl({ error: 'No authorization code received from TikTok.' }));
       return res.redirect(
         `${this.appUrl}/dashboard/integrations?error=${encodeURIComponent('No authorization code received from TikTok.')}`,
       );
@@ -309,6 +375,14 @@ export class OAuthController {
 
     try {
       const result = await this.oauthService.handleTikTokCallback(code, state, nonce);
+      if (appChallenge) {
+        // The session belongs in the app's WebView, not this browser: hand it over by code + verifier.
+        if (result.session?.user?.id) {
+          const handoff = await this.appHandoff.createLoginHandoff(result.session.user.id, appChallenge);
+          return res.redirect(appCallbackUrl({ code: handoff }));
+        }
+        return res.redirect(appCallbackUrl({ linked: 'TikTok', account: String(result.handle || '') }));
+      }
       if (result.session) {
         res.cookie(AUTH_COOKIE_NAME, result.session.accessToken, {
           httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: result.session.maxAgeMs,
@@ -325,6 +399,7 @@ export class OAuthController {
       // Only messages written for the person are shown; provider or token
       // errors stay in the logs behind the generic message.
       const message = userFacing ? err.message : 'We could not connect your TikTok account. Please try again.';
+      if (appChallenge) return res.redirect(appCallbackUrl({ error: message }));
       return res.redirect(`${this.appUrl}/dashboard/integrations?error=${encodeURIComponent(message)}`);
     }
   }

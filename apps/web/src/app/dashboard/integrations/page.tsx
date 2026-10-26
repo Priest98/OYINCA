@@ -1,4 +1,5 @@
 "use client";
+import { isNativeApp, startNativeTikTokConnect } from '@/lib/native';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { InstagramLogo, TikTokLogo } from '@/components/icons/platform-logos';
@@ -222,6 +223,11 @@ export default function ConnectedAccountsPage() {
     // endpoint re-verifies membership server-side regardless.
     const brandId = getBrandId();
     if (!isAuthenticated()) { window.location.href = '/login'; return; }
+    if (platform === 'tiktok' && isNativeApp()) {
+      // In the app, TikTok's consent page opens in the phone's browser and returns via oyinca://.
+      startNativeTikTokConnect(brandId).catch((e: unknown) => setMessage({ text: e instanceof Error ? e.message : 'Could not start the TikTok connection. Please try again.', type: 'error' }));
+      return;
+    }
     window.location.href = `${API_BASE}/oauth/${platform}/connect?brandId=${encodeURIComponent(brandId)}`;
   };
 

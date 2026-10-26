@@ -15,6 +15,7 @@ import {
   type PlanTier,
 } from '@/lib/billing';
 import { CURRENCY_SYMBOLS, type Currency } from '@/lib/currency';
+import { isNativeApp } from '@/lib/native';
 
 type PurchasableTier = 'PRO' | 'CREATOR' | 'AGENCY';
 
@@ -114,8 +115,9 @@ function UsageRow({ label, used, limit, format, note }: { label: string; used: n
   );
 }
 
-function SubscriptionSummary({ billing, latestPaid, onManage, portalLoading, postLimitMessage }: {
+function SubscriptionSummary({ billing, latestPaid, onManage, portalLoading, postLimitMessage, canManage }: {
   billing: BillingSummary;
+  canManage: boolean;
   latestPaid: BillingInvoice | null;
   onManage: () => void;
   portalLoading: boolean;
@@ -142,7 +144,7 @@ function SubscriptionSummary({ billing, latestPaid, onManage, portalLoading, pos
           </div>
           <p className="mt-2 text-body-sm max-w-prose" style={{ color: 'var(--text-secondary)' }}>{billing.entitlements.tagline}</p>
         </div>
-        {billing.hasBillingAccount && (
+        {canManage && (
           <button type="button" onClick={onManage} disabled={portalLoading} className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold whitespace-nowrap touch-target disabled:opacity-60">
             {portalLoading ? 'Opening…' : 'Manage subscription'}
           </button>
@@ -212,8 +214,9 @@ function SubscriptionSummary({ billing, latestPaid, onManage, portalLoading, pos
   );
 }
 
-function PaymentMethodCard({ billing, state, method, onRetry, onManage, portalLoading }: {
+function PaymentMethodCard({ billing, state, method, onRetry, onManage, portalLoading, canManage }: {
   billing: BillingSummary;
+  canManage: boolean;
   state: 'loading' | BillingReadStatus;
   method: BillingPaymentMethod | null;
   onRetry: () => void;
@@ -254,7 +257,7 @@ function PaymentMethodCard({ billing, state, method, onRetry, onManage, portalLo
           <button type="button" onClick={onRetry} className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target">Try again</button>
         </div>
       )}
-      {billing.hasBillingAccount && state !== 'loading' && (
+      {canManage && state !== 'loading' && (
         <div className="mt-auto pt-1">
           <button type="button" onClick={onManage} disabled={portalLoading} className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target disabled:opacity-60">
             {portalLoading ? 'Opening…' : 'Update payment details'}
@@ -466,7 +469,13 @@ function UpgradePlans({ billing, plans, displayPrice, interval, onIntervalChange
  * through the billing API (nothing is stored or invented here).
  */
 export default function BillingPanel(props: BillingPanelProps) {
-  const { billing, onManage, portalLoading } = props;
+  const { onManage, portalLoading } = props;
+  // Inside the Android/iOS app, plan changes and payment management are not
+  // offered yet (store billing rules): the page becomes read-only.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => { setInApp(isNativeApp()); }, []);
+  const billing = props.billing;
+  const canManage = billing.hasBillingAccount && !inApp;
   const [invoiceState, setInvoiceState] = useState<'loading' | BillingReadStatus>('loading');
   const [invoices, setInvoices] = useState<BillingInvoice[]>([]);
   const [methodState, setMethodState] = useState<'loading' | BillingReadStatus>('loading');
@@ -502,7 +511,7 @@ export default function BillingPanel(props: BillingPanelProps) {
             <p className="text-body-sm font-bold" style={{ color: 'var(--text-primary)' }}>We couldn’t process your {billing.entitlements.displayName} payment.</p>
             <p className="mt-0.5 text-caption" style={{ color: 'var(--text-secondary)' }}>Update your payment method to keep {billing.entitlements.displayName} features active.</p>
           </div>
-          {billing.hasBillingAccount && (
+          {canManage && (
             <button type="button" onClick={onManage} disabled={portalLoading} className="btn-primary-gradient px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold whitespace-nowrap touch-target disabled:opacity-60">
               {portalLoading ? 'Opening…' : 'Update payment details'}
             </button>
@@ -511,12 +520,15 @@ export default function BillingPanel(props: BillingPanelProps) {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-stretch">
-        <SubscriptionSummary billing={billing} latestPaid={latestPaid} onManage={onManage} portalLoading={portalLoading} postLimitMessage={props.postLimitMessage} />
-        <PaymentMethodCard billing={billing} state={methodState} method={method} onRetry={loadMethod} onManage={onManage} portalLoading={portalLoading} />
+        <SubscriptionSummary canManage={canManage} billing={billing} latestPaid={latestPaid} onManage={onManage} portalLoading={portalLoading} postLimitMessage={props.postLimitMessage} />
+        <PaymentMethodCard canManage={canManage} billing={billing} state={methodState} method={method} onRetry={loadMethod} onManage={onManage} portalLoading={portalLoading} />
       </div>
 
       <InvoiceHistory state={invoiceState} invoices={invoices} onRetry={loadInvoices} />
 
+      {inApp ? (
+        <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>Plan changes aren’t available in the app yet.</p>
+      ) : (
       <UpgradePlans
         billing={billing}
         plans={props.plans}
@@ -526,6 +538,7 @@ export default function BillingPanel(props: BillingPanelProps) {
         onUpgrade={props.onUpgrade}
         checkoutLoading={props.checkoutLoading}
       />
+      )}
 
       {props.devTools}
     </div>

@@ -23,6 +23,8 @@ Pages live in `src/app`; reusable product components live in `src/components`; b
 - Preserve same-origin `/api` behavior when changing deployment or routing.
 - Do not record dashboard media, form values, tokens, or API bodies in observability tools.
 
+- **Native app shell.** The Android/iOS app (`mobile/`, Capacitor) loads the live site in a WebView and injects `window.Capacitor`. `lib/native.ts` is the only place that talks to it: `isNativeApp()`, TikTok sign-in/connect through the phone's browser, and the `oyinca://auth/callback` handler mounted by `components/native/NativeAppBridge.tsx`. Inside the app, plan changes and payment management are hidden (`BillingPanel`); keep any new checkout or payment entry point behind `isNativeApp()` until store billing is decided. The website must behave exactly as before when `isNativeApp()` is false.
+
 ## Validation
 
 Run `npx tsc -p apps/web/tsconfig.json --noEmit`, the web build, and focused Playwright checks. See `apps/api/CONTEXT.md` for API behavior and `docs/repository-map.md` for task routes.

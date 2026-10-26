@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Oyinca</title>
+<style>
+  :root { --bg: #FAF8F4; --ink: #111; --body: #3B4440; --forest: #2E3D37; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151B18; --ink: #F5F1EA; --body: #C9D3CD; } }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, Roboto, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; box-sizing: border-box; text-align: center; }
+  h1 { font-size: 24px; margin: 24px 0 8px; }
+  p { color: var(--body); margin: 0 0 28px; max-width: 320px; }
+  button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 999px; background: var(--forest); color: #fff; font: 600 16px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<main>
+  <svg width="72" height="72" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#2E3D37"/><circle cx="32" cy="34" r="14" fill="none" stroke="#F1E4D0" stroke-width="6"/><circle cx="44" cy="20" r="6" fill="#C98552"/></svg>
+  <h1>You're offline</h1>
+  <p>Oyinca needs an internet connection. Your posts and settings are safe.</p>
+  <button type="button" onclick="location.replace('https://oyinca.com/dashboard')">Try again</button>
+</main>
+</body>
+</html>

@@ -1,4 +1,5 @@
 'use client';
+import { isNativeApp, startNativeTikTokConnect } from '@/lib/native';
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -122,6 +123,7 @@ function Welcome() {
   const connectTikTok = () => {
     try { sessionStorage.setItem(SETUP_RETURN_KEY, '1'); } catch { /* the user just lands on Accounts instead */ }
     capture('connect_started', { platform: 'tiktok', from: 'setup' });
+    if (isNativeApp()) { void startNativeTikTokConnect(getBrandId()).catch(() => { window.location.href = '/dashboard/integrations'; }); return; }
     window.location.href = `${API_BASE}/oauth/tiktok/connect?brandId=${encodeURIComponent(getBrandId())}`;
   };
 

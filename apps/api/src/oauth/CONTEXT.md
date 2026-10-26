@@ -12,6 +12,7 @@ A `SocialAccount` with `CONNECTED` status and valid granted scopes is a mounted 
 
 - OAuth state is random, hashed, expiring, and single-use.
 - Every OAuth round trip (Google, Instagram, TikTok login and connect) is bound to the browser that started it: the start route sets the httpOnly `oy_oauth_nonce` cookie and the callback compares its hash (TikTok: `OAuthTransaction.nonceHash`) before consuming the state or exchanging the code. A missing or different cookie fails closed. Never add an OAuth callback without this check.
+- The native app (Android/iOS shell in `mobile/`) never runs a provider page inside its WebView. Sign-in and connect run in the phone's browser and return through `oyinca://auth/callback` (`app-handoff.service.ts`): the app sends a PKCE challenge (`?app=` on `tiktok/login`, or in the body of `POST app/connect-ticket`), the callback answers with a single-use 2-minute code bound to it, and the WebView redeems code + verifier at `POST app/exchange` for the normal httpOnly session cookie. Handoff rows reuse `OAuthTransaction` (providers `APP_HANDOFF`, `APP_TICKET`). The system-browser leg keeps the `oy_oauth_nonce` binding; never put a session token or verifier in a deep link.
 - Tokens are encrypted with `EncryptionService`, never returned to browser code or model context.
 - Login intent requests identity scope only; connection intent requests product scopes.
 - Validate callback state and webhook signatures. Refresh before expiry and fail closed when required scope is absent.
@@ -38,4 +39,4 @@ Scopes: all six connect scopes are in use — `user.info.basic`/`user.info.profi
 
 ## Entry points and tests
 
-Start with `oauth.controller.ts`, `oauth.service.ts`, `connection-health.ts`, `tiktok-capabilities.ts`, `tiktok-post-settings.ts`, `../queue/publishing.service.ts`, `tests/tiktok-native-auth.test.cjs`, `tests/tiktok-direct-post.test.cjs`, and `tests/e2e/tiktok-direct-post-check.cjs`. Legacy `oauth-system` is not part of the active workspace/runtime and must not be revived without an explicit migration decision.
+Start with `oauth.controller.ts`, `oauth.service.ts`, `app-handoff.service.ts` (native app handoff, `tests/native-app-handoff.test.cjs`), `connection-health.ts`, `tiktok-capabilities.ts`, `tiktok-post-settings.ts`, `../queue/publishing.service.ts`, `tests/tiktok-native-auth.test.cjs`, `tests/tiktok-direct-post.test.cjs`, and `tests/e2e/tiktok-direct-post-check.cjs`. Legacy `oauth-system` is not part of the active workspace/runtime and must not be revived without an explicit migration decision.

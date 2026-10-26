@@ -3,6 +3,7 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import { API_BASE } from "@/lib/api";
+import { isNativeApp, startNativeTikTokLogin } from "@/lib/native";
 
 interface TikTokAuthButtonProps {
   label?: string;
@@ -49,6 +50,10 @@ export default function TikTokAuthButton({
   return (
     <a
       href={`${API_BASE}/oauth/tiktok/login`}
+      onClick={(e) => {
+        // In the Android/iOS app, TikTok sign-in runs in the phone's browser and returns via oyinca://.
+        if (isNativeApp()) { e.preventDefault(); void startNativeTikTokLogin(); }
+      }}
       className={`oy-tiktok-auth-btn flex min-h-[50px] w-full items-center justify-between gap-3 rounded-xl bg-black px-5 py-3 font-semibold text-white shadow-md transition-all duration-200 hover:bg-[#111113] hover:shadow-lg hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${className}`}
       aria-label={label}
     >
