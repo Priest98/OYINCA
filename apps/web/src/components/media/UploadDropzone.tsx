@@ -451,7 +451,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           {items.map((item) => (
             <li
               key={item.id}
-              className="flex items-start justify-between rounded-xl border px-4 py-3 text-xs gap-3"
+              className="flex flex-wrap items-start justify-between rounded-xl border px-4 py-3 text-xs gap-3"
               style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)' }}
             >
               <div className="min-w-0 flex-1">
@@ -463,7 +463,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
                 )}
               </div>
 
-              <div className="shrink-0 flex items-center space-x-2">
+              <div className="max-w-full flex items-center space-x-2">
                 {item.status === "uploading" && (
                   <>
                     <span className="text-[var(--accent-warning)] font-bold flex items-center space-x-1.5">
@@ -495,7 +495,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
                 )}
 
                 {item.status === "error" && (
-                  <div className="flex items-start gap-2 min-w-0 max-w-[280px]">
+                  <div className="flex items-start gap-2 min-w-0 w-full sm:w-auto sm:max-w-[280px]">
                     <span className="text-[var(--accent-error)] font-semibold flex items-start gap-1 min-w-0" title={item.error}>
                       <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                       <span className="whitespace-normal leading-relaxed">
@@ -510,7 +510,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
                     <button
                       onClick={() => retryProcessing(item)}
                       disabled={item.retrying}
-                      className="p-1 rounded bg-[var(--accent-error)]/10 hover:bg-[var(--accent-error)]/20 text-[var(--accent-error)] font-bold text-[11px] flex items-center space-x-1 shrink-0 disabled:opacity-50"
+                      className="min-h-[44px] px-3 rounded-lg bg-[var(--accent-error)]/10 hover:bg-[var(--accent-error)]/20 text-[var(--accent-error)] font-bold text-[12px] flex items-center space-x-1 shrink-0 disabled:opacity-50"
                       title={item.assetId ? "Retry caption generation" : "Retry upload"}
                     >
                       <RotateCcw className="h-3 w-3" />

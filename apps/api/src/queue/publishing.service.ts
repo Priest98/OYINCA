@@ -27,6 +27,7 @@ import {
   StoredTikTokPostSettings,
   TikTokCreatorInfo,
 } from '../oauth/tiktok-post-settings';
+import { describeTikTokFailReason, probeVideo, tiktokVideoProblems } from '../media-optimization/video-probe';
 
 const MAX_PUBLISH_ATTEMPTS = 3;
 
@@ -1387,7 +1388,7 @@ export class PublishingService {
     const target = await this.prisma.postTarget.findUnique({ where: { id: postTargetId }, include: { post: true } });
     if (!target || target.platform !== Platform.TIKTOK || target.status === TargetStatus.FAILED) return;
 
-    const message = `TikTok publishing failed: ${reason}`;
+    const message = `TikTok publishing failed: ${describeTikTokFailReason(reason)}`;
     const moved = await this.prisma.$transaction(async (tx) => {
       const r = await tx.postTarget.updateMany({
         where: { id: postTargetId, status: { notIn: [TargetStatus.FAILED, TargetStatus.PUBLISHED] } },
@@ -1936,6 +1937,12 @@ export class PublishingService {
     }
     const videoBuffer = Buffer.from(await videoRes.arrayBuffer());
     const contentType = videoRes.headers.get('content-type') || 'video/mp4';
+
+    // TikTok rejects some files only after the upload (e.g. 16 fps phone
+    // exports: frame_rate_check_failed). Check the container first and fail
+    // with a reason the creator can act on; nothing has been sent yet.
+    const problems = tiktokVideoProblems(probeVideo(videoBuffer));
+    if (problems.length) throw new TikTokTerminalPublishError(problems.join(' '));
 
     await hooks.beforeSubmit(false);
     const initRes = await boundedFetch(

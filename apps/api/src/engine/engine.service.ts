@@ -38,6 +38,32 @@ import {
   ScheduleStartOption,
   MemoryEntryType,
 } from '@prisma/client';
+import { probeVideo, tiktokVideoProblems } from '../media-optimization/video-probe';
+
+/** Per-asset results of the TikTok video check (a stored file never changes). */
+const videoProblemCache = new Map<string, string[]>();
+const videoCheckLogger = new Logger('TikTokVideoCheck');
+
+/** Reads the post's single video (if any) and lists what TikTok would reject. Unknown never blocks. */
+async function tiktokVideoProblemsForPost(prisma: PrismaService, postId: string): Promise<string[]> {
+  const media = await prisma.postMedia.findMany({ where: { postId }, include: { asset: { select: { id: true, mimeType: true, blobUrl: true } } } });
+  const video = media.length === 1 && media[0].asset?.mimeType?.startsWith('video/') ? media[0].asset : null;
+  if (!video?.blobUrl) return [];
+  const cached = videoProblemCache.get(video.id);
+  if (cached) return cached;
+  try {
+    const res = await fetch(video.blobUrl, { signal: AbortSignal.timeout(20_000) });
+    if (!res.ok) return [];
+    const problems = tiktokVideoProblems(probeVideo(Buffer.from(await res.arrayBuffer())));
+    if (videoProblemCache.size > 200) videoProblemCache.clear();
+    videoProblemCache.set(video.id, problems);
+    return problems;
+  } catch (err: any) {
+    videoCheckLogger.warn(`TikTok video check skipped for ${video.id}: ${err?.message || err}`);
+    return [];
+  }
+}
+
 
 export interface MediaUploadedEvent {
   mediaAssetId: string;
@@ -1537,6 +1563,11 @@ export class EngineService {
       where: { postId, platform: Platform.TIKTOK, post: { brandId } },
     });
     if (targets.length === 0) return;
+
+    // A video TikTok will refuse (frame rate, size, codec) is stopped here,
+    // with what to do, instead of failing after approval.
+    const videoProblems = await tiktokVideoProblemsForPost(this.prisma, postId);
+    if (videoProblems.length) throw new BadRequestException(videoProblems.join(' '));
 
     if (!isTikTokDirectPostEnabled() || !input) {
       await Promise.all(targets
