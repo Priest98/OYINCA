@@ -1,0 +1,158 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Check, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { apiFetch, brandFetch } from '@/lib/api';
+import { errorText } from '@/lib/errors';
+import { capture } from '@/lib/posthog';
+import { platformLabel } from '@/lib/platform';
+import { useDashboardData } from '@/lib/DashboardDataContext';
+import TikTokPostSettings, { rememberTikTokChoices, type TikTokPanelState } from '@/components/tiktok/TikTokPostSettings';
+import { MobilePost, PostMedia, TopBar, useNotice, when } from '@/components/mobile/parts';
+
+interface Account { id: string; platform: string; handle: string; status: string }
+
+const parseTags = (s: string) => s.split(/[\s,]+/).map((t) => t.trim()).filter(Boolean).map((t) => (t.startsWith('#') ? t : `#${t}`));
+
+/**
+ * One post, product-page style: the media large, the caption, TikTok's own
+ * choices (the same panel and rules as the website), and a sticky Approve bar.
+ */
+function Review() {
+  const router = useRouter();
+  const id = useSearchParams().get('id') || '';
+  const { refreshStats } = useDashboardData();
+  const [post, setPost] = useState<MobilePost | null | undefined>(undefined);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [tiktok, setTikTok] = useState<TikTokPanelState | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [caption, setCaption] = useState('');
+  const [tags, setTags] = useState('');
+  const [busy, setBusy] = useState<'approve' | 'reject' | 'save' | null>(null);
+  const { show, node } = useNotice();
+
+  const load = useCallback(async () => {
+    try {
+      const [list, acc] = await Promise.all([
+        brandFetch<MobilePost[]>('/posts?status=NEEDS_APPROVAL'),
+        apiFetch<{ socialAccounts: Account[] }>('/oauth/accounts').catch(() => ({ socialAccounts: [] })),
+      ]);
+      const found = (Array.isArray(list) ? list : []).find((p) => p.id === id) || null;
+      setPost(found); setAccounts(acc.socialAccounts || []);
+      if (found) { setCaption(found.caption || ''); setTags((found.hashtags || []).join(' ')); }
+    } catch (e) { show(errorText(e) || 'This post couldn’t load.', 'err'); setPost(null); }
+  }, [id, show]);
+  useEffect(() => { void load(); }, [load]);
+
+  /** Same rule as the website: TikTok target's account, or the brand's connected TikTok. */
+  const tiktokAccountId = useMemo(() => {
+    if (!post) return null;
+    const fallback = accounts.find((a) => a.platform === 'TIKTOK')?.id ?? null;
+    if (!post.targets?.length) return fallback;
+    const t = post.targets.find((x) => x.platform === 'TIKTOK');
+    return t ? (t.socialAccountId || fallback) : null;
+  }, [post, accounts]);
+
+  const fullCaption = `${editing ? caption : post?.caption || ''}${(editing ? parseTags(tags) : post?.hashtags || []).length ? `\n\n${(editing ? parseTags(tags) : post?.hashtags || []).join(' ')}` : ''}`;
+  const blocked = tiktokAccountId ? (!tiktok ? 'Loading your TikTok account…' : tiktok.ready ? null : tiktok.blockReason) : null;
+
+  const done = (msg: string) => { void refreshStats(); router.replace(`/app/queue?done=${encodeURIComponent(msg)}`); };
+
+  const approve = async () => {
+    if (!post || blocked) return;
+    setBusy('approve');
+    try {
+      const body: Record<string, unknown> = editing ? { caption, hashtags: parseTags(tags) } : {};
+      if (tiktok?.mode === 'direct' && tiktok.settings) body.tiktokSettings = tiktok.settings;
+      await brandFetch(`/posts/${post.id}/approve`, { method: 'POST', body: JSON.stringify(body) });
+      if (tiktokAccountId && tiktok?.mode === 'direct') rememberTikTokChoices(tiktokAccountId, tiktok.settings);
+      capture('post_approved', { via: 'app' });
+      done('Approved and scheduled.');
+    } catch (e) { show(errorText(e) || 'Couldn’t approve this post. Try again.', 'err'); setBusy(null); }
+  };
+
+  const reject = async () => {
+    if (!post) return;
+    setBusy('reject');
+    try { await brandFetch(`/posts/${post.id}/reject`, { method: 'POST' }); done('Post removed from your review list.'); }
+    catch (e) { show(errorText(e) || 'Couldn’t remove this post. Try again.', 'err'); setBusy(null); }
+  };
+
+  const save = async () => {
+    if (!post) return;
+    setBusy('save');
+    try {
+      const updated = await brandFetch<MobilePost>(`/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify({ caption, hashtags: parseTags(tags) }) });
+      setPost({ ...post, ...updated, caption, hashtags: parseTags(tags) }); setEditing(false); show('Caption saved.');
+    } catch (e) { show(errorText(e) || 'Couldn’t save your changes. Try again.', 'err'); }
+    finally { setBusy(null); }
+  };
+
+  if (post === undefined) return <main className="m-screen no-nav"><TopBar back="/app/queue" title="Review" /><div className="m-skel mt-4" style={{ aspectRatio: '4/5' }} /></main>;
+  if (post === null) return (
+    <main className="m-screen no-nav"><TopBar back="/app/queue" title="Review" />
+      <div className="m-empty mt-6"><h2 className="m-h3">This post isn’t waiting any more</h2><p className="m-sub mt-1">It may have been approved or removed already.</p><button type="button" className="m-btn mt-5" onClick={() => router.replace('/app/queue')}>Back to review</button></div>
+      {node}
+    </main>
+  );
+
+  const media = [...(post.media || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((m) => ({ url: m.asset.blobUrl, mimeType: m.asset.mimeType }));
+
+  return (
+    <main className="m-screen no-nav" style={{ paddingBottom: 'calc(120px + env(safe-area-inset-bottom, 0px))' }}>
+      <TopBar back="/app/queue" title="Review" />
+      <div className="m-hero-media mt-3 m-fadein" style={{ aspectRatio: '4 / 5', borderRadius: 32, background: 'var(--m-forest)', boxShadow: 'var(--m-shadow-lg)' }}>
+        <PostMedia post={post} className="h-full w-full object-cover" controls />
+      </div>
+
+      <div className="mt-5 flex items-center gap-2 text-[13px] font-semibold" style={{ color: 'var(--m-muted)' }}>
+        <span className="m-chip on" style={{ minHeight: 32, padding: '0 12px', fontSize: 12 }}>{platformLabel(post.targets?.[0]?.platform || 'TIKTOK')}</span>
+        <span>{when(post.scheduledAt)}</span>
+      </div>
+
+      <section className="mt-4" aria-label="Caption">
+        <div className="flex items-center justify-between">
+          <h2 className="m-h2">Caption</h2>
+          {!editing && <button type="button" className="m-link inline-flex items-center gap-1 min-h-[44px]" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" aria-hidden />Edit</button>}
+        </div>
+        {editing ? (
+          <div className="mt-3 grid gap-3">
+            <label className="m-field"><span>Caption</span><textarea className="m-input" value={caption} onChange={(e) => setCaption(e.target.value)} /></label>
+            <label className="m-field"><span>Hashtags</span><input className="m-input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="#oyinca #smallbusiness" /></label>
+            <div className="flex gap-3">
+              <button type="button" className="m-btn light flex-1" onClick={() => { setEditing(false); setCaption(post.caption || ''); setTags((post.hashtags || []).join(' ')); }}>Cancel</button>
+              <button type="button" className="m-btn flex-1" onClick={() => void save()} disabled={busy === 'save'}>{busy === 'save' ? 'Saving…' : 'Save'}</button>
+            </div>
+          </div>
+        ) : (
+          <p className="mt-2 whitespace-pre-wrap text-[16px] leading-relaxed">{post.caption || 'No caption yet.'}{post.hashtags?.length ? <span className="mt-2 block font-semibold" style={{ color: 'var(--m-terra-deep)' }}>{post.hashtags.join(' ')}</span> : null}</p>
+        )}
+      </section>
+
+      {tiktokAccountId && (
+        <section className="m-section m-embed" aria-label="TikTok settings">
+          <h2 className="m-h2 mb-3">On TikTok</h2>
+          <TikTokPostSettings key={`${post.id}-${tiktokAccountId}`} accountId={tiktokAccountId} media={media} caption={fullCaption} onChange={setTikTok} onEditCaption={() => setEditing(true)} />
+        </section>
+      )}
+      {node}
+
+      <div className="m-actionbar">
+        <div className="m-actionbar-inner">
+          <button type="button" className="m-iconbtn" style={{ width: 60, height: 60 }} aria-label="Remove this post" onClick={() => void reject()} disabled={!!busy}>
+            {busy === 'reject' ? <Loader2 className="h-5 w-5 animate-spin" /> : <Trash2 className="h-5 w-5" style={{ color: '#B42318' }} />}
+          </button>
+          <button type="button" className="m-btn flex-1" style={{ minHeight: 60, fontSize: 17 }} onClick={() => void approve()} disabled={!!busy || !!blocked} title={blocked || undefined}>
+            {busy === 'approve' ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} {editing ? 'Save and approve' : 'Approve'}
+          </button>
+        </div>
+        {blocked && <p className="mx-auto mt-2 max-w-[520px] text-center text-[13px]" style={{ color: 'var(--m-muted)' }}>{blocked}</p>}
+      </div>
+    </main>
+  );
+}
+
+export default function MobileReview() {
+  return <Suspense fallback={<main className="m-screen no-nav" />}><Review /></Suspense>;
+}

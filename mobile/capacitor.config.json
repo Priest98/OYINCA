@@ -3,10 +3,13 @@
   "appName": "Oyinca",
   "webDir": "www",
   "server": {
-    "url": "https://oyinca.com",
+    "url": "https://oyinca.com/app",
     "androidScheme": "https",
     "errorPath": "offline.html",
-    "allowNavigation": ["oyinca.com", "www.oyinca.com"]
+    "allowNavigation": [
+      "oyinca.com",
+      "www.oyinca.com"
+    ]
   },
   "android": {
     "allowMixedContent": false,
@@ -14,7 +17,15 @@
     "webContentsDebuggingEnabled": false
   },
   "plugins": {
-    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#2E3D37", "showSpinner": false },
-    "StatusBar": { "style": "LIGHT", "backgroundColor": "#2E3D37", "overlaysWebView": false }
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#2E3D37",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "LIGHT",
+      "backgroundColor": "#2E3D37",
+      "overlaysWebView": false
+    }
   }
 }

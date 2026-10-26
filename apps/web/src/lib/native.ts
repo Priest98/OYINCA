@@ -106,18 +106,35 @@ export async function handleAppCallback(url: string): Promise<void> {
       method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: action.code, verifier: takeVerifier() }),
     });
-    if (!res.ok) { window.location.href = `/login?error=${encodeURIComponent('We could not finish TikTok sign-in. Please try again.')}`; return; }
+    if (!res.ok) { window.location.href = `/app/welcome?error=${encodeURIComponent('We could not finish TikTok sign-in. Please try again.')}`; return; }
     const { expiresAt } = (await res.json()) as { expiresAt: string };
-    window.location.href = `/auth/tiktok/complete?expiresAt=${encodeURIComponent(expiresAt)}`;
+    window.location.href = `/auth/tiktok/complete?expiresAt=${encodeURIComponent(expiresAt)}&next=${encodeURIComponent('/app/home')}`;
     return;
   }
   takeVerifier();
   if (action.kind === 'linked') {
-    window.location.href = `/dashboard/integrations?success=true&platform=TikTok&account=${encodeURIComponent(action.account)}`;
+    window.location.href = `/app/profile?success=true&platform=TikTok&account=${encodeURIComponent(action.account)}`;
     return;
   }
   const signedIn = (() => { try { return !!localStorage.getItem('amai_user'); } catch { return false; } })();
-  window.location.href = `${signedIn ? '/dashboard/integrations' : '/login'}?error=${encodeURIComponent(action.message)}`;
+  window.location.href = `${signedIn ? '/app/profile' : '/app/welcome'}?error=${encodeURIComponent(action.message)}`;
+}
+
+/**
+ * Inside the app, the website's main screens map to the mobile interface
+ * (/app). Pages without a mobile version (advanced settings, Autopilot,
+ * media library) stay reachable as they are.
+ */
+const APP_ROUTES: Record<string, string> = {
+  '/': '/app', '/login': '/app/login', '/dashboard': '/app/home', '/dashboard/approval-queue': '/app/queue',
+  '/dashboard/calendar': '/app/calendar', '/dashboard/scheduled': '/app/calendar', '/dashboard/published': '/app/calendar?view=published',
+  '/dashboard/integrations': '/app/profile', '/dashboard/analytics': '/app/insights',
+};
+export function appRouteFor(pathname: string, search = ''): string | null {
+  const target = APP_ROUTES[pathname.replace(/\/$/, '') || '/'];
+  if (!target) return null;
+  if (pathname === '/dashboard/integrations' && search) return `/app/profile${search}`;
+  return target;
 }
 
 /** Registers the deep-link listener once per page load (mounted from the root layout). */

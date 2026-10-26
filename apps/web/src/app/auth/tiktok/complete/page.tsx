@@ -19,7 +19,9 @@ export default function TikTokAuthCompletePage() {
         setSession({ id: user.id, email: user.email, name: user.fullName || 'TikTok creator', brandId: user.brandId }, expiresAt);
         identify(user.id, { auth_provider: 'tiktok' });
         capture('dashboard_entered', { source: 'tiktok' });
-        router.replace('/dashboard');
+        // Only same-app destinations are honoured (the native app passes /app/home).
+        const next = new URLSearchParams(window.location.search).get('next');
+        router.replace(next && /^\/app(\/|$)/.test(next) ? next : '/dashboard');
       } catch {
         router.replace('/login?error=We%20could%20not%20finish%20TikTok%20sign-in.%20Please%20try%20again.');
       }
