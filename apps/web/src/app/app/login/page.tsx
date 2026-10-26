@@ -34,9 +34,9 @@ export default function MobileLogin() {
         return;
       }
       if (typeof data.message === 'string' && data.message.includes('UNVERIFIED_EMAIL')) { router.push(`/verify-email?email=${encodeURIComponent(email)}`); return; }
-      setError(data.message || 'That email and password don’t match. Try again or reset your password.');
+      setError(data.message || 'Wrong email or password.');
     } catch {
-      setError('Can’t reach Oyinca. Check your connection and try again.');
+      setError('Can’t connect. Check your internet.');
     } finally { setLoading(false); }
   };
 

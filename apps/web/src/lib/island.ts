@@ -54,20 +54,20 @@ export function activityFromEngineEvent(e: { type: string; postId?: string | nul
   switch (e.type) {
     case 'PUBLISH_STARTED':
     case 'PUBLISH_UPLOADING':
-      return { id: post, kind: 'progress', title: 'Posting to TikTok', detail: 'TikTok is processing it. This can take a minute.' };
+      return { id: post, kind: 'progress', title: 'Posting to TikTok', detail: 'Can take a minute.' };
     case 'PUBLISH_SUCCEEDED':
-      return { id: post, kind: 'success', title: 'Posted to TikTok', detail: 'It’s live on your account.', href: '/app/calendar?view=published', actionLabel: 'See it' };
+      return { id: post, kind: 'success', title: 'Posted to TikTok', detail: 'It’s live.', href: '/app/calendar?view=published', actionLabel: 'See it' };
     case 'PUBLISH_FAILED':
-      return { id: post, kind: 'error', title: 'A post didn’t publish', detail: e.message?.replace(/^TikTok publishing failed:\s*/i, '') || 'See why and retry.', href: '/app/calendar?view=failed', actionLabel: 'See why', ttl: 12000 };
+      return { id: post, kind: 'error', title: 'Didn’t publish', detail: e.message?.replace(/^TikTok publishing failed:\s*/i, '') || 'See why.', href: '/app/calendar?view=failed', actionLabel: 'See why', ttl: 12000 };
     case 'ANALYSIS_STARTED':
-      return { id: prep, kind: 'progress', title: 'Writing your caption', detail: 'Oyinca is looking at your video or photo.', ttl: 120000 };
+      return { id: prep, kind: 'progress', title: 'Writing caption', detail: 'Reading your post.', ttl: 120000 };
     case 'CAPTION_GENERATED':
     case 'BEST_TIME_DETERMINED':
-      return { id: prep, kind: 'progress', title: 'Preparing your post', detail: 'Caption written. Picking the best time.', ttl: 120000 };
+      return { id: prep, kind: 'progress', title: 'Preparing post', detail: 'Picking the best time.', ttl: 120000 };
     case 'APPROVAL_QUEUED':
-      return { id: prep, kind: 'success', title: 'Ready for review', detail: 'Check it, then approve it.', href: e.postId ? `/app/review?id=${encodeURIComponent(e.postId)}` : '/app/queue', actionLabel: 'Review', ttl: 8000 };
+      return { id: prep, kind: 'success', title: 'Ready to review', detail: 'Check and approve.', href: e.postId ? `/app/review?id=${encodeURIComponent(e.postId)}` : '/app/queue', actionLabel: 'Review', ttl: 8000 };
     case 'AUTO_SCHEDULED':
-      return { id: prep, kind: 'success', title: 'Scheduled by Autopilot', detail: 'It will post at the suggested time.', href: '/app/calendar', actionLabel: 'See it', ttl: 8000 };
+      return { id: prep, kind: 'success', title: 'Scheduled', detail: 'Posts at the best time.', href: '/app/calendar', actionLabel: 'See it', ttl: 8000 };
     default:
       return null;
   }

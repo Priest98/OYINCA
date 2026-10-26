@@ -22,11 +22,11 @@ export default function MobileCreate() {
         <div className="px-1 pt-1">
           <span className="m-label">New post</span>
           <h1 className="m-display mt-2" style={{ fontSize: 40, color: 'var(--m-on-dark)' }}>Film it. <em style={{ color: 'var(--m-cream)' }}>We’ll do the rest.</em></h1>
-          <p className="mt-3 text-[15px] leading-relaxed" style={{ color: 'var(--m-on-dark-2)' }}>Add a photo or video. Oyinca writes the caption and hashtags and suggests a time. You approve it.</p>
+          <p className="mt-3 text-[15px] leading-relaxed" style={{ color: 'var(--m-on-dark-2)' }}>You approve before it posts.</p>
         </div>
         {/* What Oyinca does with it, in order. */}
         <ol className="m-steps mt-5">
-          {[[Clapperboard, 'You add it'], [Sparkles, 'Caption'], [Hash, 'Hashtags'], [Clock, 'Best time']].map(([Icon, l]) => {
+          {[[Clapperboard, 'Add'], [Sparkles, 'Caption'], [Hash, 'Hashtags'], [Clock, 'Timing']].map(([Icon, l]) => {
             const I = Icon as typeof Sparkles;
             return <li key={l as string}><span className="m-step-ic"><I className="h-5 w-5" aria-hidden /></span>{l as string}</li>;
           })}
@@ -41,15 +41,15 @@ export default function MobileCreate() {
 
       {ready && (
         <section className="m-section m-fadein" aria-live="polite">
-          <div className="m-banner ok mb-3"><CheckCircle2 className="h-5 w-5 flex-none" aria-hidden />{ready.terminal === 'approval' ? 'Your post is ready for review.' : 'Autopilot scheduled your post.'}</div>
-          <Cta href={ready.terminal === 'approval' ? '/app/queue' : '/app/calendar'} dark title={ready.terminal === 'approval' ? 'Review it now' : 'See your calendar'} />
+          <div className="m-banner ok mb-3"><CheckCircle2 className="h-5 w-5 flex-none" aria-hidden />{ready.terminal === 'approval' ? 'Ready to review.' : 'Scheduled by Autopilot.'}</div>
+          <Cta href={ready.terminal === 'approval' ? '/app/queue' : '/app/calendar'} dark title={ready.terminal === 'approval' ? 'Review' : 'Calendar'} />
         </section>
       )}
 
       <section className="m-section">
         <Link href="/dashboard/media" className="m-row" style={{ minHeight: 76 }}>
           <span className="m-thumb" style={{ width: 52, height: 52, borderRadius: 16 }}><Images className="h-5 w-5" aria-hidden /></span>
-          <span className="m-row-body"><span className="m-row-title">Carousel and media library</span><span className="m-row-meta block">Several photos in one post, and everything you’ve uploaded</span></span>
+          <span className="m-row-body"><span className="m-row-title">Carousels and library</span><span className="m-row-meta block">Multi-photo posts and uploads</span></span>
         </Link>
       </section>
     </main>

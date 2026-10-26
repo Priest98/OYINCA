@@ -21,7 +21,7 @@ export default function MobileWelcome() {
       </div>
       <div className="m-auth-body m-fadein">
         <h1 className="m-display" style={{ fontSize: 'clamp(40px, 12.4vw, 60px)' }}>You film it.<br /><em>Oyinca posts it.</em></h1>
-        <p className="mt-4 text-[16px] leading-relaxed" style={{ color: 'rgba(255,255,255,.78)' }}>Captions, hashtags, timing and posting, handled. You approve every post.</p>
+        <p className="mt-4 text-[16px] leading-relaxed" style={{ color: 'rgba(255,255,255,.78)' }}>Captions, hashtags, timing. Handled.</p>
         {error && <div role="alert" className="m-banner err mt-5">{error}</div>}
         <div className="mt-7 grid gap-3">
           <TikTokAuthButton label="Continue with TikTok" className="!min-h-[60px] !rounded-full !px-6" />

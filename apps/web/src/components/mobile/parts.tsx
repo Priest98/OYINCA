@@ -71,7 +71,7 @@ export function MiniCard({ post, time, badge, style }: { post: MobilePost; time:
 }
 
 export function when(iso?: string | null, withDay = true): string {
-  if (!iso) return 'Time to be suggested';
+  if (!iso) return 'Time pending';
   const d = new Date(iso);
   const today = new Date();
   const tomorrow = new Date(); tomorrow.setDate(today.getDate() + 1);

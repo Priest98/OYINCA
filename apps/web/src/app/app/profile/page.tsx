@@ -34,14 +34,14 @@ export default function MobileProfile() {
     try {
       if (isNativeApp()) await startNativeTikTokConnect(getBrandId());
       else window.location.href = `${API_BASE}/oauth/tiktok/connect?brandId=${encodeURIComponent(getBrandId())}`;
-    } catch (e) { show(e instanceof Error ? e.message : 'Could not start the TikTok connection. Please try again.', 'err'); }
+    } catch (e) { show(e instanceof Error ? e.message : 'Couldn’t open TikTok. Try again.', 'err'); }
   };
 
   const toggleAutopilot = async () => {
     if (engineBusy || !bootstrap) return;
     setEngineBusy(true);
-    try { await brandFetch('/engine/state', { method: 'PATCH', body: JSON.stringify({ state: autopilotOn ? 'PAUSED' : 'ACTIVE' }) }); await refreshBootstrap(); show(autopilotOn ? 'Oyinca is paused. Nothing will be posted.' : 'Oyinca is running again.', 'ok'); }
-    catch (e) { show(e instanceof Error && e.message ? e.message : 'Couldn’t change this. Try again.', 'err'); }
+    try { await brandFetch('/engine/state', { method: 'PATCH', body: JSON.stringify({ state: autopilotOn ? 'PAUSED' : 'ACTIVE' }) }); await refreshBootstrap(); show(autopilotOn ? 'Paused. Nothing will post.' : 'Running.', 'ok'); }
+    catch (e) { show(e instanceof Error && e.message ? e.message : 'Couldn’t change. Try again.', 'err'); }
     finally { setEngineBusy(false); }
   };
 
@@ -60,7 +60,7 @@ export default function MobileProfile() {
           </div>
         </div>
         <div className="mt-5 grid grid-cols-3 gap-2">
-          {[['Plan', plan], ['Posts this month', postsUsed == null ? '–' : String(postsUsed)], ['TikTok', tiktok ? (tiktok.needsReauth ? 'Reconnect' : 'Linked') : 'Not yet']].map(([l, v]) => (
+          {[['Plan', plan], ['This month', postsUsed == null ? '–' : String(postsUsed)], ['TikTok', tiktok ? (tiktok.needsReauth ? 'Reconnect' : 'Linked') : 'Not yet']].map(([l, v]) => (
             <div key={l} className="rounded-[20px] px-3 py-3" style={{ background: 'rgba(245,241,234,.1)' }}>
               <div className="text-[12px]" style={{ color: 'var(--m-on-dark-2)' }}>{l}</div>
               <div className="mt-1 truncate text-[16px] font-bold m-num">{v}</div>
@@ -80,7 +80,7 @@ export default function MobileProfile() {
           )}
           <div className="m-setting">
             <span className="m-set-ic"><Zap className="h-5 w-5" aria-hidden /></span>
-            <span><span className="block">Oyinca is {autopilotOn ? 'running' : 'paused'}</span><span className="block text-[13px] font-normal" style={{ color: 'var(--m-muted)' }}>{autopilotOn ? 'Preparing and posting on schedule' : 'Nothing will be posted'}</span></span>
+            <span><span className="block">{autopilotOn ? 'Running' : 'Paused'}</span><span className="block text-[13px] font-normal" style={{ color: 'var(--m-muted)' }}>{autopilotOn ? 'Posting on schedule' : 'Nothing will post'}</span></span>
             <button type="button" role="switch" aria-checked={!!autopilotOn} aria-label="Oyinca running" className="m-toggle ml-auto" onClick={() => void toggleAutopilot()} disabled={engineBusy || !bootstrap} />
           </div>
         </div>
@@ -91,9 +91,9 @@ export default function MobileProfile() {
         <div className="m-group">
           {[
             ['/app/insights', BarChart3, 'Insights', ''],
-            ['/dashboard/engine', Zap, 'Autopilot and schedule', ''],
+            ['/dashboard/engine', Zap, 'Autopilot', ''],
             ['/dashboard/settings?tab=brain', Brain, 'Business Brain', ''],
-            ['/dashboard/settings?tab=billing', CreditCard, 'Plan and billing', plan],
+            ['/dashboard/settings?tab=billing', CreditCard, 'Billing', plan],
           ].map(([href, Icon, label, val]) => {
             const I = Icon as typeof Zap;
             return <Link key={href as string} href={href as string} className="m-setting"><span className="m-set-ic"><I className="h-5 w-5" aria-hidden /></span>{label as string}<span className="m-set-val">{val as string}<ChevronRight className="h-5 w-5" aria-hidden /></span></Link>;
@@ -103,8 +103,8 @@ export default function MobileProfile() {
 
       <section className="m-section" aria-label="Help">
         <div className="m-group">
-          <button type="button" className="m-setting" onClick={() => openKayo({ from: 'app-profile' })}><span className="m-set-ic"><HelpCircle className="h-5 w-5" aria-hidden /></span>Help from Kayo<span className="m-set-val"><ChevronRight className="h-5 w-5" aria-hidden /></span></button>
-          <Link href="/privacy" className="m-setting"><span className="m-set-ic"><Shield className="h-5 w-5" aria-hidden /></span>Privacy policy<span className="m-set-val"><ChevronRight className="h-5 w-5" aria-hidden /></span></Link>
+          <button type="button" className="m-setting" onClick={() => openKayo({ from: 'app-profile' })}><span className="m-set-ic"><HelpCircle className="h-5 w-5" aria-hidden /></span>Help<span className="m-set-val"><ChevronRight className="h-5 w-5" aria-hidden /></span></button>
+          <Link href="/privacy" className="m-setting"><span className="m-set-ic"><Shield className="h-5 w-5" aria-hidden /></span>Privacy<span className="m-set-val"><ChevronRight className="h-5 w-5" aria-hidden /></span></Link>
           <button type="button" className="m-setting" onClick={() => void signOut()} style={{ color: '#B42318' }}><span className="m-set-ic"><LogOut className="h-5 w-5" aria-hidden /></span>Sign out</button>
         </div>
       </section>

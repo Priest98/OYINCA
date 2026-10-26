@@ -213,7 +213,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
   const uploadPct = uploading.length ? Math.round(uploading.reduce((n, i) => n + i.progress, 0) / uploading.length) : null;
   useEffect(() => {
     if (uploadPct == null) { clearIsland("upload"); return; }
-    showIsland({ id: "upload", kind: "progress", title: uploading.length > 1 ? `Uploading ${uploading.length} files` : "Uploading", progress: uploadPct, detail: "Keep Oyinca open until it finishes." });
+    showIsland({ id: "upload", kind: "progress", title: uploading.length > 1 ? `Uploading ${uploading.length} files` : "Uploading", progress: uploadPct, detail: "Keep the app open." });
   }, [uploadPct, uploading.length]);
   useEffect(() => () => clearIsland("upload"), []);
 
@@ -412,10 +412,10 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
         </div>
 
         <p className="text-xs sm:text-sm font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
-          {touch ? "Add videos or photos from your phone" : "Drag and drop videos or photos here"}
+          {touch ? "Choose photos or videos" : "Drag and drop videos or photos here"}
         </p>
         <p className="text-[11px] sm:text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-          Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 64 MB.
+          {touch ? "Up to 64 MB." : "Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 64 MB."}
         </p>
 
         <div className="flex flex-wrap justify-center items-center gap-3">

@@ -43,7 +43,7 @@ function Review() {
       const found = (Array.isArray(list) ? list : []).find((p) => p.id === id) || null;
       setPost(found); setAccounts(acc.socialAccounts || []);
       if (found) { setCaption(found.caption || ''); setTags((found.hashtags || []).join(' ')); }
-    } catch (e) { show(errorText(e) || 'This post couldn’t load.', 'err'); setPost(null); }
+    } catch (e) { show(errorText(e) || 'Couldn’t load.', 'err'); setPost(null); }
   }, [id, show]);
   useEffect(() => { void load(); }, [load]);
 
@@ -57,7 +57,7 @@ function Review() {
   }, [post, accounts]);
 
   const fullCaption = `${editing ? caption : post?.caption || ''}${(editing ? parseTags(tags) : post?.hashtags || []).length ? `\n\n${(editing ? parseTags(tags) : post?.hashtags || []).join(' ')}` : ''}`;
-  const blocked = tiktokAccountId ? (!tiktok ? 'Loading your TikTok account…' : tiktok.ready ? null : tiktok.blockReason) : null;
+  const blocked = tiktokAccountId ? (!tiktok ? 'Loading TikTok…' : tiktok.ready ? null : tiktok.blockReason) : null;
 
   const done = (msg: string) => { void refreshStats(); router.replace(`/app/queue?done=${encodeURIComponent(msg)}`); };
 
@@ -71,16 +71,16 @@ function Review() {
       if (tiktokAccountId && tiktok?.mode === 'direct') rememberTikTokChoices(tiktokAccountId, tiktok.settings);
       capture('post_approved', { via: 'app' });
       // The island confirms it (with a drawn check) on the next screen.
-      showIsland({ id: `approved:${post.id}`, kind: 'success', title: 'Approved', detail: post.scheduledAt ? `It posts ${/^(Today|Tomorrow)/.test(when(post.scheduledAt)) ? when(post.scheduledAt).replace(/^T/, 't') : `on ${when(post.scheduledAt)}`}.` : 'Oyinca will post it at the best time.', href: '/app/calendar', actionLabel: 'See calendar', ttl: 4500 });
+      showIsland({ id: `approved:${post.id}`, kind: 'success', title: 'Approved', detail: post.scheduledAt ? `It posts ${/^(Today|Tomorrow)/.test(when(post.scheduledAt)) ? when(post.scheduledAt).replace(/^T/, 't') : `on ${when(post.scheduledAt)}`}.` : 'Posts at the best time.', href: '/app/calendar', actionLabel: 'Calendar', ttl: 4500 });
       void refreshStats(); router.replace('/app/queue');
-    } catch (e) { show(errorText(e) || 'Couldn’t approve this post. Try again.', 'err'); setBusy(null); }
+    } catch (e) { show(errorText(e) || 'Couldn’t approve. Try again.', 'err'); setBusy(null); }
   };
 
   const reject = async () => {
     if (!post) return;
     setConfirmRemove(false); setBusy('reject');
-    try { await brandFetch(`/posts/${post.id}/reject`, { method: 'POST' }); done('Post removed from your review list.'); }
-    catch (e) { show(errorText(e) || 'Couldn’t remove this post. Try again.', 'err'); setBusy(null); }
+    try { await brandFetch(`/posts/${post.id}/reject`, { method: 'POST' }); done('Removed.'); }
+    catch (e) { show(errorText(e) || 'Couldn’t remove. Try again.', 'err'); setBusy(null); }
   };
 
   const save = async () => {
@@ -88,15 +88,15 @@ function Review() {
     setBusy('save');
     try {
       const updated = await brandFetch<MobilePost>(`/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify({ caption, hashtags: parseTags(tags) }) });
-      setPost({ ...post, ...updated, caption, hashtags: parseTags(tags) }); setEditing(false); show('Caption saved.');
-    } catch (e) { show(errorText(e) || 'Couldn’t save your changes. Try again.', 'err'); }
+      setPost({ ...post, ...updated, caption, hashtags: parseTags(tags) }); setEditing(false); show('Saved.');
+    } catch (e) { show(errorText(e) || 'Couldn’t save. Try again.', 'err'); }
     finally { setBusy(null); }
   };
 
   if (post === undefined) return <main className="m-screen no-nav"><TopBar back="/app/queue" title="Review" /><div className="m-skel mt-4" style={{ aspectRatio: '4/5' }} /></main>;
   if (post === null) return (
     <main className="m-screen no-nav"><TopBar back="/app/queue" title="Review" />
-      <div className="m-empty mt-6"><h2 className="m-h3">This post isn’t waiting any more</h2><p className="m-sub mt-1">It may have been approved or removed already.</p><button type="button" className="m-btn mt-5" onClick={() => router.replace('/app/queue')}>Back to review</button></div>
+      <div className="m-empty mt-6"><h2 className="m-h3">Already handled</h2><p className="m-sub mt-1">It was approved or removed.</p><button type="button" className="m-btn mt-5" onClick={() => router.replace('/app/queue')}>Back to review</button></div>
       {node}
     </main>
   );
@@ -160,10 +160,10 @@ function Review() {
           <div className="m-sheet" role="dialog" aria-modal="true" aria-labelledby="remove-title" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === 'Escape') setConfirmRemove(false); }}>
             <div className="m-grabber" aria-hidden />
             <h2 id="remove-title" className="m-h2">Remove this post?</h2>
-            <p className="m-sub mt-2">It won’t be posted, and it leaves your review list. You can’t undo this.</p>
+            <p className="m-sub mt-2">It won’t post. This can’t be undone.</p>
             <div className="mt-6 grid gap-3">
-              <button type="button" className="m-btn full" style={{ background: '#B42318', color: '#fff', minHeight: 56 }} onClick={() => void reject()}>Remove post</button>
-              <button type="button" className="m-btn light full" style={{ minHeight: 56 }} onClick={() => setConfirmRemove(false)} autoFocus>Keep it</button>
+              <button type="button" className="m-btn full" style={{ background: '#B42318', color: '#fff', minHeight: 56 }} onClick={() => void reject()}>Remove</button>
+              <button type="button" className="m-btn light full" style={{ minHeight: 56 }} onClick={() => setConfirmRemove(false)} autoFocus>Keep</button>
             </div>
           </div>
         </div>

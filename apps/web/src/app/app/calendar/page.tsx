@@ -31,7 +31,7 @@ function Calendar() {
       const t = (p: MobilePost) => new Date((view === 'published' ? p.publishedAt : p.scheduledAt) || p.scheduledAt || p.createdAt || 0).getTime();
       list.sort((a, b) => (view === 'scheduled' ? t(a) - t(b) : t(b) - t(a)));
       setPosts(list);
-    } catch (e) { setError(errorText(e) || 'Your posts couldn’t load.'); setPosts([]); }
+    } catch (e) { setError(errorText(e) || 'Couldn’t load.'); setPosts([]); }
   }, [view]);
   useEffect(() => { void load(); setDay(null); }, [load]);
 
@@ -73,7 +73,7 @@ function Calendar() {
           : error ? <div role="alert" className="m-banner err">{error} <button type="button" className="m-link ml-auto" onClick={() => void load()}>Retry</button></div>
           : posts === null ? <RowSkeleton />
           : shown.length === 0 ? (
-            <div className="m-empty"><CalendarDays className="mx-auto h-8 w-8" style={{ color: 'var(--m-muted)' }} aria-hidden /><h2 className="m-h3 mt-3">{view === 'scheduled' ? (day ? 'Nothing on this day' : 'Nothing scheduled yet') : 'Nothing published yet'}</h2><p className="m-sub mt-1">{view === 'scheduled' ? 'Approved posts appear here with their time.' : 'Posts appear here once they go out.'}</p></div>
+            <div className="m-empty"><CalendarDays className="mx-auto h-8 w-8" style={{ color: 'var(--m-muted)' }} aria-hidden /><h2 className="m-h3 mt-3">{view === 'scheduled' ? (day ? 'Nothing on this day' : 'Nothing scheduled') : 'Nothing published'}</h2><p className="m-sub mt-1">{view === 'scheduled' ? 'Approved posts land here.' : 'Live posts land here.'}</p></div>
           ) : view === 'published' ? (
             <ul className="m-grid m-stagger" aria-label="Published posts">
               {shown.map((p, i) => <li key={p.id} style={stagger(i)}><MiniCard post={p} badge="Live" time={new Date(timeOf(p) || 0).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} /></li>)}

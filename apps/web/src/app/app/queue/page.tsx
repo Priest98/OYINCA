@@ -24,7 +24,7 @@ export default function MobileQueue() {
   const load = useCallback(async () => {
     setError('');
     try { const data = await brandFetch<MobilePost[]>('/posts?status=NEEDS_APPROVAL'); setPosts(Array.isArray(data) ? data : []); }
-    catch (e) { setError(errorText(e) || 'Your review list couldn’t load.'); setPosts([]); }
+    catch (e) { setError(errorText(e) || 'Couldn’t load.'); setPosts([]); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -37,7 +37,7 @@ export default function MobileQueue() {
       <PullToRefresh onRefresh={load} />
       <TopBar />
       <h1 className="m-h1 m-fadein">Review</h1>
-      <p className="m-sub mt-2">Check each post, then approve it. Nothing goes out until you do.</p>
+      <p className="m-sub mt-2">Nothing posts until you approve.</p>
       {node}
 
       <div className="m-chips mt-5" role="group" aria-label="Filter">
@@ -53,9 +53,9 @@ export default function MobileQueue() {
         {posts === null ? <RowSkeleton /> : shown.length === 0 ? (
           <div className="m-empty">
             <Inbox className="mx-auto h-8 w-8" style={{ color: 'var(--m-muted)' }} aria-hidden />
-            <h2 className="m-h3 mt-3">You’re all caught up</h2>
-            <p className="m-sub mt-1">New posts appear here when Oyinca has prepared them.</p>
-            <Link href="/app/create" className="m-btn mt-5">Create a post</Link>
+            <h2 className="m-h3 mt-3">All clear</h2>
+            <p className="m-sub mt-1">New posts land here.</p>
+            <Link href="/app/create" className="m-btn mt-5">New post</Link>
           </div>
         ) : (
           <ul className="m-cards m-stagger">

@@ -48,9 +48,9 @@ export default function MobileInsights() {
       <section className="m-section" aria-label="Results">
         <h2 className="m-h2 mb-3">Results on TikTok</h2>
         {summary && 'locked' in summary ? (
-          <div className="m-empty"><BarChart3 className="mx-auto h-7 w-7" style={{ color: 'var(--m-muted)' }} aria-hidden /><p className="m-sub mt-2">Detailed results are part of the Pro plan.</p></div>
+          <div className="m-empty"><BarChart3 className="mx-auto h-7 w-7" style={{ color: 'var(--m-muted)' }} aria-hidden /><p className="m-sub mt-2">Results come with Pro.</p></div>
         ) : !s || !s.hasData ? (
-          <div className="m-empty"><BarChart3 className="mx-auto h-7 w-7" style={{ color: 'var(--m-muted)' }} aria-hidden /><p className="m-sub mt-2">Results appear here after your published posts sync with TikTok.</p></div>
+          <div className="m-empty"><BarChart3 className="mx-auto h-7 w-7" style={{ color: 'var(--m-muted)' }} aria-hidden /><p className="m-sub mt-2">Results show once TikTok syncs.</p></div>
         ) : (
           <>
             <div className="m-tiles">

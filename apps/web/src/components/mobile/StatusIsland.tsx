@@ -59,7 +59,7 @@ export default function StatusIsland() {
       if (!d?.id) return;
       if (d.clear) drop(d.id); else put(d);
     };
-    const offline = () => put({ id: 'offline', kind: 'error', title: 'You’re offline', detail: 'Oyinca will catch up when you’re back online.', ttl: 24 * 3600e3 });
+    const offline = () => put({ id: 'offline', kind: 'error', title: 'You’re offline', detail: 'Syncs when you’re back.', ttl: 24 * 3600e3 });
     const online = () => { drop('offline'); put({ id: 'online', kind: 'success', title: 'Back online', ttl: 2500 }); void refreshBootstrap(); };
     window.addEventListener(ISLAND_EVENT, onIsland);
     window.addEventListener('offline', offline);

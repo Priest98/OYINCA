@@ -10,7 +10,7 @@ import { platformLabel } from '@/lib/platform';
 import { Cta, MobilePost, PostMedia, greeting, stagger, when } from '@/components/mobile/parts';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 
-const KAYO_PROMPTS = ['What happens when I approve a post?', 'When will my post go out?', 'How do I make captions sound like me?'];
+const KAYO_PROMPTS = ['What does Approve do?', 'When does it post?', 'Make captions sound like me'];
 
 export default function MobileHome() {
   const { bootstrap, bootstrapLoading, bootstrapError, refreshBootstrap } = useDashboardData();
@@ -40,29 +40,29 @@ export default function MobileHome() {
         {greeting()},<br /><em>{first || 'there'}.</em>
       </h1>
       <p className="m-sub mt-3">
-        {bootstrapLoading ? 'Checking your posts…' : waiting > 0 ? `${waiting} ${waiting === 1 ? 'post is' : 'posts are'} ready for your review.` : 'Nothing is waiting for you right now.'}
+        {bootstrapLoading ? 'Checking…' : waiting > 0 ? `${waiting} to review.` : 'All clear.'}
       </p>
 
       {bootstrapError && (
-        <div role="alert" className="m-banner err mt-5">Your home couldn’t load. <button type="button" className="m-link ml-auto" onClick={() => void refreshBootstrap()}>Retry</button></div>
+        <div role="alert" className="m-banner err mt-5">Couldn’t load. <button type="button" className="m-link ml-auto" onClick={() => void refreshBootstrap()}>Retry</button></div>
       )}
 
       {failed.length > 0 && (
         <Link href="/app/calendar?view=failed" className="m-banner err mt-5" style={{ textDecoration: 'none' }}>
           <AlertTriangle className="h-5 w-5 flex-none" aria-hidden />
-          <span><b>{failed.length} {failed.length === 1 ? 'post didn’t' : 'posts didn’t'} publish.</b> See why and retry.</span>
+          <span><b>{failed.length} didn’t publish.</b> See why</span>
         </Link>
       )}
 
       {/* Hero: the next thing that needs you, or what goes out next. */}
       <section className="m-hero mt-6 m-fadein" aria-label={next ? 'Next post to review' : 'Next scheduled post'}>
         <div className="flex items-center justify-between px-1 pb-3">
-          <span className="m-label">{next ? 'Ready for your review' : upcoming ? 'Up next' : 'Your next post'}</span>
+          <span className="m-label">{next ? 'To review' : upcoming ? 'Up next' : 'Next post'}</span>
           {(next || upcoming) && <span className="text-[13px] font-semibold" style={{ color: 'var(--m-cream)' }}>{platformLabel((next || upcoming)?.targets?.[0]?.platform || 'TIKTOK')}</span>}
         </div>
         <div className="m-hero-media">
           {next || upcoming ? <PostMedia post={(next || upcoming)!} className="h-full w-full object-cover" /> : (
-            <div className="relative h-full w-full"><div className="m-hero-grid" /><div className="absolute inset-0 grid place-items-center text-center px-6" style={{ color: 'var(--m-on-dark-2)' }}>Upload a photo or video and Oyinca prepares the post.</div></div>
+            <div className="relative h-full w-full"><div className="m-hero-grid" /><div className="absolute inset-0 grid place-items-center text-center px-6" style={{ color: 'var(--m-on-dark-2)' }}>Add a photo or video.</div></div>
           )}
           {(next || upcoming) && (
             <div className="absolute left-3 right-3 bottom-3 rounded-[18px] px-4 py-3 text-[14px] leading-snug" style={{ background: 'rgba(18,26,22,.72)', backdropFilter: 'blur(8px)' }}>
@@ -72,8 +72,8 @@ export default function MobileHome() {
           )}
         </div>
         <div className="mt-4">
-          {next ? <Cta href={`/app/review?id=${encodeURIComponent(next.id)}`} title="Review and approve" sub={waiting > 1 ? `${waiting - 1} more after this` : 'Takes a few seconds'} />
-            : <Cta href="/app/create" title="Create a post" sub="Photo or video" />}
+          {next ? <Cta href={`/app/review?id=${encodeURIComponent(next.id)}`} title="Review" sub={waiting > 1 ? `${waiting - 1} more waiting` : 'Takes seconds'} />
+            : <Cta href="/app/create" title="New post" sub="Photo or video" />}
         </div>
       </section>
 
@@ -82,7 +82,7 @@ export default function MobileHome() {
         <div className="m-tiles m-stagger">
           <Link href="/app/queue" className="m-tile forest" style={stagger(0)}>
             <span className="m-tile-head"><span className="m-label">To review</span><span className="m-tile-ic"><Inbox className="h-[18px] w-[18px]" aria-hidden /></span></span>
-            <span><span className="m-big m-num">{stats?.needsApprovalCount ?? '–'}</span><span className="m-tile-note">{waiting > 0 ? 'Waiting for you' : 'All caught up'}</span></span>
+            <span><span className="m-big m-num">{stats?.needsApprovalCount ?? '–'}</span><span className="m-tile-note">{waiting > 0 ? 'Waiting' : 'All clear'}</span></span>
           </Link>
           <Link href="/app/calendar" className="m-tile" style={stagger(1)}>
             <span className="m-tile-head"><span className="m-label">Scheduled</span><span className="m-tile-ic"><CalendarClock className="h-[18px] w-[18px]" aria-hidden /></span></span>
@@ -90,11 +90,11 @@ export default function MobileHome() {
           </Link>
           <Link href="/app/calendar?view=published" className="m-tile" style={stagger(2)}>
             <span className="m-tile-head"><span className="m-label">Published</span><span className="m-tile-ic"><CircleCheck className="h-[18px] w-[18px]" aria-hidden /></span></span>
-            <span><span className="m-big m-num">{stats?.publishedCount ?? '–'}</span><span className="m-tile-note">On TikTok so far</span></span>
+            <span><span className="m-big m-num">{stats?.publishedCount ?? '–'}</span><span className="m-tile-note">All time</span></span>
           </Link>
           <Link href="/app/profile" className="m-tile sage" style={stagger(3)}>
             <span className="m-tile-head"><span className="m-label">TikTok</span><span className="m-tile-ic"><Video className="h-[18px] w-[18px]" aria-hidden /></span></span>
-            <span><span className="flex items-center gap-2 text-[16px] font-bold"><span className="m-dot" style={{ background: tiktok?.status === 'CONNECTED' && !tiktok?.needsReauth ? '#2F8A5F' : '#C98552' }} />{tiktok ? (tiktok.needsReauth ? 'Reconnect' : 'Linked') : 'Not linked'}</span><span className="m-tile-note truncate">{tiktok?.handle || 'Connect your account'}</span></span>
+            <span><span className="flex items-center gap-2 text-[16px] font-bold"><span className="m-dot" style={{ background: tiktok?.status === 'CONNECTED' && !tiktok?.needsReauth ? '#2F8A5F' : '#C98552' }} />{tiktok ? (tiktok.needsReauth ? 'Reconnect' : 'Linked') : 'Not linked'}</span><span className="m-tile-note truncate">{tiktok?.handle || 'Tap to link'}</span></span>
           </Link>
         </div>
       </section>
@@ -104,13 +104,13 @@ export default function MobileHome() {
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/kayo/kayo-avatar.webp" alt="" width={44} height={44} className="h-11 w-11 rounded-full object-cover" style={{ boxShadow: '0 0 0 2px rgba(245,241,234,.3)' }} />
-          <div><div className="text-[18px] font-bold">Kayo</div><div className="text-[13px]" style={{ color: 'var(--m-on-dark-2)' }}>Your Oyinca assistant</div></div>
+          <div><div className="text-[18px] font-bold">Kayo</div><div className="text-[13px]" style={{ color: 'var(--m-on-dark-2)' }}>Assistant</div></div>
           <Sparkles className="ml-auto h-5 w-5" style={{ color: 'var(--m-cream)' }} aria-hidden />
         </div>
         <div className="m-kayo-chips">
           {KAYO_PROMPTS.map((p) => <button key={p} type="button" className="m-kayo-chip" onClick={() => openKayo({ question: p, from: 'app-home' })}>{p}</button>)}
         </div>
-        <button type="button" className="m-kayo-input" onClick={() => openKayo({ from: 'app-home' })}>Ask Kayo anything…<span className="go" aria-hidden><Sparkles className="h-5 w-5" /></span></button>
+        <button type="button" className="m-kayo-input" onClick={() => openKayo({ from: 'app-home' })}>Ask Kayo…<span className="go" aria-hidden><Sparkles className="h-5 w-5" /></span></button>
       </section>
     </main>
   );
