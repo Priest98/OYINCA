@@ -105,6 +105,69 @@ export function probeVideo(buf: Buffer): VideoFacts {
   return facts;
 }
 
+/**
+ * Probes a stored video without downloading it: reads the start of the file,
+ * then walks the top-level box headers with small Range requests until it
+ * finds `moov` (which may sit after the media data), and reads only that box.
+ * Returns null when the server ignores Range or anything looks wrong, so the
+ * caller treats it as unknown and never blocks on it.
+ */
+export async function probeRemoteVideo(
+  url: string,
+  opts: { timeoutMs?: number; firstChunk?: number; maxMoovBytes?: number; fetchImpl?: typeof fetch } = {},
+): Promise<VideoFacts | null> {
+  const timeoutMs = opts.timeoutMs ?? 8000;
+  const firstChunk = opts.firstChunk ?? 64 * 1024;
+  const maxMoov = opts.maxMoovBytes ?? 16 * 1024 * 1024;
+  const doFetch = opts.fetchImpl ?? fetch;
+  const deadline = AbortSignal.timeout(timeoutMs);
+  let total = Infinity;
+  const range = async (start: number, end: number): Promise<Buffer | null> => {
+    const res = await doFetch(url, { headers: { Range: `bytes=${start}-${end}` }, signal: deadline });
+    if (res.status !== 206) { await res.body?.cancel().catch(() => {}); return null; }
+    const m = /\/(\d+)\s*$/.exec(res.headers.get('content-range') || '');
+    if (m) total = Number(m[1]);
+    return Buffer.from(await res.arrayBuffer());
+  };
+  try {
+    const head = await range(0, firstChunk - 1);
+    if (!head) return null;
+    // Fast path: moov is near the start ("fast start" files) and fully inside the first chunk.
+    const top = boxes(head, 0, head.length);
+    const moovInHead = top.find((b) => b.type === 'moov');
+    if (moovInHead) return probeVideo(head);
+    const ftyp = top.find((b) => b.type === 'ftyp');
+    // Walk the box headers from the start of the file.
+    let offset = 0;
+    for (let i = 0; i < 64 && offset < total; i++) {
+      const hdr = offset + 16 <= head.length ? head.subarray(offset, offset + 16) : await range(offset, offset + 15);
+      if (!hdr || hdr.length < 8) return null;
+      let size = hdr.readUInt32BE(0);
+      const type = hdr.toString('latin1', 4, 8);
+      if (size === 1) {
+        if (hdr.length < 16) return null;
+        const big = hdr.readBigUInt64BE(8);
+        if (big > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+        size = Number(big);
+      } else if (size === 0) {
+        if (!Number.isFinite(total)) return null;
+        size = total - offset;
+      }
+      if (size < 8) return null;
+      if (type === 'moov') {
+        if (size > maxMoov) return null;
+        const moov = await range(offset, offset + size - 1);
+        if (!moov || moov.length !== size) return null;
+        return probeVideo(ftyp ? Buffer.concat([head.subarray(ftyp.start, ftyp.end), moov]) : moov);
+      }
+      offset += size;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** TikTok's video restrictions (Content Posting API, Media Transfer Guide). */
 export const TIKTOK_VIDEO_RULES = {
   minFrameRate: 23,

@@ -105,7 +105,7 @@ export default function MobileProfile() {
         <div className="m-group">
           <button type="button" className="m-setting" onClick={() => openKayo({ from: 'app-profile' })}><span className="m-set-ic"><HelpCircle className="h-5 w-5" aria-hidden /></span>Help<span className="m-set-val"><ChevronRight className="h-5 w-5" aria-hidden /></span></button>
           <Link href="/privacy" className="m-setting"><span className="m-set-ic"><Shield className="h-5 w-5" aria-hidden /></span>Privacy<span className="m-set-val"><ChevronRight className="h-5 w-5" aria-hidden /></span></Link>
-          <button type="button" className="m-setting" onClick={() => void signOut()} style={{ color: '#B42318' }}><span className="m-set-ic"><LogOut className="h-5 w-5" aria-hidden /></span>Sign out</button>
+          <button type="button" className="m-setting" onClick={() => void signOut()} data-tone="danger"><span className="m-set-ic"><LogOut className="h-5 w-5" aria-hidden /></span>Sign out</button>
         </div>
       </section>
     </main>

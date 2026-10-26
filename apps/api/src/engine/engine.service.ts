@@ -38,7 +38,7 @@ import {
   ScheduleStartOption,
   MemoryEntryType,
 } from '@prisma/client';
-import { probeVideo, tiktokVideoProblems } from '../media-optimization/video-probe';
+import { probeRemoteVideo, tiktokVideoProblems } from '../media-optimization/video-probe';
 
 /** Per-asset results of the TikTok video check (a stored file never changes). */
 const videoProblemCache = new Map<string, string[]>();
@@ -52,9 +52,10 @@ async function tiktokVideoProblemsForPost(prisma: PrismaService, postId: string)
   const cached = videoProblemCache.get(video.id);
   if (cached) return cached;
   try {
-    const res = await fetch(video.blobUrl, { signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) return [];
-    const problems = tiktokVideoProblems(probeVideo(Buffer.from(await res.arrayBuffer())));
+    // Reads only the file's header boxes (Range requests), never the whole video.
+    const facts = await probeRemoteVideo(video.blobUrl);
+    if (!facts) return [];
+    const problems = tiktokVideoProblems(facts);
     if (videoProblemCache.size > 200) videoProblemCache.clear();
     videoProblemCache.set(video.id, problems);
     return problems;

@@ -130,7 +130,7 @@ function Review() {
             </div>
           </div>
         ) : (
-          <p className="mt-2 whitespace-pre-wrap text-[16px] leading-relaxed">{post.caption || 'No caption yet.'}{post.hashtags?.length ? <span className="mt-2 block font-semibold" style={{ color: 'var(--m-terra-deep)' }}>{post.hashtags.join(' ')}</span> : null}</p>
+          <p className="mt-2 whitespace-pre-wrap text-[16px] leading-relaxed">{post.caption || 'No caption yet.'}{post.hashtags?.length ? <span className="m-tags mt-2 block font-semibold">{post.hashtags.join(' ')}</span> : null}</p>
         )}
       </section>
 

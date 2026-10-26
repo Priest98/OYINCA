@@ -104,6 +104,11 @@
 .dark .m-btn.danger { color: #F2A29A; }
 .m-btn.full { width: 100%; }
 .m-btn:disabled { opacity: .55; }
+/* Hashtags and destructive rows: deep tones on light, lighter tones on dark (both ≥ 4.5:1). */
+.m-tags { color: var(--m-terra-deep); }
+.dark .m-tags { color: var(--m-terra); }
+.m-setting[data-tone="danger"] { color: #B42318; }
+.dark .m-setting[data-tone="danger"] { color: #F2A29A; }
 .m-link { color: var(--m-terra-deep); font-weight: 650; font-size: 14px; }
 .dark .m-link { color: var(--m-terra); }
 

@@ -212,6 +212,15 @@ function clearGetCache() {
   getCache.clear();
 }
 
+/**
+ * Drop cached reads so the next GET goes to the server. For explicit
+ * "reload" moments (pull to refresh) and for server-side changes the client
+ * learns about from live events, which no local write would have cleared.
+ */
+export function invalidateApiCache() {
+  clearGetCache();
+}
+
 /** fetch() wrapper that adds the Authorization header and JSON handling. */
 export async function apiFetch<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method || 'GET').toUpperCase();

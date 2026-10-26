@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { RotateCw } from 'lucide-react';
+import { invalidateApiCache } from '@/lib/api';
 
 const TRIGGER = 72;
 const MAX = 112;
@@ -44,6 +45,8 @@ export default function PullToRefresh({ onRefresh }: { onRefresh: () => Promise<
       if (p < TRIGGER) { setPull(0); return; }
       busyRef.current = true; setBusy(true); setPull(TRIGGER);
       const minWait = new Promise((r) => setTimeout(r, 600));
+      // A pull means "from the server", not the 15-second read cache.
+      invalidateApiCache();
       try { await Promise.all([Promise.resolve(cb.current()), minWait]); } catch { /* the screen shows its own error */ }
       busyRef.current = false; setBusy(false); setPull(0);
     };

@@ -66,3 +66,17 @@ test('cards: media-first post cards; glass only on floating controls, solid unde
   for (const sel of ['.m-nav', '.m-glass', '.m-card-panel']) assert.ok(rt.slice(0, 600).includes(sel), `${sel} turns solid`);
   assert.match(css, /\.m-card-go \{[^}]*width: 44px; height: 44px/, 'round action keeps a 44px target');
 });
+
+test('pull to refresh and live events bypass the 15-second read cache', () => {
+  assert.match(read('apps/web/src/lib/api.ts'), /export function invalidateApiCache\(\)/);
+  const ptr = read('apps/web/src/components/mobile/PullToRefresh.tsx');
+  assert.ok(ptr.indexOf('invalidateApiCache();') < ptr.indexOf('cb.current()'), 'cache dropped before reloading');
+  const island = read('apps/web/src/components/mobile/StatusIsland.tsx');
+  assert.match(island, /if \(terminal\) invalidateApiCache\(\);/);
+});
+
+test('dark mode: hashtags and Sign out use the lighter tones (contrast ≥ 4.5:1)', () => {
+  const css = read('apps/web/src/app/app/mobile.css');
+  assert.match(css, /\.dark \.m-tags \{ color: var\(--m-terra\); \}/);
+  assert.match(css, /\.dark \.m-setting\[data-tone="danger"\] \{ color: #F2A29A; \}/);
+});

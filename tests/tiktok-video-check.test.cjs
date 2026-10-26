@@ -7,7 +7,7 @@ require('ts-node').register({ project: path.join(__dirname, '../apps/api/tsconfi
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { probeVideo, tiktokVideoProblems, describeTikTokFailReason } = require('../apps/api/src/media-optimization/video-probe');
+const { probeVideo, probeRemoteVideo, tiktokVideoProblems, describeTikTokFailReason } = require('../apps/api/src/media-optimization/video-probe');
 const fixture = (n) => fs.readFileSync(path.join(__dirname, 'fixtures', n));
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 
@@ -47,4 +47,41 @@ test('wired in: before sending to TikTok (nothing sent), at approval, and in the
   const apply = eng.slice(eng.indexOf('private async applyTikTokPostSettings('));
   const at = apply.indexOf('tiktokVideoProblemsForPost(this.prisma, postId)');
   assert.ok(at > 0 && at < apply.indexOf('if (!isTikTokDirectPostEnabled() || !input)'), 'applies to Direct Post and inbox uploads');
+});
+
+// Approval must not download the whole video: only the header boxes, by Range.
+function rangeServer(buf, { honourRange = true } = {}) {
+  const http = require('node:http');
+  const hits = [];
+  const server = http.createServer((req, res) => {
+    const m = /bytes=(\d+)-(\d+)/.exec(req.headers.range || '');
+    if (!honourRange || !m) { hits.push('full'); res.writeHead(200, { 'content-length': buf.length }); return res.end(buf); }
+    const start = Number(m[1]); const end = Math.min(Number(m[2]), buf.length - 1);
+    hits.push(end - start + 1);
+    res.writeHead(206, { 'content-range': `bytes ${start}-${end}/${buf.length}`, 'content-length': end - start + 1 });
+    res.end(buf.subarray(start, end + 1));
+  });
+  return new Promise((r) => server.listen(0, () => r({ url: `http://127.0.0.1:${server.address().port}/v.mp4`, hits, close: () => server.close() })));
+}
+
+test('remote probe walks to a moov stored after the media data, reading only small ranges', async () => {
+  const buf = fixture('video-16fps.mp4');
+  const s = await rangeServer(buf);
+  try {
+    const facts = await probeRemoteVideo(s.url, { firstChunk: 48 });
+    assert.equal(Math.round(facts.frameRate), 16);
+    assert.equal(facts.container, 'mp4');
+    assert.ok(!s.hits.includes('full'));
+    assert.ok(s.hits.every((n) => n <= 1012), `never more than the moov box: ${s.hits}`);
+  } finally { s.close(); }
+});
+
+test('remote probe: fast-start files in one read; a server that ignores Range gives unknown, not a download', async () => {
+  const fast = await rangeServer(fixture('video-30fps.mp4'));
+  try { const f = await probeRemoteVideo(fast.url); assert.equal(Math.round(f.frameRate), 30); assert.equal(fast.hits.length, 1); } finally { fast.close(); }
+  const noRange = await rangeServer(fixture('video-16fps.mp4'), { honourRange: false });
+  try { assert.equal(await probeRemoteVideo(noRange.url), null); } finally { noRange.close(); }
+  const engine = read('apps/api/src/engine/engine.service.ts');
+  assert.match(engine, /await probeRemoteVideo\(video\.blobUrl\)/);
+  assert.doesNotMatch(engine.slice(engine.indexOf('async function tiktokVideoProblemsForPost'), engine.indexOf('export interface MediaUploadedEvent')), /arrayBuffer\(\)/);
 });

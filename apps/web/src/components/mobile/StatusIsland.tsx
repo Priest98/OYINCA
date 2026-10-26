@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, WifiOff, X } from 'lucide-react';
 import { useEngineEvents } from '@/lib/EngineEventsContext';
 import { useDashboardData } from '@/lib/DashboardDataContext';
+import { invalidateApiCache } from '@/lib/api';
 import { ISLAND_EVENT, activityFromEngineEvent, pickActivity, type IslandActivity } from '@/lib/island';
 
 type Live = IslandActivity & { at: number; until: number };
@@ -60,7 +61,7 @@ export default function StatusIsland() {
       if (d.clear) drop(d.id); else put(d);
     };
     const offline = () => put({ id: 'offline', kind: 'error', title: 'You’re offline', detail: 'Syncs when you’re back.', ttl: 24 * 3600e3 });
-    const online = () => { drop('offline'); put({ id: 'online', kind: 'success', title: 'Back online', ttl: 2500 }); void refreshBootstrap(); };
+    const online = () => { drop('offline'); put({ id: 'online', kind: 'success', title: 'Back online', ttl: 2500 }); invalidateApiCache(); void refreshBootstrap(); };
     window.addEventListener(ISLAND_EVENT, onIsland);
     window.addEventListener('offline', offline);
     window.addEventListener('online', online);
@@ -72,6 +73,9 @@ export default function StatusIsland() {
     const a = activityFromEngineEvent(e);
     if (!a) return;
     put(a);
+    // The server changed something; skip the short read cache so screens catch up.
+    const terminal = ['PUBLISH_SUCCEEDED', 'PUBLISH_FAILED', 'APPROVAL_QUEUED', 'AUTO_SCHEDULED'].includes(e.type);
+    if (terminal) invalidateApiCache();
     if (e.type === 'PUBLISH_SUCCEEDED' || e.type === 'PUBLISH_FAILED') void refreshBootstrap();
     if (e.type === 'APPROVAL_QUEUED' || e.type === 'AUTO_SCHEDULED') void refreshStats();
   });
