@@ -62,7 +62,7 @@ export default function MobileProfile() {
           </div>
         </div>
         <div className="mt-5 grid grid-cols-3 gap-2">
-          {[['Plan', plan], ['Posts this month', postsUsed == null ? '–' : String(postsUsed)], ['TikTok', tiktok ? (tiktok.needsReauth ? 'Reconnect' : 'Connected') : 'Not yet']].map(([l, v]) => (
+          {[['Plan', plan], ['Posts this month', postsUsed == null ? '–' : String(postsUsed)], ['TikTok', tiktok ? (tiktok.needsReauth ? 'Reconnect' : 'Linked') : 'Not yet']].map(([l, v]) => (
             <div key={l} className="rounded-[20px] px-3 py-3" style={{ background: 'rgba(245,241,234,.1)' }}>
               <div className="text-[12px]" style={{ color: 'var(--m-on-dark-2)' }}>{l}</div>
               <div className="mt-1 truncate text-[16px] font-bold m-num">{v}</div>

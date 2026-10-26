@@ -93,3 +93,7 @@ Reference: a set of matte panels arranged one wide and one small, then three, se
 - Product rules: animations follow real state only (an approved card leaves after the API returns; a failed retry keeps the post; pipeline ticks follow `processingStage`/engine events). No fake progress. Route content settles in 280 ms with no exit wait.
 - Reduced motion: `MotionConfig reducedMotion="user"` in the dashboard, the global CSS kill-switch, and GSAP never loaded on the landing page.
 - Checks: `tests/e2e/landing-motion-check.cjs`, `tests/e2e/dashboard-motion-check.cjs`, `tests/e2e/notification-island-check.cjs`.
+
+## Mobile app interface (26 Oct 2026)
+
+The Android/iOS app opens `/app`, a mobile-first interface in the same palette and faces (forest, ivory and sage surfaces, terracotta and cream accents; Playfair Display for greetings and screen titles, Inter for everything read and tapped). Its layout language: a large display greeting, one dark forest "hero" card per screen holding the next thing that matters, cream pill actions with a round arrow, soft rounded tiles for numbers, Moya-style list rows (thumbnail, two lines, round action), a product-page review screen with a sticky Approve bar, and a floating forest pill navigation with a raised terracotta Create button. Kayo appears as an assistant card with suggestion chips. Auth screens are full-bleed imagery with pill buttons and a bottom sheet for the form. Tokens live in `app/app/mobile.css` (`--m-*`), mapped onto the canonical palette; touch targets stay at least 44px.

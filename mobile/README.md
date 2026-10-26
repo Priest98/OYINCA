@@ -1,6 +1,6 @@
 # Oyinca mobile app (Android first, then iOS)
 
-A native shell built with [Capacitor](https://capacitorjs.com) around the live web app at https://oyinca.com. Every web deploy reaches the app immediately; the app itself only needs a new store release when something in this folder changes.
+A native shell built with [Capacitor](https://capacitorjs.com) around Oyinca's mobile interface at https://oyinca.com/app (screens in `apps/web/src/app/app`). Every web deploy reaches the app immediately; the app itself only needs a new store release when something in this folder changes.
 
 This folder is deliberately **outside** the npm workspaces (`apps/*`, `packages/*`), so the website's Vercel build is unaffected.
 

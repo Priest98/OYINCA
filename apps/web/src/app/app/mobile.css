@@ -29,12 +29,14 @@
   --m-shadow-lg: 0 2px 4px rgba(34, 48, 43, 0.08), 0 24px 48px -20px rgba(34, 48, 43, 0.42);
   --m-radius: 28px;
   --m-radius-sm: 18px;
+  --m-display: var(--font-display-var), 'Playfair Display', Georgia, serif;
+  --m-sans: var(--font-body-var), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --m-safe-top: env(safe-area-inset-top, 0px);
   --m-safe-bottom: env(safe-area-inset-bottom, 0px);
   min-height: 100dvh;
   background: var(--m-canvas);
   color: var(--m-ink);
-  font-family: var(--font-sans);
+  font-family: var(--m-sans);
   -webkit-tap-highlight-color: transparent;
   overflow-x: hidden;
 }
@@ -57,10 +59,10 @@
 .m-screen.no-nav { padding-bottom: calc(32px + var(--m-safe-bottom)); }
 
 /* ---------- type ---------- */
-.m-display { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.03em; line-height: 0.98; color: var(--m-ink); }
+.m-display { font-family: var(--m-display); font-weight: 500; letter-spacing: -0.03em; line-height: 0.98; color: var(--m-ink); }
 .m-display em { font-style: italic; color: var(--m-terra-deep); }
 .dark .m-display em { color: var(--m-terra); }
-.m-h1 { font-family: var(--font-display); font-weight: 500; font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
+.m-h1 { font-family: var(--m-display); font-weight: 500; font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
 .m-h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .m-h3 { font-size: 16px; font-weight: 650; }
 .m-sub { font-size: 15px; line-height: 1.45; color: var(--m-body); }
@@ -208,3 +210,6 @@ textarea.m-input { padding: 14px 18px; min-height: 140px; line-height: 1.45; res
 
 /* The website's TikTok settings panel, reused inside the review screen. */
 .m-embed .exec-card, .m-embed [class*="exec-card"] { box-shadow: none; }
+
+/* Kayo opens from the Home card and Profile → Help; its floating launcher would sit over the navigation. */
+.m-root .kayo-fab { display: none !important; }

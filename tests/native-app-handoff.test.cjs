@@ -102,6 +102,21 @@ test('web: the app opens TikTok in the system browser and hides payments; the we
   const m = read('mobile/android/app/src/main/AndroidManifest.xml');
   assert.match(m, /android:scheme="oyinca" android:host="auth" android:path="\/callback"/);
   const cfg = JSON.parse(read('mobile/capacitor.config.json'));
-  assert.equal(cfg.server.url, 'https://oyinca.com');
+  assert.equal(cfg.server.url, 'https://oyinca.com/app', 'the app opens the mobile interface');
   assert.deepEqual(cfg.server.allowNavigation, ['oyinca.com', 'www.oyinca.com'], 'provider pages never load inside the app');
 });
+
+test('mobile interface: the app routes map website screens to /app and the review screen keeps TikTok rules', () => {
+  const n = read('apps/web/src/lib/native.ts');
+  assert.match(n, /'\/dashboard\/approval-queue': '\/app\/queue'/);
+  assert.match(n, /&next=\$\{encodeURIComponent\('\/app\/home'\)\}/);
+  const complete = read('apps/web/src/app/auth/tiktok/complete/page.tsx');
+  assert.match(complete, /\^\\\/app\(\\\/\|\$\)/, 'only /app destinations are honoured');
+  const review = read('apps/web/src/app/app/review/page.tsx');
+  assert.match(review, /<TikTokPostSettings /, 'the same TikTok panel as the website');
+  assert.match(review, /disabled=\{!!busy \|\| !!blocked\}/, 'Approve waits for TikTok choices');
+  assert.match(review, /tiktokSettings = tiktok\.settings/);
+  const shell = read('apps/web/src/components/mobile/MobileShell.tsx');
+  assert.match(shell, /if \(!isAuthenticated\(\)\) \{ router\.replace\('\/app\/welcome'\)/);
+});
+
