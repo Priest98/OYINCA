@@ -150,6 +150,11 @@ const DUE_BATCH_SIZE = 50;
  * self-heals on the next cron pass rather than stranding the post.
  */
 const STALE_CLAIM_MS = 10 * 60 * 1000;
+// A target released after a failed attempt waits this long before a pass
+// tries it again, so back-to-back continuation passes can't use up all its
+// attempts in seconds during a provider outage (audit 25 Oct, retry burn).
+// A user's Retry calls publishOne directly and is not delayed.
+export const RETRY_GAP_MS = 4 * 60 * 1000;
 
 /** A target may only be claimed while its post is still meant to go out. */
 export const CLAIMABLE_POST_STATUSES: string[] = [PostStatus.SCHEDULED, PostStatus.PUBLISHING];
@@ -273,7 +278,8 @@ export class PublishingService {
         ? await this.healTargetlessPost(post.id, post.brandId, post.status)
         : post.targets.filter(
             (t) =>
-              t.status === TargetStatus.PENDING ||
+              (t.status === TargetStatus.PENDING &&
+                !(t.lastAttemptAt && t.lastAttemptAt.getTime() > Date.now() - RETRY_GAP_MS)) ||
               // Reclaim in-flight targets whose claim has gone stale (the
               // function was killed mid-publish). publishOne re-checks the
               // claim atomically, so listing one here can't double-publish.
@@ -350,11 +356,11 @@ export class PublishingService {
       );
     }
     // Work was left for later (time ran out, or a full batch was picked up),
-    // and this pass got somewhere: the caller may start the next pass now
-    // instead of waiting for the 5-minute schedule. No progress means no
-    // continuation, so a post that can't be sent never drives a loop.
+    // and this pass got something published: the caller may start the next
+    // pass now instead of waiting for the 5-minute schedule. Failures are not
+    // progress, so an outage never drives a chain of passes.
     const moreWork = (deadlineHit || dueScheduled.length >= DUE_BATCH_SIZE || stalePublishing.length >= DUE_BATCH_SIZE)
-      && published + failed > 0;
+      && published > 0;
     return { checked: due.length, published, failed, tiktokStatusChecked: tiktokStatus.checked, moreWork };
   }
 

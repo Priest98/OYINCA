@@ -18,9 +18,11 @@ test('the continuation is one QStash message to publish-due, one pass at a time,
   assert.equal(call.init.headers['Upstash-Flow-Control-Value'], 'parallelism=1');
 });
 
-test('only the scheduled pass continues, only with progress, and a failed dispatch never fails the run', () => {
+test('only the scheduled pass continues, only after something published (failures are not progress), and a failed dispatch never fails the run', () => {
   const pub = fs.readFileSync(path.join(__dirname, '../apps/api/src/queue/publishing.service.ts'), 'utf8');
-  assert.match(pub, /const moreWork = \(deadlineHit \|\| dueScheduled\.length >= DUE_BATCH_SIZE \|\| stalePublishing\.length >= DUE_BATCH_SIZE\)\s*&& published \+ failed > 0;/);
+  assert.match(pub, /const moreWork = \(deadlineHit \|\| dueScheduled\.length >= DUE_BATCH_SIZE \|\| stalePublishing\.length >= DUE_BATCH_SIZE\)\s*&& published > 0;/);
+  // Just-failed targets wait out the retry gap before a pass tries them again.
+  assert.match(pub, /t\.status === TargetStatus\.PENDING &&\s*!\(t\.lastAttemptAt && t\.lastAttemptAt\.getTime\(\) > Date\.now\(\) - RETRY_GAP_MS\)/);
   const cron = fs.readFileSync(path.join(__dirname, '../apps/api/src/cron/cron.controller.ts'), 'utf8');
   assert.match(cron, /if \(\(result as \{ moreWork\?: boolean \}\)\?\.moreWork\) \{/);
   assert.match(cron, /dispatchPublishContinuation\(\)\.then\(\(\) => true\)\.catch\(/);
