@@ -11,7 +11,7 @@ const entitlements = {
 };
 const billing = {
   plan: 'PRO', subscribedPlan: 'PRO', status: 'ACTIVE', entitlements, currency: 'USD', billingInterval: 'MONTHLY',
-  cancelAtPeriodEnd: false, currentPeriodEnd: iso(24 * 20), showProActivation: false,
+  cancelAtPeriodEnd: false, hasBillingAccount: false, currentPeriodEnd: iso(24 * 20), showProActivation: false,
   usage: { aiGenerations: { used: 23, limit: 100 }, posts: { used: 14, limit: 100 }, storage: { used: 1.2, limit: 10 }, socialAccounts: { used: 1, limit: 3 }, clients: { used: 0, limit: 0 }, periodStart: iso(-24 * 10), periodEnd: iso(24 * 20) },
 };
 const media = (u, mime = 'image/jpeg') => [{ order: 0, asset: { blobUrl: u, mimeType: mime } }];

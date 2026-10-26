@@ -8,9 +8,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch, brandFetch, getCurrentUser, logout } from '@/lib/api';
 import PageStatus from '@/components/ui/PageStatus';
 import SectionHeader from '@/components/ui/SectionHeader';
-import { getBillingSummary, startCheckout, openBillingPortal, devSetPlan, formatBytes, getPlans, getBillingMarket, BillingSummary, type BillingMarket, type BillingCountry, PlanPricing, PlanTier as BillingPlanTier } from '@/lib/billing';
+import { getBillingSummary, startCheckout, openBillingPortal, devSetPlan, getPlans, getBillingMarket, BillingSummary, type BillingMarket, type PlanEntitlements, PlanPricing, PlanTier as BillingPlanTier } from '@/lib/billing';
 import { formatPrice, type Currency } from '@/lib/currency';
-import UsageBar from '@/components/billing/UsageBar';
+import BillingPanel from '@/components/billing/BillingPanel';
 import ProductsManager from '@/components/products/ProductsManager';
 import { useOnboarding } from '@/components/onboarding/OnboardingContext';
 import {
@@ -22,10 +22,7 @@ import {
   Brain,
   CreditCard,
   Wand2,
-  Zap as ZapIcon,
-  Building2,
   Lock,
-  Layers,
   X,
 } from 'lucide-react';
 
@@ -227,7 +224,7 @@ export default function SettingsPage() {
   // country, else USD. There is no currency picker; when the location is
   // unknown the customer can confirm their billing country instead.
   const [market, setMarket] = useState<BillingMarket | null>(null);
-  const [billingCountry, setBillingCountry] = useState<BillingCountry | undefined>(undefined);
+  const [plans, setPlans] = useState<PlanEntitlements[] | null>(null);
   const checkoutCurrency: Currency = market?.currency ?? 'USD';
   const [planPricing, setPlanPricing] = useState<Record<BillingPlanTier, Record<Currency, PlanPricing>> | null>(null);
   // Annual = 10x monthly (2 months free), same discount rule for every plan
@@ -244,13 +241,13 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
-    getPlans().then((d) => setPlanPricing(d.pricing)).catch(() => {});
+    getPlans().then((d) => { setPlanPricing(d.pricing); setPlans(d.plans); }).catch(() => {});
   }, []);
   useEffect(() => {
     let active = true;
-    getBillingMarket(billingCountry).then((m) => { if (active) setMarket(m); }).catch(() => {});
+    getBillingMarket().then((m) => { if (active) setMarket(m); }).catch(() => {});
     return () => { active = false; };
-  }, [billingCountry]);
+  }, []);
 
   useEffect(loadBilling, []);
 
@@ -285,7 +282,7 @@ export default function SettingsPage() {
   const handleUpgrade = async (plan: 'PRO' | 'CREATOR' | 'AGENCY') => {
     setCheckoutLoading(plan);
     try {
-      await startCheckout(plan, checkoutInterval, market?.canChooseCountry ? billingCountry : undefined);
+      await startCheckout(plan, checkoutInterval);
     } catch (e) {
       flash(errorText(e) || 'Couldn’t start checkout. Try again.');
       setCheckoutLoading(null);
@@ -961,211 +958,29 @@ export default function SettingsPage() {
           {billingLoading && (
             <div className="exec-card p-8 text-center text-xs" style={{ color: 'var(--text-secondary)' }}>Loading billing…</div>
           )}
-
           {!billingLoading && billingError && <div role="alert" className="exec-card p-6 space-y-3"><p>Billing couldn’t load. Your plan and payments are unchanged.</p><button className="btn-secondary touch-target px-4" onClick={loadBilling}>Retry billing</button></div>}
           {!billingLoading && !billingError && billing && (
-            <>
-              {billing.status === 'PAST_DUE' && (
-                <div className="exec-card p-4 flex items-center justify-between gap-4" style={{ borderColor: 'var(--accent-warning)', backgroundColor: 'var(--accent-warning-subtle)' }}>
-                  <div>
-                    <p className="text-xs font-extrabold" style={{ color: 'var(--accent-warning)' }}>We couldn’t process your {billing.entitlements.displayName} payment.</p>
-                    <p className="text-caption mt-0.5" style={{ color: 'var(--text-secondary)' }}>Update your payment method to keep {billing.entitlements.displayName} features active.</p>
-                  </div>
-                  <button onClick={handleManageBilling} disabled={portalLoading} className="btn-primary-gradient px-4 py-2 rounded-[var(--radius-md)] text-xs font-bold whitespace-nowrap touch-target disabled:opacity-60">
-                    {portalLoading ? 'Opening…' : 'Update billing'}
-                  </button>
+            <BillingPanel
+              billing={billing}
+              plans={plans}
+              displayPrice={displayPrice}
+              interval={checkoutInterval}
+              onIntervalChange={setCheckoutInterval}
+              onUpgrade={handleUpgrade}
+              checkoutLoading={checkoutLoading}
+              onManage={handleManageBilling}
+              portalLoading={portalLoading}
+              postLimitMessage={postLimitReachedMessage(billing)}
+              devTools={process.env.NODE_ENV === 'development' ? (
+                /* LOCAL DEV / QA ONLY -- the backend independently enforces NODE_ENV=development on this endpoint (BillingController.devSetPlan), so this is inert in any deployed environment. */
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>DEV: set plan →</span>
+                  {(['FREE', 'PRO', 'CREATOR', 'AGENCY'] as const).map((p) => (
+                    <button key={p} type="button" onClick={() => handleDevSetPlan(p)} disabled={devPlanLoading || billing.plan === p} className="btn-secondary px-3 py-1.5 rounded-[var(--radius-md)] text-caption font-bold touch-target disabled:opacity-40">{p}</button>
+                  ))}
                 </div>
-              )}
-
-              <div className="exec-card card-pad space-y-5">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>{billing.entitlements.displayName} Plan</h3>
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider"
-                        style={{
-                          backgroundColor: billing.status === 'ACTIVE' ? 'var(--accent-success-subtle)' : 'var(--accent-warning-subtle)',
-                          color: billing.status === 'ACTIVE' ? 'var(--accent-success)' : 'var(--accent-warning)',
-                        }}
-                      >
-                        {billing.status.replace('_', ' ')}
-                      </span>
-                    </div>
-                    <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>{billing.entitlements.tagline}</p>
-                    {billing.plan !== 'FREE' && billing.currentPeriodEnd && (
-                      <p className="text-caption mt-2" style={{ color: 'var(--text-muted)' }}>
-                        {billing.cancelAtPeriodEnd
-                          ? `Your ${billing.entitlements.displayName} plan will remain active until ${new Date(billing.currentPeriodEnd).toLocaleDateString()}.`
-                          : `Renews ${new Date(billing.currentPeriodEnd).toLocaleDateString()}.`}
-                      </p>
-                    )}
-                  </div>
-                  {billing.plan !== 'FREE' && (
-                    <button onClick={handleManageBilling} disabled={portalLoading} className="btn-secondary px-4 py-2 rounded-[var(--radius-md)] text-xs font-bold whitespace-nowrap touch-target disabled:opacity-60">
-                      {portalLoading ? 'Opening…' : 'Manage billing'}
-                    </button>
-                  )}
-                </div>
-
-                {/* LOCAL DEV / QA ONLY -- the backend independently enforces
-                    NODE_ENV=development on this endpoint (see
-                    BillingController.devSetPlan), so this control is inert
-                    (every click 403s) in any deployed environment even if
-                    this block were ever left rendered by mistake. No
-                    payment provider is configured locally at all, so this is
-                    the only way to exercise Pro/Agency-gated UI in dev. */}
-                {process.env.NODE_ENV === 'development' && (
-                  <div className="pt-4 border-t flex flex-wrap items-center gap-2" style={{ borderColor: 'var(--card-border)' }}>
-                    <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>DEV: set plan →</span>
-                    {(['FREE', 'PRO', 'CREATOR', 'AGENCY'] as const).map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => handleDevSetPlan(p)}
-                        disabled={devPlanLoading || billing.plan === p}
-                        className="btn-secondary px-3 py-1.5 rounded-[var(--radius-md)] text-caption font-bold touch-target disabled:opacity-40"
-                      >
-                        {p}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <div className="space-y-4 pt-2 border-t" style={{ borderColor: 'var(--card-border)' }}>
-                  <UsageBar label="AI generations" used={billing.usage.aiGenerations.used} limit={billing.usage.aiGenerations.limit} planName={billing.entitlements.displayName} monthly />
-                  <UsageBar
-                    label="Posts"
-                    used={billing.usage.posts.used}
-                    limit={billing.usage.posts.limit}
-                    planName={billing.entitlements.displayName}
-                    unitLabel="posts"
-                    reachedMessage={postLimitReachedMessage(billing)}
-                  />
-                  <UsageBar label="Storage" used={billing.usage.storage.used} limit={billing.usage.storage.limit} formatValue={formatBytes} planName={billing.entitlements.displayName} />
-                  <UsageBar label="Social accounts" used={billing.usage.socialAccounts.used} limit={billing.usage.socialAccounts.limit} planName={billing.entitlements.displayName} />
-                  {/* Only meaningful on a plan that allows more than one
-                      client -- showing "1 / 1" to a Pro user is noise. */}
-                  {billing.entitlements.maxBrands !== 1 && (
-                    <UsageBar label="Clients" used={billing.usage.clients.used} limit={billing.usage.clients.limit} planName={billing.entitlements.displayName} />
-                  )}
-                </div>
-              </div>
-
-              {billing.plan !== 'AGENCY' && (
-                <div className="exec-card card-pad space-y-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Upgrade your plan</h3>
-                      <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>More posts, more accounts, more insight.</p>
-                    </div>
-                    {/* Prices are in the customer's market currency, decided by the
-                        server (billing-market.ts) -- the same rule checkout charges by. */}
-                    <div className="flex flex-wrap items-end gap-3">
-                      <div className="flex flex-col items-start sm:items-end gap-1">
-                        <span id="billing-cycle-label" className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Billing cycle</span>
-                        <div role="group" aria-labelledby="billing-cycle-label" className="flex rounded-[var(--radius-md)] border overflow-hidden" style={{ borderColor: 'var(--card-border)' }}>
-                          {(['MONTHLY', 'ANNUAL'] as const).map((i) => (
-                            <button
-                              key={i}
-                              type="button"
-                              aria-pressed={checkoutInterval === i}
-                              onClick={() => setCheckoutInterval(i)}
-                              className="px-3 py-1.5 text-xs font-bold touch-target"
-                              style={{
-                                backgroundColor: checkoutInterval === i ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                                color: checkoutInterval === i ? 'var(--text-on-accent)' : 'var(--text-primary)',
-                              }}
-                            >
-                              {i === 'MONTHLY' ? 'Monthly' : 'Annual (2 months free)'}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      {market?.canChooseCountry && (
-                        <div className="flex flex-col items-start sm:items-end gap-1">
-                          <span id="billing-country-label" className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Billing country</span>
-                          <div role="group" aria-labelledby="billing-country-label" className="flex rounded-[var(--radius-md)] border overflow-hidden" style={{ borderColor: 'var(--card-border)' }}>
-                            {([['NG', 'Nigeria'], ['GB', 'UK'], ['OTHER', 'Elsewhere']] as const).map(([code, label]) => (
-                              <button
-                                key={code}
-                                type="button"
-                                aria-pressed={(billingCountry ?? 'OTHER') === code}
-                                onClick={() => setBillingCountry(code)}
-                                className="px-3 py-1.5 text-xs font-bold touch-target"
-                                style={{
-                                  backgroundColor: (billingCountry ?? 'OTHER') === code ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                                  color: (billingCountry ?? 'OTHER') === code ? 'var(--text-on-accent)' : 'var(--text-primary)',
-                                }}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {billing.plan === 'FREE' && (
-                      <div className="p-4 rounded-[var(--radius-lg)] border" style={{ borderColor: 'var(--accent-warning)', backgroundColor: 'var(--accent-warning-subtle)' }}>
-                        {/* Zap, not Sparkles: billing should read as capability
-                            and speed, not as a gamified reward. */}
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <ZapIcon className="h-3.5 w-3.5" style={{ color: 'var(--accent-warning)' }} />
-                          <span className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>Pro</span>
-                        </div>
-                        <p className="text-caption mb-1" style={{ color: 'var(--text-secondary)' }}>1 account, advanced AutoPilot, AI recommendations, content repurposing.</p>
-                        {displayPrice('PRO') && (
-                          <p className="text-caption font-extrabold mb-3" style={{ color: 'var(--text-primary)' }}>
-                            {displayPrice('PRO')}
-                          </p>
-                        )}
-                        <button onClick={() => handleUpgrade('PRO')} disabled={checkoutLoading !== null} className="btn-primary-gradient w-full px-4 py-2 rounded-[var(--radius-md)] text-xs font-bold touch-target disabled:opacity-60">
-                          {checkoutLoading === 'PRO' ? 'Redirecting…' : 'Start Pro'}
-                        </button>
-                      </div>
-                    )}
-                    {(billing.plan === 'FREE' || billing.plan === 'PRO') && (
-                      <div className="p-4 rounded-[var(--radius-lg)] border" style={{ borderColor: 'var(--accent-primary)', backgroundColor: 'var(--accent-primary-subtle)' }}>
-                        {/* Layers: two managed accounts side by side, the thing
-                            that actually distinguishes Creator from Pro. */}
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <Layers className="h-3.5 w-3.5" style={{ color: 'var(--accent-primary)' }} />
-                          <span className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>Creator</span>
-                        </div>
-                        <p className="text-caption mb-1" style={{ color: 'var(--text-secondary)' }}>2 managed accounts, 300 posts/month, everything in Pro plus cross-account intelligence.</p>
-                        {displayPrice('CREATOR') && (
-                          <p className="text-caption font-extrabold mb-3" style={{ color: 'var(--text-primary)' }}>
-                            {displayPrice('CREATOR')}
-                          </p>
-                        )}
-                        <button onClick={() => handleUpgrade('CREATOR')} disabled={checkoutLoading !== null} className="btn-primary-gradient w-full px-4 py-2 rounded-[var(--radius-md)] text-xs font-bold touch-target disabled:opacity-60">
-                          {checkoutLoading === 'CREATOR' ? 'Redirecting…' : 'Start Creator'}
-                        </button>
-                      </div>
-                    )}
-                    <div className="p-4 rounded-[var(--radius-lg)] border" style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)' }}>
-                      {/* Building2 reads as "multiple client workspaces", which
-                          is what the Agency tier actually is. */}
-                      <div className="flex items-center gap-1.5 mb-1">
-                        <Building2 className="h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} />
-                        <span className="text-xs font-extrabold" style={{ color: 'var(--text-primary)' }}>Agency</span>
-                      </div>
-                      <p className="text-caption mb-1" style={{ color: 'var(--text-secondary)' }}>Multiple client workspaces, team members, agency overview, white-label.</p>
-                      {displayPrice('AGENCY') && (
-                        <p className="text-caption font-extrabold mb-3" style={{ color: 'var(--text-primary)' }}>
-                          {displayPrice('AGENCY')}
-                        </p>
-                      )}
-                      <button onClick={() => handleUpgrade('AGENCY')} disabled={checkoutLoading !== null} className="btn-secondary w-full px-4 py-2 rounded-[var(--radius-md)] text-xs font-bold touch-target disabled:opacity-60">
-                        {checkoutLoading === 'AGENCY' ? 'Redirecting…' : 'Start Agency'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </>
+              ) : null}
+            />
           )}
         </div>
       )}

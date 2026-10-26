@@ -46,6 +46,8 @@ export interface BillingSummary {
   billingInterval: BillingInterval;
   cancelAtPeriodEnd: boolean;
   currentPeriodEnd: string | null;
+  /** A real provider billing account exists (so Manage billing, invoices and a payment method can exist). False for the free plan and for plans set without a checkout. */
+  hasBillingAccount: boolean;
   /** True exactly once, right after a genuine upgrade to Pro/Agency, until the user dismisses the welcome moment (see ProActivationModal). */
   showProActivation: boolean;
   entitlements: PlanEntitlements;
@@ -133,4 +135,36 @@ export interface BillingMarket {
 /** Which market this customer is billed in, as decided by the server (same rule checkout uses). */
 export async function getBillingMarket(billingCountry?: BillingCountry): Promise<BillingMarket> {
   return brandFetch<BillingMarket>(`/billing/market${billingCountry ? `?country=${billingCountry}` : ''}`);
+}
+
+
+export interface BillingInvoice {
+  id: string;
+  number: string | null;
+  date: string;
+  status: 'paid' | 'open' | 'failed' | 'refunded' | 'void' | 'unknown';
+  /** Minor units (cents/kobo). */
+  amountMinor: number;
+  currency: string;
+  description: string | null;
+  url: string | null;
+  pdfUrl: string | null;
+}
+export interface BillingPaymentMethod {
+  kind: 'card' | 'bank' | 'other';
+  brand: string | null;
+  last4: string | null;
+  expMonth: number | null;
+  expYear: number | null;
+}
+export type BillingReadStatus = 'ok' | 'none' | 'unavailable';
+
+/** Billing history from the payment provider (never stored locally). */
+export function getInvoices() {
+  return brandFetch<{ status: BillingReadStatus; invoices: BillingInvoice[] }>('/billing/invoices');
+}
+
+/** The masked default payment method, or an explicit empty/unavailable state. */
+export function getPaymentMethod() {
+  return brandFetch<{ status: BillingReadStatus; method: BillingPaymentMethod | null }>('/billing/payment-method');
 }

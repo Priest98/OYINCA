@@ -47,7 +47,7 @@ test('checkout ignores any client currency and there is no currency picker', () 
   const settings = read('apps/web/src/app/dashboard/settings/page.tsx');
   assert.doesNotMatch(settings, /Billing currency/);
   assert.doesNotMatch(settings, /detectCurrency/);
-  assert.match(settings, /Billing cycle/, 'monthly/annual stays');
+  assert.match(read('apps/web/src/components/billing/BillingPanel.tsx'), /aria-label="Billing cycle"/, 'monthly/annual stays');
   const client = read('apps/web/src/lib/billing.ts');
   const checkout = client.slice(client.indexOf('export async function startCheckout'), client.indexOf('export async function openBillingPortal'));
   assert.doesNotMatch(checkout, /currency/i, 'the checkout request never carries a currency');

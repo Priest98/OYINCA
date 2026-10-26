@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { resolveBillingMarket } from './billing-market';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlanTier, SubscriptionStatus, BillingInterval } from '@prisma/client';
-import type { NormalizedSubscriptionEvent, PaymentProvider } from './providers/payment-provider.interface';
+import type { BillingInvoice, BillingPaymentMethod, NormalizedSubscriptionEvent, PaymentProvider } from './providers/payment-provider.interface';
 import { StripeProviderService } from './providers/stripe-provider.service';
 import { PaystackProviderService } from './providers/paystack-provider.service';
 import { EntitlementsService } from './entitlements.service';
@@ -84,6 +84,8 @@ export class BillingService {
       billingInterval: subscription.billingInterval,
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
       currentPeriodEnd: subscription.currentPeriodEnd,
+      /** True once a real provider checkout created a billing account, so "Manage billing", invoices and a payment method can exist. A plan set without one (admin grant, local dev) has none. */
+      hasBillingAccount: Boolean(subscription.provider && (subscription.providerCustomerId || subscription.providerSubscriptionId)),
       // Drives the one-time "Welcome to Pro/Agency" activation moment (see
       // Subscription.proActivationSeenAt's own doc comment for the full
       // reset rules). effectivePlan, not the raw subscribedPlan, so a
@@ -182,6 +184,46 @@ export class BillingService {
       data: { proActivationSeenAt: new Date() },
     });
     return { ok: true };
+  }
+
+  /**
+   * Billing history, straight from the payment provider (nothing is stored
+   * locally, so there is no migration and no stale copy). Returns an explicit
+   * state instead of throwing: a provider outage must not break the billing
+   * page, and an org that has never paid simply has no history.
+   */
+  async getInvoices(brandId: string): Promise<{ status: 'ok' | 'none' | 'unavailable'; invoices: BillingInvoice[] }> {
+    const organizationId = await this.entitlementsService.getOrganizationIdForBrand(brandId);
+    const subscription = await this.entitlementsService.getSubscription(organizationId);
+    if (!subscription.provider || (!subscription.providerCustomerId && !subscription.providerSubscriptionId)) return { status: 'none', invoices: [] };
+    try {
+      const invoices = await this.providerByName(subscription.provider).listInvoices({
+        providerCustomerId: subscription.providerCustomerId,
+        providerSubscriptionId: subscription.providerSubscriptionId,
+        limit: 24,
+      });
+      return { status: invoices.length ? 'ok' : 'none', invoices };
+    } catch (error) {
+      this.logger.warn(`Invoice history unavailable (${subscription.provider}): ${error instanceof Error ? error.message : 'unknown error'}`);
+      return { status: 'unavailable', invoices: [] };
+    }
+  }
+
+  /** The masked default payment method, or an explicit empty/unavailable state. Never returns a full card number. */
+  async getPaymentMethod(brandId: string): Promise<{ status: 'ok' | 'none' | 'unavailable'; method: BillingPaymentMethod | null }> {
+    const organizationId = await this.entitlementsService.getOrganizationIdForBrand(brandId);
+    const subscription = await this.entitlementsService.getSubscription(organizationId);
+    if (!subscription.provider || (!subscription.providerCustomerId && !subscription.providerSubscriptionId)) return { status: 'none', method: null };
+    try {
+      const method = await this.providerByName(subscription.provider).getPaymentMethod({
+        providerCustomerId: subscription.providerCustomerId,
+        providerSubscriptionId: subscription.providerSubscriptionId,
+      });
+      return { status: method ? 'ok' : 'none', method };
+    } catch (error) {
+      this.logger.warn(`Payment method unavailable (${subscription.provider}): ${error instanceof Error ? error.message : 'unknown error'}`);
+      return { status: 'unavailable', method: null };
+    }
   }
 
   async openBillingPortal(brandId: string) {

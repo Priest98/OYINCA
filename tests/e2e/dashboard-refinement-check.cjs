@@ -9,7 +9,7 @@ const entitlements = {
 };
 const billing = {
   plan: 'PRO', subscribedPlan: 'PRO', status: 'ACTIVE', entitlements, currency: 'USD', billingInterval: 'MONTHLY',
-  cancelAtPeriodEnd: false, currentPeriodEnd: null, showProActivation: false,
+  cancelAtPeriodEnd: false, hasBillingAccount: false, currentPeriodEnd: null, showProActivation: false,
   usage: { aiGenerations: { used: 1, limit: 100 }, posts: { used: 1, limit: 100 }, storage: { used: 1, limit: 10 }, socialAccounts: { used: 1, limit: 3 }, clients: { used: 0, limit: 0 }, periodStart: new Date().toISOString(), periodEnd: new Date(Date.now() + 2592000000).toISOString() },
 };
 const bootstrap = {

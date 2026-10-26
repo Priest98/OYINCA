@@ -10,6 +10,7 @@ Billing owns plan definitions, regional prices, checkout/provider webhooks, subs
 - `billing.service.ts`: checkout, webhook normalization, subscription state.
 - `entitlements.service.ts`, `usage.service.ts`: authorization and atomic usage accounting.
 - `providers`: Stripe/Paystack-specific calls and signature verification.
+- `GET brands/:brandId/billing/invoices` and `.../payment-method`: read live from the payment provider (`PaymentProvider.listInvoices` / `getPaymentMethod`); nothing is stored. Responses are `{status: 'ok'|'none'|'unavailable'}`: `none` when the org has no provider billing account (the provider is not called), `unavailable` on provider failure (never a 500). Paystack has no invoice PDF, so its rows carry no download link; payment methods are masked (brand, last four, expiry). `BillingSummary.hasBillingAccount` gates Manage billing in the UI.
 - Prisma: `Subscription`, `PlanPrice`, `UsageRecord`, `BillingWebhookEvent`.
 
 ## Invariants

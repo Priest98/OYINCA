@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PlanTier, BillingInterval } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import type { NormalizedSubscriptionEvent, PaymentProvider } from './payment-provider.interface';
+import type { BillingInvoice, BillingPaymentMethod, NormalizedSubscriptionEvent, PaymentProvider } from './payment-provider.interface';
 import type { SupportedCurrency } from '../plans.config';
 import { timedFetch } from '../../common/timed-fetch.util';
 
@@ -210,6 +210,43 @@ export class PaystackProviderService implements PaymentProvider {
 
     if (!data?.authorization_url) throw new Error('Paystack did not return a checkout URL.');
     return { url: data.authorization_url };
+  }
+
+  /**
+   * Paystack has no invoice object or PDF: the billing history is its own
+   * transaction list for this customer, so `url`/`pdfUrl` stay null (the UI
+   * says a downloadable invoice isn't available rather than faking one).
+   * The customer record is looked up first because the transaction filter
+   * wants Paystack's numeric customer id, not the CUS_ code we store.
+   */
+  async listInvoices(params: { providerCustomerId: string | null; providerSubscriptionId: string | null; limit: number }): Promise<BillingInvoice[]> {
+    if (!params.providerCustomerId) return [];
+    const customer = await this.paystackFetch<{ id?: number }>(`/customer/${encodeURIComponent(params.providerCustomerId)}`, { method: 'GET' });
+    if (!customer?.id) return [];
+    const rows = await this.paystackFetch<any[]>(`/transaction?customer=${customer.id}&perPage=${Math.min(Math.max(params.limit, 1), 50)}`, { method: 'GET' });
+    return (Array.isArray(rows) ? rows : []).map((t) => ({
+      id: String(t.id ?? t.reference ?? ''),
+      number: typeof t.reference === 'string' ? t.reference : null,
+      date: new Date(t.paid_at ?? t.created_at ?? t.createdAt ?? Date.now()).toISOString(),
+      status: t.status === 'success' ? 'paid' : t.status === 'failed' ? 'failed' : t.status === 'reversed' ? 'refunded' : t.status === 'abandoned' ? 'void' : 'unknown',
+      amountMinor: Number(t.amount) || 0,
+      currency: String(t.currency ?? 'NGN').toUpperCase(),
+      description: typeof t.plan_object?.name === 'string' ? t.plan_object.name : typeof t.plan?.name === 'string' ? t.plan.name : null,
+      url: null,
+      pdfUrl: null,
+    }));
+  }
+
+  async getPaymentMethod(params: { providerCustomerId: string | null; providerSubscriptionId: string | null }): Promise<BillingPaymentMethod | null> {
+    if (!params.providerCustomerId) return null;
+    const customer = await this.paystackFetch<{ authorizations?: any[] }>(`/customer/${encodeURIComponent(params.providerCustomerId)}`, { method: 'GET' });
+    const auths = (customer?.authorizations ?? []).filter((a) => a && a.reusable !== false);
+    const card = auths.find((a) => a.channel === 'card' && a.last4) ?? auths[0];
+    if (!card) return null;
+    if (card.channel === 'card' || card.last4) {
+      return { kind: 'card', brand: card.brand ?? card.card_type ?? null, last4: card.last4 ?? null, expMonth: card.exp_month ? Number(card.exp_month) : null, expYear: card.exp_year ? Number(card.exp_year) : null };
+    }
+    return { kind: card.channel === 'bank' ? 'bank' : 'other', brand: card.bank ?? null, last4: null, expMonth: null, expYear: null };
   }
 
   async createPortalSession(params: { providerCustomerId: string | null; providerSubscriptionId: string | null; returnUrl: string }) {

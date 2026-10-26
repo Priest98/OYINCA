@@ -61,6 +61,20 @@ export class BillingController {
     return this.billingService.getBillingMarket(brandId, { requestCountry: requestCountry(req.headers), chosenCountry: chosen });
   }
 
+  /** Billing history from the payment provider. Same access rule as the billing summary and portal link. */
+  @UseGuards(JwtAuthGuard, BrandAccessGuard)
+  @Get('brands/:brandId/billing/invoices')
+  async getInvoices(@Param('brandId') brandId: string) {
+    return this.billingService.getInvoices(brandId);
+  }
+
+  /** Masked default payment method (brand, last four, expiry) -- never a full card number. */
+  @UseGuards(JwtAuthGuard, BrandAccessGuard)
+  @Get('brands/:brandId/billing/payment-method')
+  async getPaymentMethod(@Param('brandId') brandId: string) {
+    return this.billingService.getPaymentMethod(brandId);
+  }
+
   @UseGuards(JwtAuthGuard, BrandAccessGuard)
   @Post('brands/:brandId/billing/portal')
   async openPortal(@Param('brandId') brandId: string) {

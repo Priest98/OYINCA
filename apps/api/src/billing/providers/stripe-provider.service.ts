@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import Stripe from 'stripe';
 import { PlanTier, BillingInterval } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import type { NormalizedSubscriptionEvent, PaymentProvider } from './payment-provider.interface';
+import type { BillingInvoice, BillingPaymentMethod, NormalizedSubscriptionEvent, PaymentProvider } from './payment-provider.interface';
 import { SUPPORTED_CURRENCIES } from '../plans.config';
 import type { SupportedCurrency } from '../plans.config';
 
@@ -224,6 +224,40 @@ export class StripeProviderService implements PaymentProvider {
 
     if (!session.url) throw new Error('Stripe did not return a checkout URL.');
     return { url: session.url };
+  }
+
+  async listInvoices(params: { providerCustomerId: string | null; providerSubscriptionId: string | null; limit: number }): Promise<BillingInvoice[]> {
+    if (!params.providerCustomerId) return [];
+    const list = await this.client().invoices.list({ customer: params.providerCustomerId, limit: params.limit });
+    return list.data.map((inv) => {
+      const line = inv.lines?.data?.[0];
+      const status: BillingInvoice['status'] = inv.status === 'paid' ? 'paid' : inv.status === 'open' ? 'open' : inv.status === 'void' ? 'void' : inv.status === 'uncollectible' ? 'failed' : 'unknown';
+      return {
+        id: inv.id ?? '',
+        number: inv.number ?? null,
+        date: new Date((inv.status_transitions?.paid_at ?? inv.created) * 1000).toISOString(),
+        status,
+        amountMinor: inv.amount_paid || inv.amount_due || 0,
+        currency: (inv.currency ?? 'usd').toUpperCase(),
+        description: line?.description ?? null,
+        url: inv.hosted_invoice_url ?? null,
+        pdfUrl: inv.invoice_pdf ?? null,
+      };
+    });
+  }
+
+  async getPaymentMethod(params: { providerCustomerId: string | null; providerSubscriptionId: string | null }): Promise<BillingPaymentMethod | null> {
+    if (!params.providerCustomerId) return null;
+    const customer = await this.client().customers.retrieve(params.providerCustomerId, { expand: ['invoice_settings.default_payment_method'] });
+    if ((customer as Stripe.DeletedCustomer).deleted) return null;
+    let pm = (customer as Stripe.Customer).invoice_settings?.default_payment_method as Stripe.PaymentMethod | string | null | undefined;
+    if (!pm && params.providerSubscriptionId) {
+      const sub = await this.client().subscriptions.retrieve(params.providerSubscriptionId, { expand: ['default_payment_method'] });
+      pm = sub.default_payment_method as Stripe.PaymentMethod | string | null;
+    }
+    if (!pm || typeof pm === 'string') return null;
+    if (pm.card) return { kind: 'card', brand: pm.card.brand ?? null, last4: pm.card.last4 ?? null, expMonth: pm.card.exp_month ?? null, expYear: pm.card.exp_year ?? null };
+    return { kind: 'other', brand: null, last4: null, expMonth: null, expYear: null };
   }
 
   async createPortalSession(params: { providerCustomerId: string | null; providerSubscriptionId: string | null; returnUrl: string }) {

@@ -25,7 +25,7 @@ const bootstrap = {
 };
 
 const billing = {
-  ...bootstrap.billing, currency: 'USD', billingInterval: 'MONTHLY', cancelAtPeriodEnd: false,
+  ...bootstrap.billing, currency: 'USD', billingInterval: 'MONTHLY', cancelAtPeriodEnd: false, hasBillingAccount: false,
   currentPeriodEnd: null, showProActivation: false,
   usage: {
     aiGenerations: { used: 18, limit: 100 }, posts: { used: 12, limit: 100 },

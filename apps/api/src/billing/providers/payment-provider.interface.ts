@@ -46,8 +46,42 @@ export interface NormalizedSubscriptionEvent {
   cancelAtPeriodEnd: boolean;
 }
 
+/** A provider-agnostic invoice/receipt line as shown in the billing history. Amounts are in the currency's minor unit (cents/kobo). */
+export interface BillingInvoice {
+  /** Provider's own id for the charge/invoice. */
+  id: string;
+  /** Human-readable number or reference, when the provider has one. */
+  number: string | null;
+  /** When the charge happened (or the invoice was created). ISO string. */
+  date: string;
+  status: 'paid' | 'open' | 'failed' | 'refunded' | 'void' | 'unknown';
+  amountMinor: number;
+  currency: string;
+  /** What was billed for, as the provider describes it. Null when the provider doesn't say. */
+  description: string | null;
+  /** A hosted receipt/invoice URL, only when the provider supplies a real one. */
+  url: string | null;
+  /** A direct PDF link, only when the provider supplies a real one. */
+  pdfUrl: string | null;
+}
+
+/** The customer's default card, masked. Never carries a full number. */
+export interface BillingPaymentMethod {
+  kind: 'card' | 'bank' | 'other';
+  brand: string | null;
+  last4: string | null;
+  expMonth: number | null;
+  expYear: number | null;
+}
+
 export interface PaymentProvider {
   readonly name: string;
+
+  /** Recent charges for this customer, newest first. Read-only; no local copy is kept. */
+  listInvoices(params: { providerCustomerId: string | null; providerSubscriptionId: string | null; limit: number }): Promise<BillingInvoice[]>;
+
+  /** The customer's default payment method, masked, or null when the provider has none on file. */
+  getPaymentMethod(params: { providerCustomerId: string | null; providerSubscriptionId: string | null }): Promise<BillingPaymentMethod | null>;
 
   /** Starts a hosted checkout flow for the given plan+currency; success/cancel redirect back into the app. */
   createCheckoutSession(params: {
