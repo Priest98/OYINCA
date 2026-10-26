@@ -8,12 +8,13 @@ import { prefersReducedMotion } from "./reduced-motion";
  * Renders nothing; enhances server-rendered markup that is complete without it.
  *
  * Beats
- *  Hero: the eyebrow, then the headline line by line out of a mask, the
+ *  Hero: the headline line by line out of a mask, the
  *  supporting copy and actions; Kayo rises into the light and the draft card
  *  settles beside his phone. Wide screens add a few pixels of pointer depth
  *  (Kayo one way, the card the other) and a gentle drift while scrolling away.
  *  Phones: the same order, and the Dynamic Island drops in.
- *  Sections: each heading and its panels rise once as they enter. The four step
+ *  Sections: headings are static; panels settle a few pixels as they enter
+ *  (never hidden). The four step
  *  rings fill to their quarter in sequence, the one place where motion carries
  *  meaning (progress through the steps).
  *
@@ -46,12 +47,11 @@ export default function LandingMotion() {
         const mm = gsap.matchMedia();
         const ctx = gsap.context(() => {
           const h1 = document.querySelector<HTMLElement>(".ls-hero h1");
-          const eyebrow = document.querySelector(".ls-hero-eyebrow");
           const sub = document.querySelector(".ls-hero-sub");
           const actions = document.querySelector(".ls-hero-actions");
           const kayo = document.querySelector(".ls-kayo-figure");
           const card = document.querySelector(".ls-kayo-card");
-          const copy = [eyebrow, sub, actions].filter(Boolean);
+          const copy = [sub, actions].filter(Boolean);
 
           const splitHeadline = () => {
             if (!h1) return null;
@@ -66,7 +66,6 @@ export default function LandingMotion() {
             const split = splitHeadline();
             const tl = gsap.timeline({ defaults: { ease: "expo.out" } });
             tl.set([h1, ...copy, kayo, card], { autoAlpha: 1 });
-            if (eyebrow) tl.from(eyebrow, { y: 12, autoAlpha: 0, duration: 0.7 }, 0);
             if (split) tl.from(split.lines, { yPercent: 105, duration: 1.0, stagger: 0.08 }, 0.08);
             if (sub) tl.from(sub, { y: 16, autoAlpha: 0, duration: 0.8 }, 0.3);
             if (actions) tl.from(actions, { y: 16, autoAlpha: 0, duration: 0.8 }, 0.42);
@@ -111,16 +110,17 @@ export default function LandingMotion() {
           });
 
           // ---- Sections, every width: rise once on entry ----
-          gsap.utils.toArray<HTMLElement>("main .ls-band .ls-heading, main .ls-close .ls-heading").forEach((el) => {
-            gsap.from(el, { y: 26, autoAlpha: 0, duration: 0.8, ease: "expo.out", scrollTrigger: { trigger: el, start: "top 88%", once: true } });
-          });
-          const groups = [".ls-ledger > div", ".ls-steps li", "#control .ls-panel", ".ls-edit", ".ls-plan", ".ls-faq", ".ls-close .ls-btn", ".ls-lede", ".ls-points"];
+          // Section headings are never animated: they are always visible, for
+          // readers, screen readers and crawlers alike. Panels settle a few
+          // pixels as they enter but are never hidden (no opacity), so a page
+          // that is never scrolled is still complete.
+          const groups = [".ls-ledger > div", ".ls-steps li", "#control .ls-shot", ".ls-edit", ".ls-plan", ".ls-faq"];
           groups.forEach((sel) => {
             const els = gsap.utils.toArray<HTMLElement>(sel);
             if (!els.length) return;
             ScrollTrigger.batch(els, {
               start: "top 90%", once: true,
-              onEnter: (batch) => gsap.from(batch, { y: 34, autoAlpha: 0, duration: 0.9, ease: "expo.out", stagger: 0.08, overwrite: "auto" }),
+              onEnter: (batch) => gsap.from(batch, { y: 14, duration: 0.7, ease: "expo.out", stagger: 0.06, overwrite: "auto" }),
             });
           });
           // the step rings fill to their quarter, in order

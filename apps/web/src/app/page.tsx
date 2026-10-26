@@ -134,7 +134,7 @@ export default function Home() {
         <Suspense
           fallback={
             <section id="pricing" className="ls-band" aria-busy="true">
-              <div className="ls-container"><h2 className="ls-heading">Loading plans&hellip;</h2></div>
+              <div className="ls-container"><h2 className="ls-heading">Start free. Pay when you post more.</h2><p className="ls-lede">Loading plans&hellip;</p></div>
             </section>
           }
         >

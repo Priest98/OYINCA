@@ -166,7 +166,6 @@
    Kayo stands in the sculpted sage room on a soft floor shadow, lit by a pale
    halo; one small product card (a draft waiting for review) sits by his
    phone hand. Lime appears only as the card's status dot. */
-.ls-hero-eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #33413B; margin-bottom: 18px; }
 .ls-kayo { position: relative; justify-self: center; width: min(100%, 520px); aspect-ratio: 520 / 600; }
 .ls-kayo-figure, .ls-kayo-card { z-index: 1; }
 .ls-kayo-stage { position: absolute; inset: 0; pointer-events: none; }
@@ -190,7 +189,6 @@
 .ls-kayo-card-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ls-ink-3); }
 .ls-kayo-card-head strong { color: var(--ls-ink); font-size: 14px; margin-right: auto; }
 .ls-kayo-card-head > * { white-space: nowrap; }
-.ls-kayo-dot { width: 9px; height: 9px; border-radius: 50%; background: #C6FF3D; box-shadow: 0 0 0 3px rgba(198, 255, 61, 0.28), inset 0 0 0 1px rgba(36, 52, 46, 0.25); flex: none; }
 .ls-kayo-card-caption { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: var(--ls-ink); }
 .ls-kayo-card-tags { margin: 4px 0 0; font-size: 13px; color: var(--ls-ink-3); }
 .ls-kayo-card-actions { display: flex; gap: 8px; margin-top: 12px; }
@@ -236,10 +234,9 @@
 
 /* Ledger: you / Oyinca */
 .ls-ledger { margin-top: 48px; display: grid; gap: 20px; align-items: start; }
-.ls-ledger > div { background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 18px; box-shadow: var(--panel-sheen), var(--elevation-3); padding: 22px 26px 10px; }
-.ls-ledger > .ls-ledger-oyinca { box-shadow: var(--panel-sheen), var(--elevation-4); }
-.ls-ledger h3 { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: var(--ls-ink-3); padding-bottom: 12px; border-bottom: 1px solid var(--ls-line); }
-.ls-ledger h3::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F6D9B2 0%, var(--accent-orb) 45%, var(--accent-warm-deep) 100%); box-shadow: 0 1px 2px rgba(36, 52, 46, 0.3); }
+.ls-ledger > div { border-top: 2px solid var(--ls-ink); padding-top: 4px; }
+.ls-ledger > .ls-ledger-oyinca { border-top-color: var(--ls-navy); }
+.ls-ledger h3 { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: var(--ls-ink); padding-bottom: 12px; border-bottom: 1px solid var(--ls-line); }
 .ls-ledger ul { list-style: none; margin: 0; padding: 0; }
 .ls-ledger li { padding: 14px 0; border-bottom: 1px solid var(--ls-line); font-size: 17px; }
 .ls-ledger li:last-child { border-bottom: 0; }
@@ -251,8 +248,7 @@
 /* Steps: a real sequence, so it is numbered */
 .ls-steps { margin-top: 48px; list-style: none; padding: 0; display: grid; gap: 16px; counter-reset: ls-step; }
 .ls-steps li {
-  counter-increment: ls-step; display: grid; grid-template-columns: 60px 1fr; gap: 4px 16px; padding: 22px;
-  background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 18px; box-shadow: var(--panel-sheen), var(--elevation-3);
+  counter-increment: ls-step; display: grid; grid-template-columns: 60px 1fr; gap: 4px 16px; padding: 6px 0;
 }
 .ls-steps li:nth-child(1) { --p: 25%; } .ls-steps li:nth-child(2) { --p: 50%; } .ls-steps li:nth-child(3) { --p: 75%; } .ls-steps li:nth-child(4) { --p: 100%; }
 /* the number sits in a raised disc whose ring fills a quarter per step */
@@ -376,7 +372,6 @@
   .ls-kayo-halo { top: 6%; width: 120%; }
   .ls-kayo-floor, .ls-kayo-card, .ls-hero-sub { display: none; }
   .ls-kayo-figure { left: 56%; top: max(64px, calc(env(safe-area-inset-top) + 56px)); bottom: auto; height: min(92svh, 260vw); }
-  .ls-hero .ls-hero-eyebrow { color: rgba(255, 255, 255, 0.78); font-size: 12px; margin-bottom: 12px; }
   .ls-hero h1 { color: #fff; }
   .ls-hero-actions { align-items: center; margin-top: 24px; }
   .ls-hero .ls-btn-primary { background: #fff; color: #111916; }
@@ -388,7 +383,7 @@
    An inline script adds .oy-motion before first paint (motion allowed only);
    the hero's animated parts wait hidden for GSAP, which reveals them and then
    drops the class. If GSAP never arrives, the failsafe shows them anyway. */
-.oy-motion .ls-hero h1, .oy-motion .ls-hero-actions, .oy-motion .ls-hero-eyebrow, .oy-motion .ls-hero-sub,
+.oy-motion .ls-hero h1, .oy-motion .ls-hero-actions, .oy-motion .ls-hero-sub,
 .oy-motion .ls-kayo-figure, .oy-motion .ls-kayo-card, .oy-motion .ls-island {
   visibility: hidden; animation: oy-reveal-failsafe 0s linear 1.4s forwards;
 }
@@ -543,3 +538,8 @@
   background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 18px;
   box-shadow: var(--panel-sheen), var(--elevation-4);
 }
+
+/* The real approval screen (a screenshot, not a mockup). One frame, no glass. */
+.ls-shot { margin: 0; }
+.ls-shot img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--ls-line); box-shadow: 0 18px 40px -24px rgba(36, 52, 46, 0.45); background: var(--ls-paper); }
+.ls-shot figcaption { margin-top: 10px; font-size: 13px; color: var(--ls-ink-2); }

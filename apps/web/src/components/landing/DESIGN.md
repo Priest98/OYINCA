@@ -24,3 +24,10 @@ Do not import landing treatments into dashboard components. Glass, glow, oversiz
 - Wide screens: Learning and FAQ use the two-column reading layout (heading left, content right; the FAQ heading is sticky).
 - Phones: sections are 56px apart. The steps are one panel with four aligned rows, the plans are a snap carousel showing the next plan's edge, and the footer link groups sit side by side.
 - The hero copy, fonts, sizes and weights are unchanged.
+
+## Visible by default (2026-10-26)
+
+- Section headings are never animated or hidden: they are present for readers, screen readers and crawlers without scrolling. Panels may settle a few pixels on entry but never start invisible (no opacity). Only the hero keeps its on-load entrance (with the 1.4 s failsafe).
+- The approval section shows a real screenshot of the app (`public/landing-approval.webp`, captured from the Approval queue with sample data, labelled as such), not a typed mockup. Re-capture it when that screen changes.
+- No all-caps eyebrow over the hero and no decorative dots. The ledger is two ruled columns and the wide-screen steps an open numbered row, so not every block is a card.
+- The pricing stream fallback carries the real heading, so the first HTML a crawler receives never reads "Loading plans…".

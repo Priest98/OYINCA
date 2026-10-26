@@ -21,7 +21,6 @@ export default function HomeHero() {
     <section className="ls-hero" aria-labelledby="hero-title">
       <div className="ls-container ls-hero-grid">
         <div className="ls-hero-copy">
-          <p className="ls-hero-eyebrow">Your AI social media manager</p>
           <h1 id="hero-title">Your content. Handled.</h1>
           <p className="ls-hero-sub">
             Plan, create, and manage your social media content with less repetitive work and more room to grow your business.
@@ -48,7 +47,6 @@ export default function HomeHero() {
           />
           <div className="ls-kayo-card" role="group" aria-label="Example: a TikTok draft Oyinca prepared, waiting for review">
             <div className="ls-kayo-card-head">
-              <span className="ls-kayo-dot" aria-hidden="true" />
               <strong>Ready for your review</strong>
               <span>TikTok draft</span>
             </div>

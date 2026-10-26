@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Check, ChevronDown } from "lucide-react";
 
 export function Ledger() {
   return (
@@ -53,14 +52,6 @@ export function Steps() {
   );
 }
 
-function Box({ on, off }: { on?: boolean; off?: boolean }) {
-  return (
-    <span className="ls-box" data-on={on || undefined} data-off={off || undefined} aria-hidden="true">
-      {on && <Check className="h-3 w-3" strokeWidth={3} />}
-    </span>
-  );
-}
-
 export function Control() {
   return (
     <section id="control" className="ls-band" aria-labelledby="control-title">
@@ -70,36 +61,17 @@ export function Control() {
           <p className="ls-lede">Every post waits for your approval.</p>
         </div>
 
-        <div className="ls-panel" role="img" aria-label="Example of Oyinca's review panel for a TikTok post">
-          <div className="ls-panel-head">
-            <span className="ls-avatar" aria-hidden="true">AK</span>
-            <span>Posting to TikTok as <strong>Ada&rsquo;s Kitchen</strong></span>
-          </div>
-          <div className="ls-panel-body">
-            <div>
-              <div className="ls-field-label">Caption</div>
-              <p>Three things I wish I knew before opening my small kitchen. #smallbusiness #founderstory</p>
-            </div>
-            <div>
-              <div className="ls-field-label">Who can view this video</div>
-              <div className="ls-fake-select"><span>Followers</span><ChevronDown className="h-4 w-4" aria-hidden="true" /></div>
-            </div>
-            <div>
-              <div className="ls-field-label">Allow users to</div>
-              <div className="ls-checks">
-                <span className="ls-check"><Box on />Comment</span>
-                <span className="ls-check"><Box />Duet</span>
-                <span className="ls-check"><Box />Stitch</span>
-              </div>
-            </div>
-            <div className="ls-checks"><span className="ls-check"><Box on />Disclose: promotes my own brand</span></div>
-            <p className="ls-note">By posting, you agree to TikTok&rsquo;s Music Usage Confirmation.</p>
-          </div>
-          <div className="ls-panel-foot">
-            <span>Edit</span>
-            <span data-primary="">Share</span>
-          </div>
-        </div>
+        <figure className="ls-shot">
+          {/* eslint-disable-next-line @next/next/no-img-element -- static screenshot, sized by its attributes */}
+          <img
+            src="/landing-approval.webp"
+            width={810}
+            height={542}
+            decoding="async"
+            alt="Oyinca's approval screen for a TikTok photo: the caption, who can view it (Everyone selected), comments allowed, and TikTok's disclosure and music options"
+          />
+          <figcaption>The real approval screen, with sample data.</figcaption>
+        </figure>
       </div>
     </section>
   );
