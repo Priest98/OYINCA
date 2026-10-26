@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useCallback, useState } from 'react';
 import { ArrowLeft, ArrowRight, ImageIcon, Play } from 'lucide-react';
+import { platformLabel } from '@/lib/platform';
 
 export interface MobilePost {
   id: string;
@@ -33,6 +34,40 @@ export function PostMedia({ post, className = '', controls = false }: { post: Pi
   }
   // eslint-disable-next-line @next/next/no-img-element
   return <img className={className} src={m.blobUrl} alt="" loading="lazy" />;
+}
+
+/**
+ * The app's signature card: the creator's own photo or video fills it, and a
+ * frosted panel floats inside the bottom edge with the caption, the time and
+ * one round action. Controls on the media (the platform chip) use glass; the
+ * card itself stays solid (Apple: glass belongs to floating controls only).
+ */
+export function PostCard({ post, href, time, action = 'Review', style }: { post: MobilePost; href: string; time: string; action?: string; style?: React.CSSProperties }) {
+  const isVideo = firstMedia(post)?.mimeType?.startsWith('video/');
+  return (
+    <Link href={href} className="m-card" style={style} aria-label={`${action}: ${post.caption || 'post without a caption'}, ${time}`}>
+      <span className="m-card-media"><PostMedia post={post} className="h-full w-full object-cover" /></span>
+      <span className="m-glass m-card-chip">{platformLabel(post.targets?.[0]?.platform || 'TIKTOK')}{isVideo ? ' video' : ' photo'}</span>
+      <span className="m-card-panel">
+        <span className="m-card-caption">{post.caption || 'No caption yet'}</span>
+        <span className="m-card-foot">
+          <span className="m-card-time">{time}</span>
+          <span className="m-card-go" aria-hidden><ArrowRight className="h-5 w-5" /></span>
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/** Compact media card for grids (published history). */
+export function MiniCard({ post, time, badge, style }: { post: MobilePost; time: string; badge?: string; style?: React.CSSProperties }) {
+  return (
+    <div className="m-mini" style={style}>
+      <span className="m-mini-media"><PostMedia post={post} className="h-full w-full object-cover" />{badge && <span className="m-glass m-card-chip">{badge}</span>}</span>
+      <span className="m-mini-caption">{post.caption || 'No caption'}</span>
+      <span className="m-mini-time">{time}</span>
+    </div>
+  );
 }
 
 export function when(iso?: string | null, withDay = true): string {

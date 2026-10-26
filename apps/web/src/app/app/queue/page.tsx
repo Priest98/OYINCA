@@ -2,11 +2,10 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Inbox } from 'lucide-react';
+import { Inbox } from 'lucide-react';
 import { brandFetch } from '@/lib/api';
 import { errorText } from '@/lib/errors';
-import { platformLabel } from '@/lib/platform';
-import { MobilePost, PostMedia, RowSkeleton, TopBar, firstMedia, stagger, useNotice, when } from '@/components/mobile/parts';
+import { MobilePost, PostCard, RowSkeleton, TopBar, firstMedia, stagger, useNotice, when } from '@/components/mobile/parts';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 
 type Filter = 'all' | 'video' | 'photo';
@@ -59,17 +58,10 @@ export default function MobileQueue() {
             <Link href="/app/create" className="m-btn mt-5">Create a post</Link>
           </div>
         ) : (
-          <ul className="m-list m-stagger">
+          <ul className="m-cards m-stagger">
             {shown.map((p, i) => (
               <li key={p.id} style={stagger(i)}>
-                <Link href={`/app/review?id=${encodeURIComponent(p.id)}`} className="m-row">
-                  <span className="m-thumb"><PostMedia post={p} /></span>
-                  <span className="m-row-body">
-                    <span className="m-row-title">{p.caption || 'No caption yet'}</span>
-                    <span className="m-row-meta block">{platformLabel(p.targets?.[0]?.platform || 'TIKTOK')} · {when(p.scheduledAt)}</span>
-                  </span>
-                  <span className="m-roundbtn" aria-hidden><ArrowRight className="h-5 w-5" /></span>
-                </Link>
+                <PostCard post={p} href={`/app/review?id=${encodeURIComponent(p.id)}`} time={when(p.scheduledAt)} />
               </li>
             ))}
           </ul>

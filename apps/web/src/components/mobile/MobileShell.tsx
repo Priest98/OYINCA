@@ -92,7 +92,7 @@ export default function MobileShell({ children }: { children: React.ReactNode })
         <EngineEventsProvider>
           <DashboardDataProvider>
             {children}
-            {!FULL.some((p) => pathname === p) && <Nav pathname={pathname} />}
+            {!FULL.some((p) => pathname === p) && <><div className="m-edge" aria-hidden /><Nav pathname={pathname} /></>}
             <StatusIsland />
             <KayoHelp />
           </DashboardDataProvider>

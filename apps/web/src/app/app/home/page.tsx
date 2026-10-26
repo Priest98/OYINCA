@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Sparkles } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CircleCheck, Inbox, Sparkles, Video } from 'lucide-react';
 import { brandFetch, getCurrentUser } from '@/lib/api';
 import { useDashboardData } from '@/lib/DashboardDataContext';
 import { openKayo } from '@/lib/kayo';
@@ -80,12 +80,21 @@ export default function MobileHome() {
       {/* Briefing tiles */}
       <section className="m-section" aria-label="Your numbers">
         <div className="m-tiles m-stagger">
-          <Link href="/app/queue" className="m-tile forest" style={stagger(0)}><span className="m-label">Awaiting review</span><span className="m-big m-num">{stats?.needsApprovalCount ?? '–'}</span></Link>
-          <Link href="/app/calendar" className="m-tile" style={stagger(1)}><span className="m-label">Scheduled</span><span className="m-big m-num">{stats?.scheduledCount ?? '–'}</span></Link>
-          <Link href="/app/calendar?view=published" className="m-tile" style={stagger(2)}><span className="m-label">Published</span><span className="m-big m-num">{stats?.publishedCount ?? '–'}</span></Link>
+          <Link href="/app/queue" className="m-tile forest" style={stagger(0)}>
+            <span className="m-tile-head"><span className="m-label">To review</span><span className="m-tile-ic"><Inbox className="h-[18px] w-[18px]" aria-hidden /></span></span>
+            <span><span className="m-big m-num">{stats?.needsApprovalCount ?? '–'}</span><span className="m-tile-note">{waiting > 0 ? 'Waiting for you' : 'All caught up'}</span></span>
+          </Link>
+          <Link href="/app/calendar" className="m-tile" style={stagger(1)}>
+            <span className="m-tile-head"><span className="m-label">Scheduled</span><span className="m-tile-ic"><CalendarClock className="h-[18px] w-[18px]" aria-hidden /></span></span>
+            <span><span className="m-big m-num">{stats?.scheduledCount ?? '–'}</span><span className="m-tile-note">{upcoming?.scheduledAt ? `Next ${when(upcoming.scheduledAt).replace(/^T/, 't')}` : 'Nothing queued'}</span></span>
+          </Link>
+          <Link href="/app/calendar?view=published" className="m-tile" style={stagger(2)}>
+            <span className="m-tile-head"><span className="m-label">Published</span><span className="m-tile-ic"><CircleCheck className="h-[18px] w-[18px]" aria-hidden /></span></span>
+            <span><span className="m-big m-num">{stats?.publishedCount ?? '–'}</span><span className="m-tile-note">On TikTok so far</span></span>
+          </Link>
           <Link href="/app/profile" className="m-tile sage" style={stagger(3)}>
-            <span className="m-label">TikTok</span>
-            <span className="flex items-center gap-2 text-[15px] font-semibold"><span className="m-dot" style={{ background: tiktok?.status === 'CONNECTED' && !tiktok?.needsReauth ? '#2F8A5F' : '#C98552' }} />{tiktok ? (tiktok.needsReauth ? 'Reconnect' : tiktok.handle || 'Connected') : 'Not connected'}</span>
+            <span className="m-tile-head"><span className="m-label">TikTok</span><span className="m-tile-ic"><Video className="h-[18px] w-[18px]" aria-hidden /></span></span>
+            <span><span className="flex items-center gap-2 text-[16px] font-bold"><span className="m-dot" style={{ background: tiktok?.status === 'CONNECTED' && !tiktok?.needsReauth ? '#2F8A5F' : '#C98552' }} />{tiktok ? (tiktok.needsReauth ? 'Reconnect' : 'Linked') : 'Not linked'}</span><span className="m-tile-note truncate">{tiktok?.handle || 'Connect your account'}</span></span>
           </Link>
         </div>
       </section>

@@ -53,3 +53,16 @@ test('the app has its own fonts; the website keeps Playfair Display and Inter', 
   const root = read('apps/web/src/app/layout.tsx');
   assert.match(root, /playfair-display/); assert.match(root, /fontsource-variable\/inter/);
 });
+
+test('cards: media-first post cards; glass only on floating controls, solid under Reduce Transparency', () => {
+  const css = read('apps/web/src/app/app/mobile.css');
+  const parts = read('apps/web/src/components/mobile/parts.tsx');
+  assert.match(read('apps/web/src/app/app/queue/page.tsx'), /<PostCard /);
+  assert.match(read('apps/web/src/app/app/calendar/page.tsx'), /<MiniCard /);
+  // .m-glass is used for the chip floating on media, never for the card itself.
+  assert.match(parts, /className="m-glass m-card-chip"/);
+  assert.doesNotMatch(parts, /className="m-card m-glass|className="m-glass m-card"/);
+  const rt = css.slice(css.indexOf('@media (prefers-reduced-transparency: reduce)'));
+  for (const sel of ['.m-nav', '.m-glass', '.m-card-panel']) assert.ok(rt.slice(0, 600).includes(sel), `${sel} turns solid`);
+  assert.match(css, /\.m-card-go \{[^}]*width: 44px; height: 44px/, 'round action keeps a 44px target');
+});

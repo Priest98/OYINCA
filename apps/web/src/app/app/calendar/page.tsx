@@ -7,7 +7,7 @@ import { brandFetch } from '@/lib/api';
 import { errorText } from '@/lib/errors';
 import { platformLabel } from '@/lib/platform';
 import FailedPosts from '@/components/dashboard/FailedPosts';
-import { MobilePost, PostMedia, RowSkeleton, TopBar, stagger, when } from '@/components/mobile/parts';
+import { MiniCard, MobilePost, PostMedia, RowSkeleton, TopBar, stagger, when } from '@/components/mobile/parts';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
 
 type View = 'scheduled' | 'published' | 'failed';
@@ -74,6 +74,10 @@ function Calendar() {
           : posts === null ? <RowSkeleton />
           : shown.length === 0 ? (
             <div className="m-empty"><CalendarDays className="mx-auto h-8 w-8" style={{ color: 'var(--m-muted)' }} aria-hidden /><h2 className="m-h3 mt-3">{view === 'scheduled' ? (day ? 'Nothing on this day' : 'Nothing scheduled yet') : 'Nothing published yet'}</h2><p className="m-sub mt-1">{view === 'scheduled' ? 'Approved posts appear here with their time.' : 'Posts appear here once they go out.'}</p></div>
+          ) : view === 'published' ? (
+            <ul className="m-grid m-stagger" aria-label="Published posts">
+              {shown.map((p, i) => <li key={p.id} style={stagger(i)}><MiniCard post={p} badge="Live" time={new Date(timeOf(p) || 0).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} /></li>)}
+            </ul>
           ) : Object.entries(groups).map(([k, list]) => (
             <section key={k} className="mb-6">
               <h2 className="m-label mb-3 ml-1">{k === 'Unscheduled' ? k : new Date(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
@@ -83,8 +87,9 @@ function Calendar() {
                     <span className="m-thumb"><PostMedia post={p} /></span>
                     <span className="m-row-body">
                       <span className="m-row-title">{p.caption || 'No caption'}</span>
-                      <span className="m-row-meta block">{platformLabel(p.targets?.[0]?.platform || 'TIKTOK')} · {when(timeOf(p), false)}</span>
+                      <span className="m-row-meta block">{platformLabel(p.targets?.[0]?.platform || 'TIKTOK')}</span>
                     </span>
+                    <span className="m-time-pill m-num">{when(timeOf(p), false)}</span>
                   </li>
                 ))}
               </ul>
