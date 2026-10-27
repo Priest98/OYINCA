@@ -31,3 +31,7 @@ Do not import landing treatments into dashboard components. Glass, glow, oversiz
 - The approval section shows a real screenshot of the app (`public/landing-approval.webp`, captured from the Approval queue with sample data, labelled as such), not a typed mockup. Re-capture it when that screen changes.
 - No all-caps eyebrow over the hero and no decorative dots. The ledger is two ruled columns and the wide-screen steps an open numbered row, so not every block is a card.
 - The pricing stream fallback carries the real heading, so the first HTML a crawler receives never reads "Loading plans…".
+
+## Search landing pages (2026-10-27)
+
+`SeoLanding.tsx` renders the search pages from `seo-pages.ts` (`/tiktok-scheduler`, `/tiktok-caption-generator`, `/ai-social-media-manager`, `/tiktok-marketing-nigeria`): campaign hero with a breadcrumb, the four real steps (the only numbered sequence), plain sections on the alternating sculpted walls, a visible FAQ (also FAQPage data), links to the other guides, one Start free action. Each page carries WebPage, BreadcrumbList and FAQPage JSON-LD, its own canonical and social preview, and is listed in `sitemap.ts`, the footer and `public/llms.txt`. Claims must stay true of the product: no invented numbers, ratings or quotes, and no feature claim before it works in production. After deploying page changes, run `node scripts/indexnow.cjs` to notify Bing.

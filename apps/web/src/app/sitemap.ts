@@ -4,6 +4,11 @@ import type { MetadataRoute } from "next";
 const PAGES: { path: string; priority: number; changeFrequency: "weekly" | "monthly" | "yearly" }[] = [
   { path: "", priority: 1, changeFrequency: "weekly" },
   { path: "/register", priority: 0.8, changeFrequency: "monthly" },
+  // Search landing pages (components/landing/seo-pages.ts).
+  { path: "/tiktok-scheduler", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/tiktok-caption-generator", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/ai-social-media-manager", priority: 0.9, changeFrequency: "monthly" },
+  { path: "/tiktok-marketing-nigeria", priority: 0.8, changeFrequency: "monthly" },
   { path: "/early-access", priority: 0.5, changeFrequency: "monthly" },
   { path: "/founding-creators", priority: 0.5, changeFrequency: "monthly" },
   { path: "/privacy", priority: 0.3, changeFrequency: "yearly" },
@@ -11,9 +16,9 @@ const PAGES: { path: string; priority: number; changeFrequency: "weekly" | "mont
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date("2026-10-18");
+  const lastModified = new Date("2026-10-27");
   return PAGES.map(({ path, priority, changeFrequency }) => ({
-    url: `https://oyinca.com${path}`,
+    url: path ? `https://oyinca.com${path}` : "https://oyinca.com/",
     lastModified,
     changeFrequency,
     priority,

@@ -82,11 +82,20 @@ export const metadata: Metadata = {
 const jsonLd = [
   {
     '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Oyinca',
+    url: 'https://oyinca.com/',
+    description: DESCRIPTION,
+    publisher: { '@type': 'Organization', name: 'Oyinca', url: 'https://oyinca.com' },
+  },
+  {
+    '@context': 'https://schema.org',
     '@type': 'Organization',
     name: 'Oyinca',
     url: 'https://oyinca.com',
-    logo: 'https://oyinca.com/app-icon.jpg',
+    logo: 'https://oyinca.com/icon-512.png',
     email: 'hello@oyinca.com',
+    description: 'Oyinca makes an AI social media manager for TikTok.',
   },
   {
     '@context': 'https://schema.org',
@@ -94,8 +103,17 @@ const jsonLd = [
     name: 'Oyinca',
     url: 'https://oyinca.com',
     applicationCategory: 'BusinessApplication',
+    applicationSubCategory: 'Social media management',
     operatingSystem: 'Web',
     description: DESCRIPTION,
+    featureList: [
+      'AI TikTok captions written from the video',
+      '3 to 8 hashtags per post',
+      'Suggested posting times in your time zone',
+      'Approval before every post',
+      'Posting through the TikTok Content Posting API',
+      'Learns from your edits and post results',
+    ],
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: 'Free plan' },
   },
   {

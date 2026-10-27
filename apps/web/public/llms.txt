@@ -10,10 +10,24 @@
 - Posts to TikTok through the official TikTok Content Posting API, then reads post performance to improve the next draft.
 - Learns from the creator's edits (for example shorter captions or fewer emojis).
 
+## Key facts
+- Platform: TikTok only. Connects through TikTok's own permission screen and posts with the official TikTok Content Posting API.
+- Uploads: photos (JPEG, PNG, WebP, GIF) and videos (MP4, MOV, WebM) up to 64 MB, from a phone or computer.
+- Captions are written from the content of each upload, with 3 to 8 hashtags, in the brand's voice.
+- Posting times are planned in the creator's own time zone.
+- Nothing posts without approval. Failed posts show TikTok's reason in plain words, with Retry.
+- In Nigeria, prices show in Naira and checkout runs through Paystack.
+
 ## Plans
-- Free: one brand, every post approved by you. No card needed.
+- Free: one brand and one TikTok account, 20 posts and 30 AI generations a month, every post approved by you. No card needed.
 - Pro, Creator and Agency: more posts each month, optional Autopilot (Oyinca plans and schedules; TikTok posts still need the creator's one-tap approval), more brands and client workspaces.
 - Current prices: https://oyinca.com/#pricing
+
+## Guides
+- TikTok scheduler with AI captions: https://oyinca.com/tiktok-scheduler
+- AI TikTok caption and hashtag generator: https://oyinca.com/tiktok-caption-generator
+- AI social media manager for small businesses: https://oyinca.com/ai-social-media-manager
+- TikTok marketing tool for Nigerian businesses: https://oyinca.com/tiktok-marketing-nigeria
 
 ## Links
 - Home: https://oyinca.com

@@ -23,6 +23,10 @@ export default function Footer({ onHome = true }: { onHome?: boolean } = {}) {
               <li><a href={`${p}#control`}>Approval</a></li>
               <li><a href={`${p}#pricing`}>Pricing</a></li>
               <li><a href={`${p}#faq`}>FAQ</a></li>
+              <li><Link href="/tiktok-scheduler">TikTok scheduler</Link></li>
+              <li><Link href="/tiktok-caption-generator">Caption generator</Link></li>
+              <li><Link href="/ai-social-media-manager">AI social media manager</Link></li>
+              <li><Link href="/tiktok-marketing-nigeria">For Nigerian businesses</Link></li>
             </ul>
           </div>
           <div>
