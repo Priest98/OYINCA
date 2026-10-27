@@ -150,6 +150,13 @@ export class CronController {
     return this.engineJobsService.optimizeOneMedia(assetId);
   }
 
+  /** Separate long-running job (own function, 300 s): see MediaOptimizationService.fixTikTokVideo. */
+  @Post('fix-tiktok-video/:assetId')
+  async fixTikTokVideo(@Param('assetId') assetId: string, @Headers('authorization') authHeader?: string) {
+    this.assertAuthorized(authHeader);
+    return this.engineJobsService.fixTikTokVideo(assetId);
+  }
+
   // Phase 15/17 note: heartbeat staleness is checked FIRST, against the
   // *previous* run's heartbeat, before this run writes its own fresh one --
   // otherwise a heartbeat would always look fresh (this same call is about

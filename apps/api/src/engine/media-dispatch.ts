@@ -24,13 +24,17 @@ export class MediaDispatchError extends Error {
  * concurrent generations stay within the three configured Groq keys, and
  * optimization (sharp/ffmpeg, memory-heavy) is held to two.
  */
-const FLOW_CONTROL: Record<'process-media' | 'optimize-media', string> = {
+const FLOW_CONTROL: Record<MediaJobKind, string> = {
   'process-media': 'parallelism=3,rate=30,period=1m',
   'optimize-media': 'parallelism=2,rate=30,period=1m',
+  // Re-encoding is the heaviest job; one at a time.
+  'fix-tiktok-video': 'parallelism=1,rate=10,period=1m',
 };
 
+export type MediaJobKind = 'process-media' | 'optimize-media' | 'fix-tiktok-video';
+
 /** Dispatch is awaited; the MediaAsset row is the durable recovery record. */
-export async function dispatchMediaProcessing(assetId: string, kind: 'process-media' | 'optimize-media' = 'process-media'): Promise<void> {
+export async function dispatchMediaProcessing(assetId: string, kind: MediaJobKind = 'process-media'): Promise<void> {
   const token = process.env.QSTASH_TOKEN;
   const secret = process.env.CRON_SECRET;
   if (!token || !secret) throw new MediaDispatchError('Media worker dispatch is not configured (QSTASH_TOKEN/CRON_SECRET).');

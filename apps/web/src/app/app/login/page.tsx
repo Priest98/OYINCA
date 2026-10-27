@@ -1,5 +1,6 @@
 "use client";
 
+import { readPendingTikTokFinish } from '@/lib/tiktok-finish';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -30,7 +31,7 @@ export default function MobileLogin() {
       if (res.ok && data.user) {
         setSession(data.user, data.expiresAt);
         identify(email, { email }); capture('login', { email, surface: 'app' });
-        router.replace('/app/home');
+        router.replace(readPendingTikTokFinish() ? '/auth/tiktok/finish' : '/app/home');
         return;
       }
       if (typeof data.message === 'string' && data.message.includes('UNVERIFIED_EMAIL')) { router.push(`/verify-email?email=${encodeURIComponent(email)}`); return; }

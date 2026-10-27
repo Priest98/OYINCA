@@ -1,10 +1,10 @@
-import { Controller, Get, Post, Delete, Patch, Query, Body, Param, Req, Res, HttpStatus, UseGuards, ForbiddenException, NotFoundException, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Patch, Query, Body, Param, Req, Res, HttpStatus, UseGuards, ForbiddenException, NotFoundException, Logger, ServiceUnavailableException, BadRequestException } from '@nestjs/common';
 import { isGoogleDriveEnabled, GOOGLE_DRIVE_PAUSED_MESSAGE } from '../engine/google-drive-flag';
-import { OAuthService, UserFacingOAuthError } from './oauth.service';
+import { OAuthService, TikTokLinkNeedsSessionError, UserFacingOAuthError } from './oauth.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { getAppUrl } from '../common/app-url.util';
-import { UpdateGoogleFolderDto, RefreshAccountDto, RenameAccountDto } from './dto';
+import { UpdateGoogleFolderDto, RefreshAccountDto, RenameAccountDto, FinishTikTokLinkDto } from './dto';
 import { AUTH_COOKIE_NAME, OAUTH_NONCE_COOKIE_NAME, parseCookieHeader } from '../common/cookies.util';
 import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
 import { Throttle } from '@nestjs/throttler';
@@ -393,6 +393,12 @@ export class OAuthController {
         `${this.appUrl}/dashboard/integrations?success=true&platform=TikTok&account=${encodeURIComponent(result.handle)}`,
       );
     } catch (err: any) {
+      if (err instanceof TikTokLinkNeedsSessionError && !appChallenge) {
+        // Nothing was used yet: hand the code to the signed-in finish page.
+        // Referrer-Policy keeps the query on this origin; the code is single
+        // use and worthless without the client secret.
+        return res.redirect(`${this.appUrl}/auth/tiktok/finish?code=${encodeURIComponent(code)}&state=${encodeURIComponent(state || '')}`);
+      }
       this.logger.error(`TikTok callback failed: ${err?.message || err}`);
       const userFacing = err instanceof UserFacingOAuthError;
       this.logger.warn(JSON.stringify({ event: 'tiktok_auth_failed', provider: 'TIKTOK', errorCode: err?.status || 'callback_failed', reason: userFacing ? err.reason : 'internal' }));
@@ -401,6 +407,22 @@ export class OAuthController {
       const message = userFacing ? err.message : 'We could not connect your TikTok account. Please try again.';
       if (appChallenge) return res.redirect(appCallbackUrl({ error: message }));
       return res.redirect(`${this.appUrl}/dashboard/integrations?error=${encodeURIComponent(message)}`);
+    }
+  }
+
+  /** Finishes a TikTok connection whose callback landed in another browser (see TikTokLinkNeedsSessionError). */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard, SameOriginJsonGuard)
+  @Post('tiktok/finish')
+  async finishTikTokLink(@Req() req: any, @Body() body: FinishTikTokLinkDto) {
+    try {
+      const result = await this.oauthService.handleTikTokCallback(body.code, body.state, '', req.user.id);
+      return { success: true, platform: 'TikTok', account: String(result.handle || '') };
+    } catch (err: any) {
+      this.logger.warn(JSON.stringify({ event: 'tiktok_auth_failed', provider: 'TIKTOK', errorCode: err?.status || 'finish_failed', reason: err instanceof UserFacingOAuthError ? err.reason : 'internal', step: 'finish' }));
+      if (err instanceof UserFacingOAuthError || err instanceof TikTokLinkNeedsSessionError) throw err;
+      if (err?.status === 400 && /expired|already been used/.test(String(err?.message))) throw err;
+      throw new BadRequestException('We could not connect your TikTok account. Please try again.');
     }
   }
 

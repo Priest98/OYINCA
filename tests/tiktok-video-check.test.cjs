@@ -82,6 +82,88 @@ test('remote probe: fast-start files in one read; a server that ignores Range gi
   const noRange = await rangeServer(fixture('video-16fps.mp4'), { honourRange: false });
   try { assert.equal(await probeRemoteVideo(noRange.url), null); } finally { noRange.close(); }
   const engine = read('apps/api/src/engine/engine.service.ts');
-  assert.match(engine, /await probeRemoteVideo\(video\.blobUrl\)/);
+  assert.match(engine, /await probeRemoteVideo\(url\)/);
   assert.doesNotMatch(engine.slice(engine.indexOf('async function tiktokVideoProblemsForPost'), engine.indexOf('export interface MediaUploadedEvent')), /arrayBuffer\(\)/);
+});
+
+// Oyinca converts videos TikTok would refuse (26-27 Oct 2026: 16 fps phone exports).
+const { convertForTikTok, tiktokConversionHelps, findFfmpeg, resetFfmpegLookup } = require('../apps/api/src/media-optimization/tiktok-video-convert');
+
+test('conversion is offered only when it fixes what TikTok rejects', () => {
+  assert.equal(tiktokConversionHelps(probeVideo(fixture('video-16fps.mp4'))), true);
+  assert.equal(tiktokConversionHelps(probeVideo(fixture('video-30fps.mp4'))), false);
+  assert.equal(tiktokConversionHelps({ frameRate: 16, codec: 'avc1', durationSeconds: 900 }), false, 'too long for TikTok: converting would not help');
+  assert.equal(tiktokConversionHelps({ frameRate: null, codec: null, durationSeconds: null }), false, 'unknown never triggers');
+  assert.equal(tiktokConversionHelps(null), false);
+});
+
+test('a 16 fps video becomes a 30 fps H.264 copy TikTok accepts (real ffmpeg)', async (t) => {
+  resetFfmpegLookup();
+  if (!(await findFfmpeg())) return t.skip('ffmpeg-static binary not downloaded in this environment');
+  const out = await convertForTikTok(fixture('video-16fps.mp4'), { timeoutMs: 60_000 });
+  assert.ok(out, 'converted');
+  assert.equal(Math.round(out.facts.frameRate), 30);
+  assert.equal(out.facts.codec, 'avc1');
+  assert.deepEqual(tiktokVideoProblems(out.facts), []);
+});
+
+test('conversion fails safe: no ffmpeg, or a run that is killed, returns null', async () => {
+  assert.equal(await convertForTikTok(fixture('video-16fps.mp4'), { ffmpegPath: '/nonexistent/ffmpeg' }), null);
+  assert.equal(await convertForTikTok(Buffer.from('not a video'), { ffmpegPath: '/bin/false' }), null);
+});
+
+test('wiring: own 300 s function with the binary, approval queues it and says so, publishing prefers the copy', () => {
+  const route = read('apps/web/src/app/api/cron/fix-tiktok-video/[assetId]/route.ts');
+  assert.match(route, /export const maxDuration = 300;/);
+  assert.match(read('apps/web/next.config.ts'), /"\/api\/cron\/fix-tiktok-video\/\*\*\/\*": \["..\/..\/node_modules\/ffmpeg-static\/ffmpeg"\]/);
+  assert.match(read('package.json'), /node scripts\/ensure-ffmpeg\.cjs/);
+  const cron = read('apps/api/src/cron/cron.controller.ts');
+  const job = cron.slice(cron.indexOf("@Post('fix-tiktok-video/:assetId')"));
+  assert.match(job.slice(0, 300), /this\.assertAuthorized\(authHeader\)/, 'CRON_SECRET required');
+  const engine = read('apps/api/src/engine/engine.service.ts');
+  assert.match(engine, /dispatchMediaProcessing\(video\.id, 'fix-tiktok-video'\)/);
+  assert.match(engine, /return \[TIKTOK_CONVERTING_MESSAGE\]/);
+  assert.match(read('apps/api/src/queue/publishing.service.ts'), /optimized \|\| asset\.blobUrl!/);
+  const svc = read('apps/api/src/media-optimization/media-optimization.service.ts');
+  assert.match(svc, /\{ optimizationStage: 'DONE' \}/, 'never takes over a pending optimization pass');
+});
+
+test('fixTikTokVideo: claims after optimization, stores a 30 fps TikTok copy once, fails safe', async (t) => {
+  resetFfmpegLookup();
+  if (!(await findFfmpeg())) return t.skip('ffmpeg-static binary not downloaded in this environment');
+  require('reflect-metadata');
+  const { MediaOptimizationService } = require('../apps/api/src/media-optimization/media-optimization.service');
+  const s = await rangeServer(fixture('video-16fps.mp4'));
+  try {
+    const asset = { id: 'a1', brandId: 'b1', blobUrl: s.url, mimeType: 'video/mp4', optimizationStage: 'DONE', updatedAt: new Date() };
+    let row = { mediaAssetId: 'a1', platform: 'TIKTOK', passthrough: true, blobUrl: s.url };
+    const uploads = [];
+    const prisma = {
+      mediaAsset: {
+        findUnique: async () => ({ ...asset }),
+        updateMany: async ({ where, data }) => {
+          const ok = where.OR ? where.OR.some((c) => c.optimizationStage === asset.optimizationStage && (!c.updatedAt || asset.updatedAt < c.updatedAt.lt)) : asset.optimizationStage === where.optimizationStage;
+          if (!ok) return { count: 0 };
+          Object.assign(asset, data); return { count: 1 };
+        },
+      },
+      optimizedMediaAsset: {
+        findUnique: async () => row,
+        upsert: async ({ update }) => { row = { ...row, ...update }; return row; },
+      },
+    };
+    const storage = { uploadBuffer: async (buf, name, mime) => { uploads.push({ size: buf.length, name, mime }); return { url: 'https://blob.example/optimized-tiktok.mp4', size: buf.length, mimeType: mime }; } };
+    const svc = new MediaOptimizationService(prisma, storage, {}, {}, {});
+
+    asset.optimizationStage = 'PROCESSING';
+    assert.equal((await svc.fixTikTokVideo('a1')).status, 'skipped', 'waits for the optimization pass');
+    asset.optimizationStage = 'DONE';
+    const r = await svc.fixTikTokVideo('a1');
+    assert.equal(r.status, 'converted');
+    assert.equal(row.passthrough, false);
+    assert.equal(row.blobUrl, 'https://blob.example/optimized-tiktok.mp4');
+    assert.equal(asset.optimizationStage, 'DONE');
+    assert.equal(uploads.length, 1);
+    assert.equal((await svc.fixTikTokVideo('a1')).status, 'not_needed', 'never converts twice');
+  } finally { s.close(); }
 });

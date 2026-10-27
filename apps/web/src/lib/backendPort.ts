@@ -37,6 +37,12 @@ export async function getBackendPort(): Promise<number> {
     const { AppModule } = await import('../../../api/src/app.module');
 
     const server = express();
+    // Security checklist (SDL "don't leak server fingerprints", "no sensitive
+    // data in shared caches"): no Express banner, and API responses are
+    // private and never stored by a CDN or browser cache unless a handler
+    // says otherwise (the media proxy sets its own long-lived header).
+    server.disable('x-powered-by');
+    server.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
     // Trust the local proxy only on Vercel, whose edge overwrites forwarded IPs.
     if (process.env.VERCEL === '1') server.set('trust proxy', 'loopback');
 

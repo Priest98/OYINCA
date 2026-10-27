@@ -28,6 +28,20 @@ export class UserFacingOAuthError extends BadRequestException {
   }
 }
 
+/**
+ * A TikTok *connection* callback arrived in a browser that didn't start it
+ * (typically: TikTok's own app finished the consent and opened the callback
+ * in another browser or its in-app view). Nothing has been consumed or
+ * exchanged. The controller sends the browser to /auth/tiktok/finish, where
+ * the person finishes signed in as the account that started the request.
+ */
+export class TikTokLinkNeedsSessionError extends BadRequestException {
+  constructor() {
+    super('Finish connecting TikTok while signed in to Oyinca.');
+    this.name = 'TikTokLinkNeedsSessionError';
+  }
+}
+
 @Injectable()
 export class OAuthService {
   private readonly logger = new Logger(OAuthService.name);
@@ -678,7 +692,13 @@ export class OAuthService {
     return { url, state };
   }
 
-  async handleTikTokCallback(code: string, stateStr: string, nonce: string) {
+  /**
+   * `sessionUserId` is set only by the signed-in finish step
+   * (POST /oauth/tiktok/finish, JwtAuthGuard): for a LINK it replaces the
+   * browser nonce as the binding, because it proves the person finishing is
+   * the account that started the request. A LOGIN always needs the nonce.
+   */
+  async handleTikTokCallback(code: string, stateStr: string, nonce: string, sessionUserId: string | null = null) {
     const stateHash = this.hashOAuthState(stateStr || '');
     const transaction = await this.prisma.oAuthTransaction.findUnique({ where: { stateHash } });
     if (!transaction || transaction.provider !== 'TIKTOK' || transaction.consumedAt || transaction.expiresAt <= new Date()) {
@@ -691,8 +711,21 @@ export class OAuthService {
     // transaction is consumed or the code is exchanged; fails closed.
     const expectedNonce = Buffer.from(transaction.nonceHash || '', 'hex');
     const providedNonce = Buffer.from(nonce ? this.hashNonce(nonce) : '', 'hex');
-    if (expectedNonce.length === 0 || expectedNonce.length !== providedNonce.length || !crypto.timingSafeEqual(expectedNonce, providedNonce)) {
-      throw new UserFacingOAuthError('This TikTok request was started in a different browser. Please start again from Oyinca.', 'invalid_request');
+    const nonceMatches = expectedNonce.length > 0 && expectedNonce.length === providedNonce.length && crypto.timingSafeEqual(expectedNonce, providedNonce);
+    if (!nonceMatches) {
+      if (transaction.intent === 'LINK' && transaction.userId) {
+        // Another browser (TikTok's app often returns this way). Bind to the
+        // signed-in account instead: only the person who started this
+        // connection can finish it, so a forwarded authorize link can never
+        // attach someone else's TikTok to the sender's workspace.
+        if (!sessionUserId) throw new TikTokLinkNeedsSessionError();
+        if (sessionUserId !== transaction.userId) {
+          throw new UserFacingOAuthError('This TikTok connection was started from a different Oyinca account. Sign in to that account, or start again from this one.', 'invalid_request');
+        }
+        this.logger.log(JSON.stringify({ event: 'tiktok_link_bound_by_session', provider: 'TIKTOK', userId: sessionUserId }));
+      } else {
+        throw new UserFacingOAuthError('This TikTok request was started in a different browser. Please start again from Oyinca.', 'invalid_request');
+      }
     }
     const consumed = await this.prisma.oAuthTransaction.updateMany({
       where: { id: transaction.id, consumedAt: null }, data: { consumedAt: new Date() },

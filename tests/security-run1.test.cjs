@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 
-const { OAuthService, UserFacingOAuthError } = require('../apps/api/src/oauth/oauth.service');
+const { OAuthService, UserFacingOAuthError, TikTokLinkNeedsSessionError } = require('../apps/api/src/oauth/oauth.service');
 const { OAuthController } = require('../apps/api/src/oauth/oauth.controller');
 const { AuthService } = require('../apps/api/src/auth/auth.service');
 const { MarketingService } = require('../apps/api/src/marketing/marketing.service');
@@ -50,17 +50,32 @@ test('a TikTok callback from a different browser is rejected before the request 
   global.fetch = async (...a) => { fetchCalls.push(a); throw new Error('no network in tests'); };
   try {
     const { state } = await svc.getTikTokAuthUrl({ intent: 'LINK', userId: 'attacker', brandId: 'attacker-brand', nonce: 'attacker-browser' });
+    // A connection callback in another browser is parked for the signed-in
+    // finish step; the victim (signed in as themselves) can never finish
+    // the attacker's request.
     for (const nonce of ['', 'victim-browser-has-a-different-nonce']) {
-      await assert.rejects(svc.handleTikTokCallback('victim-code', state, nonce), (e) => e instanceof UserFacingOAuthError && /different browser/.test(e.message));
+      await assert.rejects(svc.handleTikTokCallback('victim-code', state, nonce), (e) => e instanceof TikTokLinkNeedsSessionError);
+      await assert.rejects(svc.handleTikTokCallback('victim-code', state, nonce, 'victim'), (e) => e instanceof UserFacingOAuthError && /different Oyinca account/.test(e.message));
     }
     assert.equal(calls.consumed, 0, 'the transaction is not consumed by a rejected callback');
     assert.equal(fetchCalls.length, 0, 'no token exchange happens');
+
+    // A sign-in (LOGIN) still needs the starting browser, session or not.
+    const login = await svc.getTikTokAuthUrl({ intent: 'LOGIN', nonce: 'login-browser' });
+    await assert.rejects(svc.handleTikTokCallback('c', login.state, '', 'someone'), (e) => e instanceof UserFacingOAuthError && /different browser/.test(e.message));
+    assert.equal(calls.consumed, 0);
 
     // The browser that started the flow gets past the binding (it then stops
     // at the missing client secret in this test, after consuming the request).
     delete process.env.TIKTOK_CLIENT_SECRET;
     await assert.rejects(svc.handleTikTokCallback('code', state, 'attacker-browser'), /credentials are not configured/);
     assert.equal(calls.consumed, 1);
+
+    // The account that started a connection can finish it from another
+    // browser while signed in (TikTok app hand-back).
+    const other = await svc.getTikTokAuthUrl({ intent: 'LINK', userId: 'owner', brandId: 'b', nonce: 'phone-browser' });
+    await assert.rejects(svc.handleTikTokCallback('code', other.state, '', 'owner'), /credentials are not configured/);
+    assert.equal(calls.consumed, 2, 'bound by the session, then used once');
   } finally {
     global.fetch = realFetch;
   }
@@ -261,4 +276,25 @@ test('login and verify-email accept only same-site JSON requests', () => {
   const controller = read('apps/api/src/auth/auth.controller.ts');
   assert.match(controller, /@UseGuards\(SameOriginJsonGuard\)\n  @Post\('login'\)/);
   assert.match(controller, /@UseGuards\(SameOriginJsonGuard\)\n  @Post\('verify-email'\)/);
+});
+
+test('TikTok finish step: signed-in, same-origin JSON, throttled; callback parks LINKs for it and keeps the app flow', () => {
+  const c = fs.readFileSync(path.join(__dirname, '../apps/api/src/oauth/oauth.controller.ts'), 'utf8');
+  const before = c.slice(c.indexOf("@Post('tiktok/finish')") - 220, c.indexOf("@Post('tiktok/finish')"));
+  assert.match(before, /@UseGuards\(JwtAuthGuard, SameOriginJsonGuard\)/);
+  assert.match(before, /@Throttle/);
+  assert.match(c, /handleTikTokCallback\(body\.code, body\.state, '', req\.user\.id\)/);
+  assert.match(c, /err instanceof TikTokLinkNeedsSessionError && !appChallenge/);
+  const page = fs.readFileSync(path.join(__dirname, '../apps/web/src/app/auth/tiktok/finish/page.tsx'), 'utf8');
+  assert.match(page, /window\.history\.replaceState\(null, '', '\/auth\/tiktok\/finish'\)/, 'the code leaves the address bar');
+  assert.match(fs.readFileSync(path.join(__dirname, '../apps/web/src/lib/tiktok-finish.ts'), 'utf8'), /TTL_MS = 10 \* 60 \* 1000/);
+});
+
+test('security headers: structural CSP on every page, no Express banner, API responses not cached', () => {
+  const cfg = fs.readFileSync(path.join(__dirname, '../apps/web/next.config.ts'), 'utf8');
+  assert.match(cfg, /frame-ancestors 'self'; base-uri 'self'; object-src 'none'/);
+  const port = fs.readFileSync(path.join(__dirname, '../apps/web/src/lib/backendPort.ts'), 'utf8');
+  assert.match(port, /server\.disable\('x-powered-by'\)/);
+  assert.match(port, /res\.setHeader\('Cache-Control', 'no-store'\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '../apps/api/src/media/media-proxy.controller.ts'), 'utf8'), /res\.setHeader\('Cache-Control', 'public, max-age=31536000, immutable'\)/, 'media proxy keeps its own caching');
 });

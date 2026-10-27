@@ -39,32 +39,52 @@ import {
   MemoryEntryType,
 } from '@prisma/client';
 import { probeRemoteVideo, tiktokVideoProblems } from '../media-optimization/video-probe';
+import { isTikTokConversionEnabled, tiktokConversionHelps } from '../media-optimization/tiktok-video-convert';
+import { dispatchMediaProcessing } from './media-dispatch';
 
-/** Per-asset results of the TikTok video check (a stored file never changes). */
+/** Results of the TikTok video check, per file URL (a stored file never changes). */
 const videoProblemCache = new Map<string, string[]>();
 const videoCheckLogger = new Logger('TikTokVideoCheck');
 
-/** Reads the post's single video (if any) and lists what TikTok would reject. Unknown never blocks. */
+export const TIKTOK_CONVERTING_MESSAGE = 'Oyinca is converting this video to 30 fps so TikTok accepts it. Approve it again in a minute or two.';
+
+/**
+ * Reads the post's single video (if any) and lists what TikTok would reject.
+ * A converted TikTok copy (fix-tiktok-video job) is checked instead of the
+ * original when there is one. When the original fails a check that
+ * conversion fixes, the job is queued and the creator is told to approve
+ * again shortly. Unknown never blocks.
+ */
 async function tiktokVideoProblemsForPost(prisma: PrismaService, postId: string): Promise<string[]> {
-  const media = await prisma.postMedia.findMany({ where: { postId }, include: { asset: { select: { id: true, mimeType: true, blobUrl: true } } } });
+  const media = await prisma.postMedia.findMany({ where: { postId }, include: { asset: { select: { id: true, mimeType: true, blobUrl: true, optimizationStage: true } } } });
   const video = media.length === 1 && media[0].asset?.mimeType?.startsWith('video/') ? media[0].asset : null;
   if (!video?.blobUrl) return [];
-  const cached = videoProblemCache.get(video.id);
-  if (cached) return cached;
+  const copy = await prisma.optimizedMediaAsset.findUnique({
+    where: { mediaAssetId_platform: { mediaAssetId: video.id, platform: 'TIKTOK' } },
+    select: { blobUrl: true, passthrough: true },
+  }).catch(() => null);
+  const url = copy && !copy.passthrough && copy.blobUrl ? copy.blobUrl : video.blobUrl;
+  const cached = videoProblemCache.get(url);
+  if (cached && (cached.length === 0 || url !== video.blobUrl)) return cached;
   try {
     // Reads only the file's header boxes (Range requests), never the whole video.
-    const facts = await probeRemoteVideo(video.blobUrl);
+    const facts = await probeRemoteVideo(url);
     if (!facts) return [];
     const problems = tiktokVideoProblems(facts);
+    if (problems.length && url === video.blobUrl && isTikTokConversionEnabled() && tiktokConversionHelps(facts) && video.optimizationStage !== 'CONVERT_FAILED') {
+      if (video.optimizationStage === 'DONE') {
+        void dispatchMediaProcessing(video.id, 'fix-tiktok-video').catch((err) => videoCheckLogger.warn(`Could not queue TikTok conversion for ${video.id}: ${err?.message || err}`));
+      }
+      return [TIKTOK_CONVERTING_MESSAGE];
+    }
     if (videoProblemCache.size > 200) videoProblemCache.clear();
-    videoProblemCache.set(video.id, problems);
+    videoProblemCache.set(url, problems);
     return problems;
   } catch (err: any) {
     videoCheckLogger.warn(`TikTok video check skipped for ${video.id}: ${err?.message || err}`);
     return [];
   }
 }
-
 
 export interface MediaUploadedEvent {
   mediaAssetId: string;

@@ -85,6 +85,10 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // Structural CSP only: no plugins, no <base> hijacking, no framing by
+  // other sites, no mixed content. Script and style sources stay open until
+  // a report-only rollout has listed every third party (see above).
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests" },
 ];
 
 const nextConfig: NextConfig = {
@@ -102,6 +106,9 @@ const nextConfig: NextConfig = {
   // tracing cannot follow. Ship the Linux x64 binaries (Vercel's runtime)
   // with every function that can reach the image pipeline.
   outputFileTracingIncludes: {
+    // The TikTok video conversion job alone carries the ffmpeg binary
+    // (fetched by scripts/ensure-ffmpeg.cjs), so other API functions stay small.
+    "/api/cron/fix-tiktok-video/**/*": ["../../node_modules/ffmpeg-static/ffmpeg"],
     // Keys are globs, so "[...path]" would be read as a character class.
     "/api/**/*": [
       "../../node_modules/sharp/**/*",

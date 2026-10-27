@@ -9,6 +9,8 @@ import { dispatchMediaProcessing } from './media-dispatch';
 import { MediaOptimizationService } from '../media-optimization/media-optimization.service';
 import { ConnectionStatus, ContentSource, MediaStatus, TargetStatus } from '@prisma/client';
 import { assertSupportedVideoSize } from '../media/analysis-limits';
+import { probeRemoteVideo } from '../media-optimization/video-probe';
+import { isTikTokConversionEnabled, tiktokConversionHelps } from '../media-optimization/tiktok-video-convert';
 
 /**
  * Google Drive sync — pulls new files from each brand's connected folder
@@ -133,11 +135,34 @@ export class EngineJobsService {
       const result = await this.mediaOptimizationService.optimizeForPlatforms(id, asset.brandId, [...new Set(accounts.map((a) => a.platform))]);
       if (result.some((item) => item.status === 'failed')) throw new Error('A derivative could not be prepared.');
       await this.prisma.mediaAsset.updateMany({ where: { id, optimizationAttempts: asset.optimizationAttempts + 1 }, data: { optimizationStage: 'DONE' } });
+      if (accounts.some((a) => a.platform === 'TIKTOK')) await this.queueTikTokConversionIfNeeded(id, asset.mimeType, asset.blobUrl);
       return { status: 'DONE' };
     } catch (error) {
       await this.prisma.mediaAsset.updateMany({ where: { id, optimizationAttempts: asset.optimizationAttempts + 1 }, data: { optimizationStage: 'FAILED' } });
       throw error;
     }
+  }
+
+  /**
+   * Reads only the video's header (Range requests) and, when TikTok would
+   * refuse it but a 30 fps conversion would fix that, queues the separate
+   * fix-tiktok-video job. Best effort: never fails the caller.
+   */
+  async queueTikTokConversionIfNeeded(id: string, mimeType: string | null, blobUrl: string | null): Promise<boolean> {
+    if (!isTikTokConversionEnabled() || !blobUrl || !mimeType?.startsWith('video/')) return false;
+    try {
+      if (!tiktokConversionHelps(await probeRemoteVideo(blobUrl))) return false;
+      await dispatchMediaProcessing(id, 'fix-tiktok-video');
+      return true;
+    } catch (error: any) {
+      this.logger.warn(`[${id}] Could not queue TikTok conversion: ${error?.message || error}`);
+      return false;
+    }
+  }
+
+  /** The fix-tiktok-video job (cron/fix-tiktok-video/:assetId). */
+  fixTikTokVideo(id: string) {
+    return this.mediaOptimizationService.fixTikTokVideo(id);
   }
 
   async recoverOptimizations() {

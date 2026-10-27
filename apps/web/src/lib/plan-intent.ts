@@ -35,6 +35,18 @@ export function clearSelectedPlan() {
   } catch {}
 }
 export function planDestination() {
+  // A TikTok connection approved in another browser is waiting for this
+  // sign-in (lib/tiktok-finish.ts; read inline so this module has no imports).
+  if (hasPendingTikTokFinish()) return "/auth/tiktok/finish";
   const plan = getSelectedPlan();
   return plan ? "/dashboard/settings?tab=billing&plan=" + plan : "/dashboard";
+}
+
+function hasPendingTikTokFinish(): boolean {
+  try {
+    const v = JSON.parse(localStorage.getItem("oyinca_tiktok_finish") || "null");
+    return !!(v && v.code && v.state && typeof v.at === "number" && Date.now() - v.at <= 10 * 60 * 1000);
+  } catch {
+    return false;
+  }
 }

@@ -4,6 +4,8 @@ import { StorageService } from '../storage/storage.service';
 import { OptimizerRegistryService } from './optimizers/optimizer-registry.service';
 import { ImageOptimizationEngine } from './engines/image-optimization.engine';
 import { VideoOptimizationEngine } from './engines/video-optimization.engine';
+import { probeVideo } from './video-probe';
+import { convertForTikTok, tiktokConversionHelps } from './tiktok-video-convert';
 
 // Bounds the whole optimize-for-every-connected-platform pass. Runs
 // concurrently with (not blocking, and not blocked by) Oyinca's
@@ -204,6 +206,61 @@ export class MediaOptimizationService {
 
     this.logger.log(`[${asset.id}] Optimized asset created: platform=${platform} kind=video canvas=${result.canvasApplied} passthrough=${result.passthrough} in ${Date.now() - stageStart}ms`);
     return { platform, status: 'optimized', canvasApplied: result.canvasApplied, passthrough: result.passthrough };
+  }
+
+  /**
+   * Background job (cron/fix-tiktok-video): when the original video is one
+   * TikTok would refuse (e.g. a 16 fps phone export), stores a 30 fps H.264
+   * copy as the asset's TikTok version, which publishing already prefers.
+   * Claimed through MediaAsset.optimizationStage (CONVERTING / DONE /
+   * CONVERT_FAILED) so overlapping deliveries never convert twice. Never
+   * throws: a failure leaves the original and the "export at 30 fps" advice.
+   */
+  async fixTikTokVideo(mediaAssetId: string): Promise<{ status: 'converted' | 'not_needed' | 'skipped' | 'failed'; reason?: string }> {
+    const asset = await this.prisma.mediaAsset.findUnique({ where: { id: mediaAssetId }, select: { id: true, brandId: true, blobUrl: true, mimeType: true, optimizationStage: true } });
+    if (!asset?.blobUrl || !asset.brandId || !asset.mimeType?.startsWith('video/')) return { status: 'skipped', reason: 'not a stored video' };
+    const existing = await this.prisma.optimizedMediaAsset.findUnique({ where: { mediaAssetId_platform: { mediaAssetId, platform: 'TIKTOK' } } });
+    if (existing && !existing.passthrough) return { status: 'not_needed', reason: 'already converted' };
+
+    const claim = await this.prisma.mediaAsset.updateMany({
+      where: { id: mediaAssetId, OR: [
+        // Only after the regular optimization pass has finished, so this
+        // never takes over (or marks done) a pass that is still pending.
+        { optimizationStage: 'DONE' },
+        { optimizationStage: 'CONVERTING', updatedAt: { lt: new Date(Date.now() - 6 * 60_000) } },
+      ] },
+      data: { optimizationStage: 'CONVERTING' },
+    });
+    if (!claim.count) return { status: 'skipped', reason: 'already converting or failed before' };
+    const finish = (stage: 'DONE' | 'CONVERT_FAILED') => this.prisma.mediaAsset.updateMany({ where: { id: mediaAssetId, optimizationStage: 'CONVERTING' }, data: { optimizationStage: stage } }).catch(() => {});
+
+    const started = Date.now();
+    try {
+      const res = await fetch(asset.blobUrl, { signal: AbortSignal.timeout(60_000) });
+      if (!res.ok) throw new Error(`download ${res.status}`);
+      const source = Buffer.from(await res.arrayBuffer());
+      if (!tiktokConversionHelps(probeVideo(source))) { await finish('DONE'); return { status: 'not_needed' }; }
+      const converted = await convertForTikTok(source);
+      if (!converted) { await finish('CONVERT_FAILED'); this.logger.warn(`[${mediaAssetId}] TikTok conversion failed or ffmpeg unavailable.`); return { status: 'failed', reason: 'conversion failed' }; }
+      const uploaded = await this.storage.uploadBuffer(converted.buffer, 'optimized-tiktok.mp4', 'video/mp4', asset.brandId);
+      const data = {
+        blobUrl: uploaded.url, width: converted.facts.width, height: converted.facts.height,
+        durationSeconds: converted.facts.durationSeconds, sizeBytes: uploaded.size, format: 'video/mp4',
+        canvasApplied: false, passthrough: false,
+      };
+      await this.prisma.optimizedMediaAsset.upsert({
+        where: { mediaAssetId_platform: { mediaAssetId, platform: 'TIKTOK' } },
+        create: { mediaAssetId, platform: 'TIKTOK', kind: 'video', croppedApplied: false, ...data },
+        update: data,
+      });
+      await finish('DONE');
+      this.logger.log(`[${mediaAssetId}] TikTok copy converted to ${Math.round(converted.facts.frameRate || 0)} fps in ${Date.now() - started}ms`);
+      return { status: 'converted' };
+    } catch (error: any) {
+      await finish('CONVERT_FAILED');
+      this.logger.warn(`[${mediaAssetId}] TikTok conversion error: ${error?.message || error}`);
+      return { status: 'failed', reason: 'error' };
+    }
   }
 
   /** Used by publishing to prefer an optimized, platform-specific version over the raw original. */
