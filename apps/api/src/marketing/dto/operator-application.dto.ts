@@ -1,9 +1,9 @@
 import { ArrayMaxSize, ArrayMinSize, Equals, IsArray, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 /**
- * Founding member application: business owners who run their own pages and
+ * Early access application: business owners who run their own pages and
  * people who run pages for clients (freelancers, small agencies). Option
- * lists mirror apps/web/src/components/marketing/FoundingMemberForm.tsx.
+ * lists mirror apps/web/src/components/marketing/EarlyAccessApplication.tsx.
  */
 export const MANAGES_FOR = ['My business', 'Clients', 'Both'] as const;
 export const ACCOUNT_BANDS = ['1', '2–3', '4–6', '7–10', '11+'] as const;
@@ -12,6 +12,10 @@ export const FEE_BANDS = ['Under ₦30k', '₦30k–₦50k', '₦50k–₦100k',
 export const APPROVAL_METHODS = ['WhatsApp', 'Email', 'Google Drive', 'Calls', 'They don’t'] as const;
 export const YES_MAYBE_NO = ['Yes', 'Maybe', 'No'] as const;
 export const PRICE_ANSWERS = ['Yes', 'Only if cheaper', 'No'] as const;
+// Selection: can they keep posting for the whole trial? (Content that only
+// exists as TikTok drafts can't be uploaded until it's saved to the device.)
+export const CONTENT_READINESS = ['30+ days ready', '14–29 days ready', 'Under 14 days, but I can create more', 'Not yet'] as const;
+export const CONTENT_LOCATION = ['On my phone or computer', 'Google Drive or cloud', 'Only in TikTok drafts', 'I create as I go'] as const;
 
 export class OperatorApplicationDto {
   @IsString() @MinLength(2) @MaxLength(120)
@@ -48,6 +52,12 @@ export class OperatorApplicationDto {
 
   @IsOptional() @IsIn(APPROVAL_METHODS as unknown as string[])
   approvalMethod?: string;
+
+  @IsIn(CONTENT_READINESS as unknown as string[])
+  contentReadiness!: string;
+
+  @IsIn(CONTENT_LOCATION as unknown as string[])
+  contentLocation!: string;
 
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(120, { each: true })
   timeSinks!: string[];

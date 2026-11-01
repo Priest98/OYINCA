@@ -124,7 +124,11 @@ export class MetricsService {
     private readonly publishing: PublishingService,
   ) {}
 
-  async syncTikTokMetrics(deadline = Date.now() + 40_000): Promise<MetricsSyncResult> {
+  /**
+   * Daily sweep across every connected TikTok account, or one brand's
+   * accounts when brandId is given (the Intelligence page's Refresh).
+   */
+  async syncTikTokMetrics(deadline = Date.now() + 40_000, brandId?: string): Promise<MetricsSyncResult> {
     const cutoff = new Date(Date.now() - TRACKING_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
     const trackableTargets = await this.prisma.postTarget.findMany({
@@ -133,6 +137,7 @@ export class MetricsService {
         status: { in: [TargetStatus.PUBLISHING, TargetStatus.PUBLISHED] },
         providerPostId: { not: null },
         post: {
+          ...(brandId ? { brandId } : {}),
           OR: [
             { publishedAt: { gte: cutoff } },
             // A newly submitted TikTok job deliberately has no publishedAt
@@ -162,7 +167,7 @@ export class MetricsService {
     // history imported and refreshed, even if it has never posted through
     // Oyinca. Accounts with tracked posts go first.
     const connected = await this.prisma.socialAccount.findMany({
-      where: { platform: Platform.TIKTOK, status: ConnectionStatus.CONNECTED, grantedScopes: { has: 'video.list' } },
+      where: { platform: Platform.TIKTOK, status: ConnectionStatus.CONNECTED, grantedScopes: { has: 'video.list' }, ...(brandId ? { brandId } : {}) },
       select: { id: true },
     });
     const accountIds = [...targetsByAccount.keys()];
@@ -339,11 +344,12 @@ export class MetricsService {
         const counts = { views: v.view_count ?? 0, likes: v.like_count ?? 0, comments: v.comment_count ?? 0, shares: v.share_count ?? 0 };
         const caption = (v.video_description || v.title || '').slice(0, CAPTION_MAX_CHARS) || null;
         const postedAt = v.create_time ? new Date(v.create_time * 1000) : null;
+        const durationSec = typeof v.duration === 'number' && v.duration > 0 ? Math.round(v.duration) : null;
         const postTargetId = providerIdToTarget.get(id)?.targetId;
         return this.prisma.platformVideo.upsert({
           where: { socialAccountId_platformVideoId: { socialAccountId: account.id, platformVideoId: id } },
-          create: { organizationId, brandId: account.brandId, socialAccountId: account.id, platform: account.platform, platformVideoId: id, caption, postedAt, ...counts, ...(postTargetId ? { postTargetId } : {}), lastSyncedAt: now },
-          update: { caption, postedAt, ...counts, ...(postTargetId ? { postTargetId } : {}), lastSyncedAt: now },
+          create: { organizationId, brandId: account.brandId, socialAccountId: account.id, platform: account.platform, platformVideoId: id, caption, postedAt, durationSec, ...counts, ...(postTargetId ? { postTargetId } : {}), lastSyncedAt: now },
+          update: { caption, postedAt, durationSec, ...counts, ...(postTargetId ? { postTargetId } : {}), lastSyncedAt: now },
         });
       }));
     }

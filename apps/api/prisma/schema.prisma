@@ -749,6 +749,7 @@ model PlatformVideo {
   postTargetId    String?
   caption         String?
   postedAt        DateTime?     @db.Timestamptz(6)
+  durationSec     Int?
   views           Int           @default(0)
   likes           Int           @default(0)
   comments        Int           @default(0)

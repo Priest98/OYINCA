@@ -1,0 +1,218 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowDownRight, ArrowUpRight, Download, Loader2, RefreshCw } from 'lucide-react';
+import { brandFetch } from '@/lib/api';
+import { errorText } from '@/lib/errors';
+import RetryPanel from '@/components/ui/RetryPanel';
+import { BarList, ChartCard, ColumnChart } from '@/components/charts/MiniCharts';
+
+/**
+ * What worked on the account, from every video it has posted on TikTok
+ * (including before Oyinca). Backed by GET /insights/history
+ * (apps/api/src/metrics/video-insights.ts); "Import" runs POST /insights/refresh.
+ */
+type Bucket = { key: string; label: string; count: number; medianViews: number; engagementRate: number; lift: number };
+type Factor = { key: string; label: string; buckets: Bucket[]; best: Bucket | null; worst: Bucket | null };
+type VideoCard = { id: string; caption: string; views: number; engagementRate: number; postedAt: string | null };
+type Sync = { connectedAccounts: number; historyComplete: boolean };
+type History =
+  | { locked: true; requiredPlan: 'PRO'; videoCount: number; sync: Sync }
+  | {
+      locked: false; videoCount: number; analysedCount: number; minRequired: number; hasEnoughData: boolean; timeZone: string;
+      firstPostedAt: string | null; lastPostedAt: string | null; medianViews: number; engagementRate: number;
+      trend: { month: string; videos: number; medianViews: number }[]; factors: Factor[]; findings: string[];
+      top: VideoCard[]; bottom: VideoCard[]; sync: Sync;
+    };
+
+const fmt = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(Math.round(n)));
+const pct = (r: number) => `${(r * 100).toFixed(r < 0.1 ? 1 : 0)}%`;
+const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+
+export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.ReactNode }) {
+  const [data, setData] = useState<History | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importNote, setImportNote] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      setData(await brandFetch<History>('/insights/history'));
+    } catch (e) {
+      setError(errorText(e) || 'Couldn’t load your video history.');
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const importNow = async () => {
+    setImporting(true);
+    setImportNote(null);
+    try {
+      const r = await brandFetch<{ videos: number; videosUpdated: number; historyComplete: boolean; accountErrors: number }>('/insights/refresh', { method: 'POST' });
+      setImportNote(
+        r.accountErrors && !r.videosUpdated
+          ? 'TikTok didn’t answer for one of your accounts. Try again in a few minutes, or reconnect it.'
+          : r.historyComplete
+            ? `Done. ${r.videos} videos on file.`
+            : `${r.videos} videos so far. Your account has more; press Import again to keep going.`,
+      );
+      await load();
+    } catch (e) {
+      setImportNote(errorText(e) || 'Import didn’t finish. Try again in a minute.');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  if (error) return <RetryPanel message={error} onRetry={load} />;
+  if (!data) return <div className="exec-card p-8 animate-pulse h-48" style={{ backgroundColor: 'var(--bg-surface-raised)' }} />;
+
+  const importButton = (
+    <button type="button" onClick={importNow} disabled={importing} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)] text-body-sm font-semibold">
+      {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : data.videoCount ? <RefreshCw className="h-4 w-4" /> : <Download className="h-4 w-4" />}
+      {importing ? 'Importing…' : data.videoCount ? 'Refresh numbers' : 'Import my past videos'}
+    </button>
+  );
+
+  if (data.sync.connectedAccounts === 0) {
+    return (
+      <div className="exec-card card-pad space-y-3">
+        <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Connect TikTok to see what works</h2>
+        <p className="text-body-sm max-w-xl" style={{ color: 'var(--text-secondary)' }}>
+          Oyinca reads the videos you’ve already posted, including ones from before you joined, and shows what got more views and what got fewer.
+        </p>
+        <Link href="/dashboard/settings?tab=connections" className="btn-primary-gradient inline-flex items-center min-h-[44px] px-4 rounded-[var(--radius-md)] text-body-sm font-semibold">Connect TikTok</Link>
+      </div>
+    );
+  }
+
+  if (data.locked) {
+    return (
+      <div className="space-y-3">
+        <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+          {data.videoCount ? `${data.videoCount} of your TikTok videos are ready to analyse.` : 'Your TikTok videos can be analysed on Pro.'}
+        </p>
+        {onLocked?.()}
+      </div>
+    );
+  }
+
+  const header = (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>What works on your TikTok</h2>
+        <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+          From {data.analysedCount} of your videos{data.firstPostedAt ? `, ${new Date(data.firstPostedAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} to now` : ''}. Videos under 2 days old are left out while their views settle.
+        </p>
+      </div>
+      {importButton}
+    </div>
+  );
+
+  if (!data.hasEnoughData) {
+    return (
+      <div className="space-y-4">
+        {header}
+        <div className="exec-card card-pad space-y-2">
+          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>{data.videoCount ? 'Almost there' : 'No videos imported yet'}</h3>
+          <p className="text-body-sm max-w-xl" style={{ color: 'var(--text-secondary)' }}>
+            {data.videoCount
+              ? `We need at least ${data.minRequired} videos older than 2 days to compare. ${data.analysedCount} so far.`
+              : 'Import your past videos and Oyinca will compare them by posting time, day, length, caption and hashtags.'}
+          </p>
+          {importNote && <p className="text-body-sm" role="status" style={{ color: 'var(--text-secondary)' }}>{importNote}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  const factor = (key: string) => data.factors.find((f) => f.key === key);
+  const chartFor = (f: Factor | undefined) =>
+    f ? (
+      <BarList
+        format={(v) => `${fmt(v)} views`}
+        data={f.buckets.map((b) => ({
+          label: `${b.label} (${b.count})`,
+          value: b.medianViews,
+          tone: f.best?.key === b.key ? 'good' : f.worst?.key === b.key ? 'bad' : 'neutral',
+          note: b.count >= 3 && b.lift > 0 ? `${b.lift >= 1 ? '+' : '−'}${Math.round(Math.abs(b.lift - 1) * 100)}%` : undefined,
+        }))}
+      />
+    ) : null;
+
+  return (
+    <div className="space-y-5">
+      {header}
+      {importNote && <p className="text-body-sm" role="status" style={{ color: 'var(--text-secondary)' }}>{importNote}</p>}
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="exec-card card-pad"><p className="text-caption">Typical views</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--text-primary)' }}>{fmt(data.medianViews)}</p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>Median per video</p></div>
+        <div className="exec-card card-pad"><p className="text-caption">Engagement rate</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--text-primary)' }}>{pct(data.engagementRate)}</p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>Likes, comments, shares ÷ views</p></div>
+        <div className="exec-card card-pad"><p className="text-caption">Best video</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--accent-success)' }}>{fmt(data.top[0]?.views ?? 0)}</p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>views</p></div>
+        <div className="exec-card card-pad"><p className="text-caption">Videos analysed</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--text-primary)' }}>{data.analysedCount}</p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>{data.sync.historyComplete ? 'Full history' : 'More still importing'}</p></div>
+      </div>
+
+      <section className="exec-card card-pad">
+        <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>What we found</h3>
+        {data.findings.length ? (
+          <ul className="mt-3 space-y-2.5">
+            {data.findings.map((t) => {
+              const up = t.includes('more views');
+              const Icon = up ? ArrowUpRight : ArrowDownRight;
+              return (
+                <li key={t} className="flex gap-2.5 text-body-sm" style={{ color: 'var(--text-primary)' }}>
+                  <Icon className="h-4 w-4 shrink-0 mt-0.5" style={{ color: up ? 'var(--accent-success)' : 'var(--accent-error)' }} aria-hidden="true" />
+                  <span>{t}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="mt-2 text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+            No clear winner yet: nothing is at least 20% above or below your typical views with 3 or more videos behind it. That usually means your content, not your timing, is what moves views.
+          </p>
+        )}
+      </section>
+
+      {data.trend.length > 1 && (
+        <ChartCard title="Typical views by month" subtitle="Median views of videos posted that month">
+          <ColumnChart label="Median views by month" format={fmt} data={data.trend.map((t) => ({ label: monthLabel(t.month), value: t.medianViews }))} />
+        </ChartCard>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <ChartCard title="Posting time" subtitle={`Median views · ${data.timeZone.replace('_', ' ')}`}>{chartFor(factor('time'))}</ChartCard>
+        <ChartCard title="Day of the week" subtitle="Median views">{chartFor(factor('day'))}</ChartCard>
+        {factor('length') && <ChartCard title="Video length" subtitle="Median views">{chartFor(factor('length'))}</ChartCard>}
+        <ChartCard title="How the caption opens" subtitle="Median views">{chartFor(factor('hook'))}</ChartCard>
+        <ChartCard title="Caption length" subtitle="Median views">{chartFor(factor('caption'))}</ChartCard>
+        <ChartCard title="Hashtags" subtitle="Median views">{chartFor(factor('hashtags'))}</ChartCard>
+      </div>
+      <p className="text-caption" style={{ color: 'var(--text-muted)' }}>
+        Green beats your typical views by 20% or more, red falls 20% or more below, each with at least 3 videos. The number in brackets is how many videos are in that group.
+      </p>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {([['Most views', data.top, 'var(--accent-success)'], ['Fewest views', data.bottom, 'var(--accent-error)']] as const).map(([title, videos, color]) => (
+          <ChartCard key={title} title={title}>
+            <ol className="space-y-2.5">
+              {videos.map((v) => (
+                <li key={v.id} className="flex items-start gap-3">
+                  <span className="text-body-sm font-semibold tabular-nums shrink-0 w-14 text-right" style={{ color }}>{fmt(v.views)}</span>
+                  <span className="min-w-0">
+                    <span className="block text-body-sm line-clamp-2" style={{ color: 'var(--text-primary)' }}>{v.caption || '(no caption)'}</span>
+                    <span className="block text-caption" style={{ color: 'var(--text-muted)' }}>
+                      {v.postedAt ? new Date(v.postedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''} · {pct(v.engagementRate)} engagement
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </ChartCard>
+        ))}
+      </div>
+    </div>
+  );
+}

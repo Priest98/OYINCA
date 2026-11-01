@@ -573,3 +573,57 @@
   background: var(--ls-paper) var(--panel-fill); border: 1px solid rgba(255, 255, 255, 0.6); box-shadow: var(--panel-sheen), var(--elevation-1); text-decoration: none;
 }
 .ls-seo-links a:hover { border-color: var(--card-hover-border); }
+
+/* ---- Early access application (one question per screen) ---- */
+.ea-page { min-height: 100dvh; display: flex; flex-direction: column; }
+.ea-header { position: fixed; top: 0; left: 0; right: 0; z-index: 5; padding: 18px var(--ls-gutter); pointer-events: none; }
+.ea-brand { pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.08em; font-size: 14px; color: var(--ls-ink); text-decoration: none; }
+.ea-page main { flex: 1; display: flex; }
+.ea-shell { position: relative; flex: 1; display: flex; flex-direction: column; }
+.ea-progress { position: fixed; top: 0; left: 0; right: 0; height: 4px; background: color-mix(in srgb, var(--ls-navy) 12%, transparent); z-index: 6; }
+.ea-progress span { display: block; height: 100%; background: var(--ls-navy); transition: width 0.35s ease; }
+.ea-screen { flex: 1; display: flex; align-items: center; justify-content: center; padding: 96px var(--ls-gutter) 112px; }
+.ea-body { width: 100%; max-width: 640px; }
+.ea-enter-up { animation: ea-up 0.38s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.ea-enter-down { animation: ea-down 0.38s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes ea-up { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+@keyframes ea-down { from { opacity: 0; transform: translateY(-28px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ea-enter-up, .ea-enter-down { animation: none; } .ea-progress span { transition: none; } }
+.ea-eyebrow { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ls-steel-text); }
+.ea-count { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--ls-steel-text); }
+.ea-title { margin: 0; font-family: var(--ls-display); font-weight: 500; font-size: clamp(24px, 4.2vw, 34px); line-height: 1.2; letter-spacing: -0.02em; color: var(--ls-ink); }
+.ea-title-xl { font-size: clamp(34px, 7vw, 56px); line-height: 1.05; }
+.ea-help { margin: 12px 0 0; font-size: 17px; line-height: 1.5; color: var(--ls-ink-2); }
+.ea-benefits { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 12px; }
+.ea-benefits li { display: flex; gap: 10px; align-items: baseline; font-size: 16px; line-height: 1.45; color: var(--ls-ink-2); }
+.ea-benefits li svg { flex: none; color: var(--ls-ready-text); transform: translateY(2px); }
+.ea-benefits strong { color: var(--ls-ink); font-weight: 600; }
+.ea-input { display: block; width: 100%; margin-top: 28px; padding: 10px 0; border: 0; border-bottom: 2px solid color-mix(in srgb, var(--ls-navy) 30%, transparent); background: transparent; font: inherit; font-size: clamp(20px, 3.4vw, 26px); color: var(--ls-ink); outline: none; border-radius: 0; }
+.ea-input::placeholder { color: color-mix(in srgb, var(--ls-ink-2) 55%, transparent); }
+.ea-input:focus { border-bottom-color: var(--ls-navy); }
+.ls .ea-input:focus-visible { outline: none; }
+.ea-textarea { resize: none; line-height: 1.4; }
+.ea-input-sm { font-size: 18px; margin-top: 20px; }
+.ea-options { margin-top: 24px; display: grid; gap: 10px; max-width: 460px; }
+.ea-option { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px 8px 8px; text-align: left; font: inherit; font-size: 17px; color: var(--ls-ink); background: color-mix(in srgb, var(--ls-navy) 5%, var(--ls-paper)); border: 1px solid color-mix(in srgb, var(--ls-navy) 25%, transparent); border-radius: 10px; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.ea-option:hover { background: color-mix(in srgb, var(--ls-navy) 11%, var(--ls-paper)); }
+.ea-option kbd { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; font: inherit; font-size: 12px; font-weight: 700; color: var(--ls-navy); background: var(--ls-paper); border: 1px solid color-mix(in srgb, var(--ls-navy) 35%, transparent); border-radius: 6px; }
+.ea-option span { flex: 1; }
+.ea-option[data-on="true"] { border-color: var(--ls-navy); background: color-mix(in srgb, var(--ls-navy) 14%, var(--ls-paper)); }
+.ea-option[data-on="true"] kbd { background: var(--ls-navy); color: var(--text-on-accent); border-color: var(--ls-navy); }
+.ea-option-check { color: var(--ls-navy); }
+.ea-consents { margin-top: 24px; display: grid; gap: 14px; }
+.ea-consent { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; line-height: 1.45; color: var(--ls-ink); cursor: pointer; }
+.ea-consent input { flex: none; width: 20px; height: 20px; margin-top: 3px; accent-color: var(--ls-navy); }
+.ea-consent a { color: var(--ls-steel-text); text-decoration: underline; }
+.ea-error { margin: 16px 0 0; display: inline-block; padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #8A2C1B; background: #FBE6E1; }
+.ea-actions { margin-top: 28px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.ea-actions .ls-btn { min-height: 48px; }
+.ea-actions .ls-btn:disabled { opacity: 0.6; cursor: progress; }
+.ea-hint { font-size: 13px; color: var(--ls-ink-2); display: inline-flex; align-items: center; gap: 4px; }
+@media (hover: none) { .ea-hint-keys, .ea-option kbd { display: none; } .ea-option { padding-left: 14px; } }
+.ea-nav { position: fixed; right: var(--ls-gutter); bottom: 20px; display: flex; gap: 2px; z-index: 5; border-radius: 10px; overflow: hidden; box-shadow: var(--elevation-1); }
+.ea-nav button { display: grid; place-items: center; width: 44px; height: 40px; border: 0; background: var(--ls-navy); color: var(--text-on-accent); cursor: pointer; }
+.ea-nav button:disabled { opacity: 0.4; cursor: default; }
+.ea-done-mark { display: inline-grid; place-items: center; width: 48px; height: 48px; margin-bottom: 20px; border-radius: 999px; color: #fff; background: var(--ls-ready-text); }
+.ea-screen[role="status"] .ls-btn { margin-top: 28px; }

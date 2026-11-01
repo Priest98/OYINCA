@@ -31,6 +31,12 @@
 - Models never decide authorization or execute side effects directly.
 - Avoid module cycles; use exported services and event boundaries already present.
 
+## Early access and video insights
+
+- The only public application is `POST /api/marketing/early-access/apply` (form at `/early-access`, one question per screen). The old waitlist (`POST /marketing/early-access`, referral status) and founding forms (`creators/apply`, `operators/apply`) are retired from the controller; their rows stay readable in the admin "Older forms" section. Each submission notifies the admin audience, which reaches Telegram. Score (out of 100) weighs content readiness most.
+- Admins accept in `/dashboard/admin/marketing` (`GET /marketing/admin/early-access-summary`, `PATCH /marketing/admin/creators/:id`). Accepting calls `grantEarlyAccessPro` (`src/billing/early-access-grant.ts`); email signup verification calls it too, so order doesn't matter. TikTok-only signups use a placeholder email and are not matched.
+- `PlatformVideo` holds every video on a connected TikTok account (with `durationSec`). `POST /brands/:id/insights/refresh` syncs one brand now and re-runs its learning pass; `GET /brands/:id/insights/history` (Pro) returns `analyzeVideoHistory` (`src/metrics/video-insights.ts`): median views by posting time, day, length, caption opening, caption length and hashtags, with findings only at 3+ videos and a 20% lift.
+
 ## Validation
 
 Run API TypeScript/build checks and relevant root tests. Database work also requires the Prisma context. Architecture changes require updating this file or a domain context.

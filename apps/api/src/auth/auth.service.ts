@@ -1,4 +1,5 @@
 import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, BadRequestException, Logger, ServiceUnavailableException, HttpException, HttpStatus } from '@nestjs/common';
+import { grantEarlyAccessPro } from '../billing/early-access-grant';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto, LoginDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, ResendVerificationDto } from './dto';
 import * as bcrypt from 'bcryptjs';
@@ -344,6 +345,10 @@ export class AuthService {
     try {
       const pendingUser = await this.activatePendingRegistration(this.hashOneTimeToken(dto.token), dto.password);
       if (pendingUser) {
+        // Accepted early access members land on Pro as soon as they sign up.
+        await grantEarlyAccessPro(this.prisma as any, pendingUser.email).catch((error: any) => {
+          this.logger.warn(`Early access grant check failed after signup (code=${error?.code || 'unknown'}).`);
+        });
         const welcome = welcomeEmail();
         try {
           await this.emailService.sendEmail(pendingUser.email, welcome.subject, welcome.html, welcome.text);

@@ -1,9 +1,10 @@
 import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
+import { grantEarlyAccessPro } from '../billing/early-access-grant';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../capabilities/notifications/notification.service';
 import { EarlyAccessSignupDto } from './dto/early-access-signup.dto';
 import { CreatorApplicationDto } from './dto/creator-application.dto';
-import { OperatorApplicationDto, priceAskedFor } from './dto/operator-application.dto';
+import { ACCOUNT_BANDS, CONTENT_LOCATION, CONTENT_READINESS, FEE_BANDS, MANAGES_FOR, OperatorApplicationDto, PRICE_ANSWERS, YES_MAYBE_NO, priceAskedFor } from './dto/operator-application.dto';
 import { AttributionEventDto } from './dto/attribution-event.dto';
 import * as crypto from 'crypto';
 
@@ -320,18 +321,24 @@ export class MarketingService {
    * they run them for clients, TikTok use (the platform Oyinca publishes to
    * today) and their commitment.
    */
+  /**
+   * Out of 100. Content readiness carries the most weight: a member who
+   * can't keep posting through the trial gives us no data.
+   */
   calculateOperatorScore(dto: OperatorApplicationDto): { score: number; breakdown: Record<string, number> } {
-    const accounts = ({ '1': 5, '2–3': 15, '4–6': 25, '7–10': 30, '11+': 30 } as Record<string, number>)[dto.clientsManaged] ?? 0;
-    const audience = dto.managesFor === 'My business' ? 8 : 15;
+    const accounts = ({ '1': 5, '2–3': 10, '4–6': 17, '7–10': 20, '11+': 20 } as Record<string, number>)[dto.clientsManaged] ?? 0;
+    const audience = dto.managesFor === 'My business' ? 6 : 10;
     const tiktok = dto.platforms.includes('TikTok') ? 10 : 0;
-    const connect = dto.willConnectThree === 'Yes' ? 15 : dto.willConnectThree === 'Maybe' ? 7 : 0;
-    const calls = dto.willJoinFeedbackCalls === 'Yes' ? 10 : dto.willJoinFeedbackCalls === 'Maybe' ? 5 : 0;
-    const price = dto.priceResponse === 'Yes' ? 20 : dto.priceResponse === 'Only if cheaper' ? 10 : 0;
-    const breakdown = { accounts, audience, tiktok, connect, calls, price };
+    const readiness = ({ '30+ days ready': 25, '14–29 days ready': 18, 'Under 14 days, but I can create more': 10 } as Record<string, number>)[dto.contentReadiness] ?? 0;
+    const location = ({ 'On my phone or computer': 5, 'Google Drive or cloud': 5, 'I create as I go': 3, 'Only in TikTok drafts': 1 } as Record<string, number>)[dto.contentLocation] ?? 0;
+    const connect = dto.willConnectThree === 'Yes' ? 10 : dto.willConnectThree === 'Maybe' ? 5 : 0;
+    const calls = dto.willJoinFeedbackCalls === 'Yes' ? 5 : dto.willJoinFeedbackCalls === 'Maybe' ? 2 : 0;
+    const price = dto.priceResponse === 'Yes' ? 15 : dto.priceResponse === 'Only if cheaper' ? 7 : 0;
+    const breakdown = { accounts, audience, tiktok, readiness, location, connect, calls, price };
     return { score: Object.values(breakdown).reduce((s, v) => s + v, 0), breakdown };
   }
 
-  async applyFoundingOperator(dto: OperatorApplicationDto) {
+  async applyEarlyAccess(dto: OperatorApplicationDto) {
     const forClients = dto.managesFor !== 'My business';
     if (forClients && !dto.feePerClient) throw new BadRequestException('Choose what you charge per client.');
 
@@ -348,13 +355,14 @@ export class MarketingService {
     const profile = {
       managesFor: dto.managesFor, accountsManaged: dto.clientsManaged, platforms: dto.platforms, businessTypes: dto.clientIndustries.trim(),
       feePerClient: forClients ? dto.feePerClient ?? null : null, approvalMethod: forClients ? dto.approvalMethod ?? null : null,
+      contentReadiness: dto.contentReadiness, contentLocation: dto.contentLocation,
       timeSinks: dto.timeSinks, biggestHeadache: dto.biggestHeadache.trim(),
       willConnectAccounts: dto.willConnectThree, willJoinFeedbackCalls: dto.willJoinFeedbackCalls,
       priceAsked, priceResponse: dto.priceResponse, priceComment: dto.priceComment?.trim() || null,
       consentAuthorised: true, consentData: true, consentedAt: new Date().toISOString(),
     };
 
-    // Every founding member is chosen by hand, so nothing is auto-accepted.
+    // Every early access member is chosen by hand, so nothing is auto-accepted.
     // Legacy columns carry readable summaries for the existing admin views.
     const application = await this.prisma.foundingCreatorApplication.create({
       data: {
@@ -391,17 +399,18 @@ export class MarketingService {
     });
 
     const message = [
-      'NEW FOUNDING MEMBER APPLICATION',
+      'NEW EARLY ACCESS APPLICATION',
       '',
       `Name: ${application.fullName}`,
       `WhatsApp: ${whatsapp}`,
       `Email: ${email}`,
       `Manages for: ${dto.managesFor} · ${dto.clientsManaged} accounts · ${dto.platforms.join(', ')}`,
       ...(forClients ? [`Fee per client: ${dto.feePerClient}`] : []),
+      `Content: ${dto.contentReadiness} · ${dto.contentLocation}`,
       `Connect accounts: ${dto.willConnectThree} · Calls: ${dto.willJoinFeedbackCalls} · ${priceAsked}: ${dto.priceResponse}`,
       `Score: ${score}/100 · ${location}`,
     ].join('\n');
-    this.notifications.notify({ event: 'marketing.creator_application', audience: 'admin', recipient: {}, title: 'New Founding Member Application', body: message }).catch(() => {});
+    this.notifications.notify({ event: 'marketing.creator_application', audience: 'admin', recipient: {}, title: 'New early access application', body: message }).catch(() => {});
 
     return {
       isExisting: false,
@@ -513,6 +522,67 @@ export class MarketingService {
     };
   }
 
+  /**
+   * Early access applications (business owners and page managers) for the
+   * admin dashboard: counts behind each chart plus the applicant list.
+   * The cohort is small (tens to hundreds), so it aggregates in memory.
+   */
+  async getEarlyAccessSummary(now = new Date()) {
+    const rows = await this.prisma.foundingCreatorApplication.findMany({
+      where: { applicantType: { in: ['BUSINESS', 'OPERATOR'] } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, fullName: true, email: true, whatsappNumber: true, country: true, status: true, internalScore: true, applicantType: true, operatorProfile: true, adminNotes: true, createdAt: true },
+    });
+    const count = (values: (string | null | undefined)[], order?: readonly string[]) => {
+      const m = new Map<string, number>();
+      for (const v of values) if (v) m.set(v, (m.get(v) ?? 0) + 1);
+      const list = [...m.entries()].map(([label, value]) => ({ label, value }));
+      return order ? list.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label)) : list.sort((a, b) => b.value - a.value);
+    };
+    const profiles = rows.map((r) => ((r.operatorProfile && typeof r.operatorProfile === 'object') ? r.operatorProfile : {}) as Record<string, any>);
+    const days: { label: string; value: number }[] = [];
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(now.getTime() - i * 86_400_000).toISOString().slice(0, 10);
+      days.push({ label: d, value: 0 });
+    }
+    for (const r of rows) {
+      const d = days.find((x) => x.label === r.createdAt.toISOString().slice(0, 10));
+      if (d) d.value += 1;
+    }
+    const scoreBand = (s: number) => (s >= 80 ? '80–100' : s >= 60 ? '60–79' : s >= 40 ? '40–59' : 'Under 40');
+    const emails = rows.map((r) => r.email);
+    const users = emails.length ? await this.prisma.user.findMany({ where: { email: { in: emails } }, select: { email: true } }) : [];
+    const registered = new Set(users.map((u) => u.email));
+
+    return {
+      total: rows.length,
+      thisWeek: rows.filter((r) => now.getTime() - r.createdAt.getTime() < 7 * 86_400_000).length,
+      byStatus: count(rows.map((r) => r.status)),
+      perDay: days,
+      managesFor: count(profiles.map((p) => p.managesFor), MANAGES_FOR),
+      accounts: count(profiles.map((p) => p.accountsManaged), ACCOUNT_BANDS),
+      platforms: count(profiles.flatMap((p) => (Array.isArray(p.platforms) ? p.platforms : []))),
+      contentReadiness: count(profiles.map((p) => p.contentReadiness), CONTENT_READINESS),
+      contentLocation: count(profiles.map((p) => p.contentLocation), CONTENT_LOCATION),
+      priceResponse: count(profiles.map((p) => p.priceResponse), PRICE_ANSWERS),
+      fees: count(profiles.map((p) => p.feePerClient), FEE_BANDS),
+      timeSinks: count(profiles.flatMap((p) => (Array.isArray(p.timeSinks) ? p.timeSinks : []))),
+      willConnect: count(profiles.map((p) => p.willConnectAccounts), YES_MAYBE_NO),
+      scores: count(rows.map((r) => scoreBand(r.internalScore ?? 0)), ['Under 40', '40–59', '60–79', '80–100']),
+      applicants: rows.map((r, i) => {
+        const p = profiles[i];
+        return {
+          id: r.id, fullName: r.fullName, email: r.email, whatsappNumber: r.whatsappNumber, location: r.country,
+          status: r.status, score: r.internalScore, applicantType: r.applicantType, createdAt: r.createdAt,
+          managesFor: p.managesFor ?? null, accounts: p.accountsManaged ?? null, platforms: p.platforms ?? [],
+          businessTypes: p.businessTypes ?? null, contentReadiness: p.contentReadiness ?? null, contentLocation: p.contentLocation ?? null,
+          priceResponse: p.priceResponse ?? null, priceComment: p.priceComment ?? null, biggestHeadache: p.biggestHeadache ?? null,
+          feePerClient: p.feePerClient ?? null, proUntil: p.proUntil ?? null, registered: registered.has(r.email), adminNotes: r.adminNotes,
+        };
+      }),
+    };
+  }
+
   async getAdminEarlyAccessList(search?: string, limit = 50, page = 1) {
     const where: any = {};
     if (search && search.trim().length > 0) {
@@ -555,12 +625,15 @@ export class MarketingService {
   }
 
   async updateCreatorStatus(id: string, status: string, cohortRole?: string, adminNotes?: string) {
+    if (!['CREATOR_REVIEW', 'ACCEPTED', 'REJECTED', 'WAITLISTED', 'EARLY_ACCESS'].includes(status)) {
+      throw new BadRequestException('Unknown status.');
+    }
     const existing = await this.prisma.foundingCreatorApplication.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Creator application not found');
     }
 
-    return this.prisma.foundingCreatorApplication.update({
+    const updated = await this.prisma.foundingCreatorApplication.update({
       where: { id },
       data: {
         status,
@@ -568,5 +641,9 @@ export class MarketingService {
         adminNotes: adminNotes || existing.adminNotes,
       },
     });
+    // Accepting someone who already has an account upgrades them now; anyone
+    // else is upgraded when they sign up with this email (AuthService).
+    const grant = status === 'ACCEPTED' ? await grantEarlyAccessPro(this.prisma as any, updated.email) : null;
+    return { ...updated, proGrant: grant };
   }
 }

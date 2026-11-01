@@ -1,9 +1,8 @@
 import { Controller, Post, Get, Patch, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { MarketingService } from './marketing.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlatformAdminGuard } from '../auth/platform-admin.guard';
-import { EarlyAccessSignupDto } from './dto/early-access-signup.dto';
-import { CreatorApplicationDto } from './dto/creator-application.dto';
 import { OperatorApplicationDto } from './dto/operator-application.dto';
 import { AttributionEventDto } from './dto/attribution-event.dto';
 
@@ -11,29 +10,22 @@ import { AttributionEventDto } from './dto/attribution-event.dto';
 export class MarketingController {
   constructor(private readonly marketingService: MarketingService) {}
 
-  @Post('early-access')
-  async registerEarlyAccess(@Body() dto: EarlyAccessSignupDto) {
-    return this.marketingService.registerEarlyAccess(dto);
-  }
-
-  @Get('early-access/:code')
-  async getEarlyAccessStatus(@Param('code') code: string) {
-    return this.marketingService.getEarlyAccessStatus(code);
-  }
-
-  @Post('creators/apply')
-  async applyFoundingCreator(@Body() dto: CreatorApplicationDto) {
-    return this.marketingService.applyFoundingCreator(dto);
-  }
-
-  @Post('operators/apply')
-  async applyFoundingOperator(@Body() dto: OperatorApplicationDto) {
-    return this.marketingService.applyFoundingOperator(dto);
+  /** The one public application form (/early-access). The older waitlist and founding forms are retired. */
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('early-access/apply')
+  async applyEarlyAccess(@Body() dto: OperatorApplicationDto) {
+    return this.marketingService.applyEarlyAccess(dto);
   }
 
   @Post('attribution')
   async recordAttributionEvent(@Body() dto: AttributionEventDto) {
     return this.marketingService.recordAttributionEvent(dto);
+  }
+
+  @UseGuards(JwtAuthGuard, PlatformAdminGuard)
+  @Get('admin/early-access-summary')
+  async getEarlyAccessSummary() {
+    return this.marketingService.getEarlyAccessSummary();
   }
 
   @UseGuards(JwtAuthGuard, PlatformAdminGuard)

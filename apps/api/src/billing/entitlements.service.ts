@@ -60,8 +60,18 @@ export class EntitlementsService {
   }
 
   /** The plan actually in effect right now -- a lapsed paid subscription (PAST_DUE past its grace window, CANCELLED, EXPIRED) falls back to FREE rather than silently keeping paid access. */
-  effectivePlan(subscription: { plan: PlanTier; status: SubscriptionStatus }): PlanTier {
+  effectivePlan(subscription: { plan: PlanTier; status: SubscriptionStatus; provider?: string | null; currentPeriodEnd?: Date | null }, now = new Date()): PlanTier {
     if (subscription.status === SubscriptionStatus.EXPIRED || subscription.status === SubscriptionStatus.CANCELLED) {
+      return PlanTier.FREE;
+    }
+    // A complimentary trial (no payment provider, e.g. an early access
+    // grant) ends on its own at currentPeriodEnd; nothing renews it.
+    if (
+      subscription.status === SubscriptionStatus.TRIALING &&
+      !subscription.provider &&
+      subscription.currentPeriodEnd &&
+      subscription.currentPeriodEnd.getTime() <= now.getTime()
+    ) {
       return PlanTier.FREE;
     }
     // PAST_DUE and TRIALING keep their plan's entitlements -- PAST_DUE gets

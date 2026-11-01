@@ -1,12 +1,6 @@
 import { redirect } from 'next/navigation';
 
-export default async function ReferralRedirectPage({
-  params,
-}: {
-  params: Promise<{ code: string }>;
-}) {
-  const { code } = await params;
-  const cleanCode = code ? encodeURIComponent(code.trim().toUpperCase()) : '';
-
-  redirect(`/early-access?ref=${cleanCode}`);
+/** Old referral links: the referral waitlist is retired, so they open the early access form. */
+export default function ReferralRedirectPage() {
+  redirect('/early-access');
 }

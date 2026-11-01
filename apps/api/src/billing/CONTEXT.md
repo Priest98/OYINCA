@@ -22,6 +22,10 @@ Billing owns plan definitions, regional prices, checkout/provider webhooks, subs
 - Reserve usage before costly work; release reservations after failed work where the existing flow requires it.
 - Do not silently change plan identifiers, limits, subscription enforcement, or provider association rules.
 
+## Complimentary trials
+
+An accepted early access applicant gets `PRO` / `TRIALING` with no provider and `currentPeriodEnd` 60 days out (`early-access-grant.ts`). Only Free, provider-less subscriptions are upgraded. `effectivePlan` treats a provider-less `TRIALING` subscription past `currentPeriodEnd` as Free, so the grant ends without a job.
+
 ## Validation
 
 Inspect billing controllers, provider tests in `tests/production-regressions.test.cjs`, landing plan-intent tests, and affected checkout UI. Major pricing changes require checking regional display and both payment providers.

@@ -9,6 +9,8 @@ import { Reveal } from '@/components/ui/Reveal';
 import { brandFetch } from '@/lib/api';
 import RetryPanel from '@/components/ui/RetryPanel';
 import { Gem, Layers, Tag, Clock3, TrendingDown, ArrowUpRight, Lock, MessageSquareText } from 'lucide-react';
+import { VideoHistoryInsights } from '@/components/intelligence/VideoHistoryInsights';
+import { RankingFactors } from '@/components/intelligence/RankingFactors';
 
 interface Pattern {
   label: string;
@@ -88,7 +90,7 @@ function LockedIntelligencePreview() {
           See what works on your account.
         </h2>
         <p className="text-body-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-          On Pro, Oyinca reads your published posts and shows your best format, topic and posting time, with one recommendation for what to make next.
+          On Pro, Oyinca reads every video you’ve posted on TikTok and shows what got more views and what got fewer: posting time, day, length, caption and hashtags.
         </p>
         <Link
           href="/dashboard/settings?tab=billing"
@@ -107,7 +109,7 @@ function GatheringData({ measuredCount = 0, minRequired }: { measuredCount?: num
     <div className="exec-card p-6 sm:p-8 space-y-3">
       <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Still gathering data</h2>
       <p className="text-body-sm max-w-lg" style={{ color: 'var(--text-secondary)' }}>
-        Insights unlock once {minRequired} published posts have performance data. {measuredCount} of {minRequired} so far.
+        This panel covers posts published through Oyinca. It fills in once {minRequired} of them have stats: {measuredCount} so far. Your full TikTok history is analysed above.
       </p>
       <div
         role="progressbar"
@@ -152,9 +154,15 @@ export default function IntelligencePage() {
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
         title="Oyinca Intelligence"
-        subtitle="Real patterns from your own published content: what's working, what isn't, and what to do next."
+        subtitle="What gets your videos more views, and what gets fewer, from everything you've posted."
         badge={<Gem className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />}
       />
+
+      <VideoHistoryInsights onLocked={() => <LockedIntelligencePreview />} />
+
+      <RankingFactors />
+
+      <h2 className="text-h3 pt-2" style={{ color: 'var(--text-primary)' }}>Posts published through Oyinca</h2>
 
       {loading ? (
         <div className="exec-card p-8 animate-pulse h-48" style={{ backgroundColor: 'var(--bg-surface-raised)' }} />
@@ -163,7 +171,7 @@ export default function IntelligencePage() {
       ) : !data ? (
         <div className="exec-card p-8 animate-pulse h-48" style={{ backgroundColor: 'var(--bg-surface-raised)' }} />
       ) : 'locked' in data ? (
-        <LockedIntelligencePreview />
+        <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>Available on Pro.</p>
       ) : !data.hasEnoughData ? (
         <GatheringData measuredCount={data.measuredCount} minRequired={data.minRequired || 5} />
       ) : (

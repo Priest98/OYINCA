@@ -138,6 +138,13 @@ export class LearningService {
     return { brandsProcessed, insightsWritten, ...(deferred ? { deferred } : {}) };
   }
 
+  /** One brand's learning pass now (after a manual history refresh). No brain yet means nothing to learn into. */
+  async runForBrandNow(brandId: string): Promise<number> {
+    const brain = await this.prisma.businessBrain.findUnique({ where: { brandId }, select: { id: true } });
+    if (!brain) return 0;
+    return this.runForBrand(brandId, brain.id);
+  }
+
   private async runForBrand(brandId: string, brainId: string): Promise<number> {
     const windowStart = new Date(Date.now() - PERFORMANCE_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 
