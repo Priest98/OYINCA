@@ -220,3 +220,37 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
   base.bottom = sorted.slice(-5).reverse().map(card);
   return base;
 }
+
+/**
+ * Before / since Oyinca. "Since" is everything posted after the account was
+ * connected to Oyinca, plus anything published through Oyinca; "before" is
+ * the rest. Accounts keep their first connection date across reconnects
+ * (SocialAccount is unique per platform account).
+ */
+export type VideoScope = 'all' | 'before' | 'since';
+export const parseScope = (v: unknown): VideoScope => (v === 'before' || v === 'since' ? v : 'all');
+
+export function isSinceOyinca(r: { postedAt: Date | null; postTargetId?: string | null; connectedAt?: Date | null }): boolean {
+  if (r.postTargetId) return true;
+  if (!r.postedAt || !r.connectedAt) return false;
+  return r.postedAt.getTime() >= r.connectedAt.getTime();
+}
+
+export function scopeVideos<T extends { postedAt: Date | null; postTargetId?: string | null; connectedAt?: Date | null }>(rows: T[], scope: VideoScope): T[] {
+  if (scope === 'all') return rows;
+  return rows.filter((r) => (scope === 'since' ? isSinceOyinca(r) : !isSinceOyinca(r)));
+}
+
+/** Typical views before and since Oyinca (videos older than 48 h only). */
+export function beforeAfter<T extends HistoryVideoRow & { postTargetId?: string | null; connectedAt?: Date | null }>(rows: T[], now = Date.now()) {
+  const settled = rows.filter((r) => r.postedAt && now - r.postedAt.getTime() >= SETTLE_MS);
+  const since = settled.filter((r) => isSinceOyinca(r));
+  const before = settled.filter((r) => !isSinceOyinca(r));
+  const b = median(before.map((r) => r.views));
+  const s = median(since.map((r) => r.views));
+  return {
+    before: { videos: before.length, medianViews: b, engagementRate: rate(before) },
+    since: { videos: since.length, medianViews: s, engagementRate: rate(since) },
+    change: before.length >= 3 && since.length >= 3 && b > 0 ? s / b - 1 : null,
+  };
+}

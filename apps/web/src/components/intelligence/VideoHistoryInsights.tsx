@@ -8,6 +8,7 @@ import { errorText } from '@/lib/errors';
 import RetryPanel from '@/components/ui/RetryPanel';
 import { BarList, ChartCard, ColumnChart } from '@/components/charts/MiniCharts';
 import { useAutoImport } from './WhatsWorkingCard';
+import { BeforeSinceCard, ScopeToggle, type Comparison, type VideoScope } from './ScopeToggle';
 
 /**
  * What worked on the account, from every video it has posted on TikTok
@@ -24,7 +25,7 @@ type History =
       locked: false; videoCount: number; analysedCount: number; minRequired: number; hasEnoughData: boolean; timeZone: string;
       firstPostedAt: string | null; lastPostedAt: string | null; medianViews: number; engagementRate: number;
       trend: { month: string; videos: number; medianViews: number }[]; factors: Factor[]; findings: string[];
-      top: VideoCard[]; bottom: VideoCard[]; sync: Sync;
+      top: VideoCard[]; bottom: VideoCard[]; sync: Sync; comparison?: Comparison;
     };
 
 const fmt = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(Math.round(n)));
@@ -36,15 +37,16 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importNote, setImportNote] = useState<string | null>(null);
+  const [scope, setScope] = useState<VideoScope>('all');
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setData(await brandFetch<History>('/insights/history'));
+      setData(await brandFetch<History>(`/insights/history?scope=${scope}`));
     } catch (e) {
       setError(errorText(e) || 'Couldn’t load your video history.');
     }
-  }, []);
+  }, [scope]);
   useEffect(() => { void load(); }, [load]);
   const autoImporting = useAutoImport(data, load);
 
@@ -106,10 +108,14 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
       <div>
         <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>What works on your TikTok</h2>
         <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-          From {data.analysedCount} of your videos{data.firstPostedAt ? `, ${new Date(data.firstPostedAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} to now` : ''}. Videos under 2 days old are left out while their views settle.
+          From {data.analysedCount} {scope === 'before' ? 'videos you posted before Oyinca' : scope === 'since' ? 'videos posted since you joined Oyinca' : 'of your videos'}{data.firstPostedAt ? `, ${new Date(data.firstPostedAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })} to now` : ''}. Videos under 2 days old are left out while their views settle.
         </p>
       </div>
       {importButton}
+      <div className="w-full flex flex-wrap items-center gap-3">
+        <ScopeToggle value={scope} onChange={setScope} />
+      </div>
+      {data.comparison && scope === 'all' && <div className="w-full"><BeforeSinceCard c={data.comparison} /></div>}
     </div>
   );
 
@@ -118,9 +124,9 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
       <div className="space-y-4">
         {header}
         <div className="exec-card card-pad space-y-2">
-          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>{data.videoCount ? 'Almost there' : 'No videos imported yet'}</h3>
+          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>{scope !== 'all' ? 'Not enough videos in this view yet' : data.videoCount ? 'Almost there' : 'No videos imported yet'}</h3>
           <p className="text-body-sm max-w-xl" style={{ color: 'var(--text-secondary)' }}>
-            {data.videoCount
+            {scope !== 'all' || data.videoCount
               ? `We need at least ${data.minRequired} videos older than 2 days to compare. ${data.analysedCount} so far.`
               : 'Import your past videos and Oyinca will compare them by posting time, day, length, caption and hashtags.'}
           </p>

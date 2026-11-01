@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
@@ -6,7 +6,7 @@ import { EntitlementsService } from '../billing/entitlements.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { MetricsService } from './metrics.service';
 import { LearningService } from './learning.service';
-import { analyzeVideoHistory } from './video-insights';
+import { analyzeVideoHistory, beforeAfter, parseScope, scopeVideos } from './video-insights';
 
 /**
  * What has worked on a brand's connected accounts, from every video they have
@@ -44,25 +44,27 @@ export class InsightsController {
   }
 
   @Get('history')
-  async history(@Param('brandId') brandId: string) {
+  async history(@Param('brandId') brandId: string, @Query('scope') scopeParam?: string) {
+    const scope = parseScope(scopeParam);
     const entitlements = await this.entitlements.getEntitlementsForBrand(brandId);
     const brand = await this.prisma.brand.findUniqueOrThrow({ where: { id: brandId }, select: { timezone: true } });
-    const rows = await this.prisma.platformVideo.findMany({
+    const videos = await this.prisma.platformVideo.findMany({
       where: { brandId },
-      select: { platformVideoId: true, caption: true, postedAt: true, durationSec: true, views: true, likes: true, comments: true, shares: true },
+      select: { platformVideoId: true, caption: true, postedAt: true, durationSec: true, views: true, likes: true, comments: true, shares: true, postTargetId: true, socialAccount: { select: { createdAt: true } } },
       orderBy: { postedAt: 'desc' },
       take: 2000,
     });
+    const all = videos.map(({ socialAccount, ...v }) => ({ ...v, connectedAt: socialAccount.createdAt }));
     const accounts = await this.prisma.socialAccount.findMany({
       where: { brandId, platform: 'TIKTOK', status: 'CONNECTED', grantedScopes: { has: 'video.list' } },
       select: { historyImportedAt: true },
     });
-    const analysis = analyzeVideoHistory(rows, brand.timezone);
+    const analysis = analyzeVideoHistory(scopeVideos(all, scope), brand.timezone);
     const sync = { connectedAccounts: accounts.length, historyComplete: accounts.length > 0 && accounts.every((a) => a.historyImportedAt) };
     if (entitlements.analyticsLevel !== 'advanced') {
       // Free plans see that their history is there, not the analysis.
-      return { locked: true as const, requiredPlan: 'PRO' as const, videoCount: analysis.videoCount, sync };
+      return { locked: true as const, requiredPlan: 'PRO' as const, videoCount: all.length, sync };
     }
-    return { locked: false as const, ...analysis, sync };
+    return { locked: false as const, scope, ...analysis, comparison: beforeAfter(all), sync };
   }
 }

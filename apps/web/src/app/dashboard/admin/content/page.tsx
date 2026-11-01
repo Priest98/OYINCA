@@ -7,6 +7,7 @@ import { errorText } from '@/lib/errors';
 import RetryPanel from '@/components/ui/RetryPanel';
 import Badge from '@/components/ui/Badge';
 import { BarList, ChartCard, ColumnChart } from '@/components/charts/MiniCharts';
+import { ScopeToggle, type Comparison, type VideoScope } from '@/components/intelligence/ScopeToggle';
 
 /**
  * Every user's TikTok video stats in one place (GET /admin/content-insights):
@@ -21,11 +22,12 @@ type Video = {
 type Bucket = { key: string; label: string; count: number; medianViews: number; lift: number };
 type Factor = { key: string; label: string; buckets: Bucket[]; best: Bucket | null; worst: Bucket | null };
 type Data = {
+  scope: VideoScope; oyincaEffect: { accountsCompared: number; medianChange: number | null };
   connectedAccounts: number; lastSyncedAt: string | null;
   totals: { accounts: number; videos: number; views: number; likes: number; comments: number; shares: number; engagementRate: number; viaOyinca: number };
   oyincaVsOther: { viaOyinca: { videos: number; index: number | null }; other: { videos: number; index: number | null } };
   patterns: { hasEnoughData: boolean; analysedCount: number; minRequired: number; timeZone: string; factors: Factor[]; findings: string[]; trend: { month: string; videos: number; medianViews: number }[] };
-  accounts: { socialAccountId: string; account: string; brand: string; videos: number; viaOyinca: number; totalViews: number; medianViews: number; engagementRate: number; lastPostedAt: string | null; best: Video | null }[];
+  accounts: { socialAccountId: string; account: string; brand: string; videos: number; viaOyinca: number; totalViews: number; medianViews: number; engagementRate: number; lastPostedAt: string | null; connectedAt: string | null; beforeAfter: Comparison; best: Video | null }[];
   topVideos: Video[]; bottomVideos: Video[]; recentVideos: Video[];
 };
 
@@ -90,11 +92,12 @@ export default function AdminContentPage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'top' | 'bottom' | 'recent'>('top');
+  const [scope, setScope] = useState<VideoScope>('all');
 
   const load = useCallback(async () => {
     setError(null);
-    try { setData(await apiFetch<Data>('/admin/content-insights')); } catch (e) { setError(errorText(e) || 'Couldn’t load content stats.'); }
-  }, []);
+    try { setData(await apiFetch<Data>(`/admin/content-insights?scope=${scope}`)); } catch (e) { setError(errorText(e) || 'Couldn’t load content stats.'); }
+  }, [scope]);
   useEffect(() => { void load(); }, [load]);
 
   if (error) return <RetryPanel message={error} onRetry={load} />;
@@ -120,6 +123,22 @@ export default function AdminContentPage() {
         </div>
         <button type="button" onClick={() => void load()} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)]"><RefreshCw className="w-4 h-4" /> Refresh</button>
       </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <ScopeToggle value={scope} onChange={setScope} />
+        <span className="text-caption" style={{ color: 'var(--text-muted)' }}>
+          {scope === 'before' ? 'Videos posted before each account joined Oyinca.' : scope === 'since' ? 'Videos posted after joining, plus everything published through Oyinca.' : 'All videos, before and since Oyinca.'}
+        </span>
+      </div>
+
+      <section className="exec-card card-pad">
+        <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>What Oyinca has done</h3>
+        <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+          {data.oyincaEffect.medianChange === null
+            ? 'Not enough data yet: an account needs 3+ videos before and 3+ since joining to compare.'
+            : `Across ${data.oyincaEffect.accountsCompared} account${data.oyincaEffect.accountsCompared === 1 ? '' : 's'} with enough videos, typical views are ${data.oyincaEffect.medianChange >= 0 ? 'up' : 'down'} ${Math.round(Math.abs(data.oyincaEffect.medianChange) * 100)}% since joining Oyinca (median of each account’s change).`}
+        </p>
+      </section>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="Accounts with videos" value={t.accounts} note={`${data.connectedAccounts} TikTok accounts connected`} />
@@ -176,7 +195,7 @@ export default function AdminContentPage() {
           <section className="exec-card card-pad">
             <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Accounts</h3>
             <div className="overflow-x-auto -mx-1 mt-3">
-              <table className="w-full text-body-sm min-w-[760px]">
+              <table className="w-full text-body-sm min-w-[880px]">
                 <thead>
                   <tr className="text-left text-caption" style={{ color: 'var(--text-muted)' }}>
                     <th className="py-2 px-1 font-medium">Account</th>
@@ -184,6 +203,7 @@ export default function AdminContentPage() {
                     <th className="py-2 px-1 font-medium text-right">Via Oyinca</th>
                     <th className="py-2 px-1 font-medium text-right">Total views</th>
                     <th className="py-2 px-1 font-medium text-right">Typical views</th>
+                    <th className="py-2 px-1 font-medium text-right">Before → since</th>
                     <th className="py-2 px-1 font-medium text-right">Eng.</th>
                     <th className="py-2 px-1 font-medium">Best video</th>
                     <th className="py-2 px-1 font-medium">Last post</th>
@@ -200,6 +220,14 @@ export default function AdminContentPage() {
                       <td className="py-2 px-1 text-right tabular-nums">{a.viaOyinca}</td>
                       <td className="py-2 px-1 text-right tabular-nums font-semibold" style={{ color: 'var(--text-primary)' }}>{fmt(a.totalViews)}</td>
                       <td className="py-2 px-1 text-right tabular-nums">{fmt(a.medianViews)}</td>
+                      <td className="py-2 px-1 text-right tabular-nums whitespace-nowrap">
+                        {a.beforeAfter.before.videos ? fmt(a.beforeAfter.before.medianViews) : '–'} → {a.beforeAfter.since.videos ? fmt(a.beforeAfter.since.medianViews) : '–'}
+                        {a.beforeAfter.change !== null && (
+                          <span className="ml-1.5 font-semibold" style={{ color: a.beforeAfter.change >= 0 ? 'var(--accent-success)' : 'var(--accent-error)' }}>
+                            {a.beforeAfter.change >= 0 ? '+' : '−'}{Math.round(Math.abs(a.beforeAfter.change) * 100)}%
+                          </span>
+                        )}
+                      </td>
                       <td className="py-2 px-1 text-right tabular-nums">{pct(a.engagementRate)}</td>
                       <td className="py-2 px-1 max-w-[260px]">
                         {a.best ? <span className="line-clamp-1" title={a.best.caption}>{fmt(a.best.views)} · {a.best.caption || '(no caption)'}</span> : '–'}

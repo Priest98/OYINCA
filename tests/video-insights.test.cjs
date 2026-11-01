@@ -81,8 +81,8 @@ test('posting time uses the brand time zone; a bad zone falls back to UTC', () =
 const { buildAdminContentInsights, accountHandle } = require('../apps/api/src/admin/content-insights');
 test('admin insights: per-account table, indexed patterns, Oyinca vs other', () => {
   const rows = [];
-  for (let i = 0; i < 6; i++) rows.push({ ...video(i, { views: i < 3 ? 200000 : 100000, durationSec: i < 3 ? 10 : 90 }), platformVideoId: 'big' + i, socialAccountId: 'big', postTargetId: i === 0 ? 't1' : null, brandName: 'Big Co', accountName: 'bigco' });
-  for (let i = 0; i < 6; i++) rows.push({ ...video(i, { views: i < 3 ? 200 : 100, durationSec: i < 3 ? 10 : 90 }), platformVideoId: 'small' + i, socialAccountId: 'small', postTargetId: null, brandName: 'Small Co', accountName: null });
+  for (let i = 0; i < 6; i++) rows.push({ ...video(i, { views: i < 3 ? 200000 : 100000, durationSec: i < 3 ? 10 : 90 }), platformVideoId: 'big' + i, socialAccountId: 'big', postTargetId: i === 0 ? 't1' : null, connectedAt: null, brandName: 'Big Co', accountName: 'bigco' });
+  for (let i = 0; i < 6; i++) rows.push({ ...video(i, { views: i < 3 ? 200 : 100, durationSec: i < 3 ? 10 : 90 }), platformVideoId: 'small' + i, socialAccountId: 'small', postTargetId: null, connectedAt: null, brandName: 'Small Co', accountName: null });
   const r = buildAdminContentInsights(rows, 'UTC', NOW);
   assert.equal(r.totals.accounts, 2);
   assert.equal(r.totals.videos, 12);
@@ -98,4 +98,26 @@ test('admin insights: per-account table, indexed patterns, Oyinca vs other', () 
   assert.equal(r.oyincaVsOther.viaOyinca.videos, 1);
   assert.equal(accountHandle('{"username":"amaka"}'), 'amaka');
   assert.equal(accountHandle('not json'), null);
+});
+
+const { scopeVideos, beforeAfter } = require('../apps/api/src/metrics/video-insights');
+test('before / since Oyinca: split at the connection date, Oyinca posts always count as since', () => {
+  const connectedAt = new Date(NOW - 20 * day);
+  const rows = [];
+  for (let i = 0; i < 4; i++) rows.push({ ...video(i, { postedAt: new Date(NOW - (30 + i) * day), views: 1000 }), connectedAt, postTargetId: null, socialAccountId: 'a', brandName: 'A', accountName: 'a' });
+  for (let i = 0; i < 4; i++) rows.push({ ...video(10 + i, { postedAt: new Date(NOW - (5 + i) * day), views: 1500 }), connectedAt, postTargetId: i === 0 ? 't' : null, socialAccountId: 'a', brandName: 'A', accountName: 'a' });
+  // A video dated before connecting but published through Oyinca still counts as since.
+  rows.push({ ...video(20, { postedAt: new Date(NOW - 25 * day), views: 1500 }), connectedAt, postTargetId: 't2', socialAccountId: 'a', brandName: 'A', accountName: 'a' });
+  assert.equal(scopeVideos(rows, 'before').length, 4);
+  assert.equal(scopeVideos(rows, 'since').length, 5);
+  assert.equal(scopeVideos(rows, 'all').length, 9);
+  const ba = beforeAfter(rows, NOW);
+  assert.equal(ba.before.medianViews, 1000);
+  assert.equal(ba.since.medianViews, 1500);
+  assert.equal(Math.round(ba.change * 100), 50);
+  const admin = buildAdminContentInsights(rows, 'UTC', NOW, 'since');
+  assert.equal(admin.totals.videos, 5);
+  assert.equal(admin.oyincaEffect.accountsCompared, 1);
+  assert.equal(Math.round(admin.oyincaEffect.medianChange * 100), 50);
+  assert.equal(admin.accounts[0].beforeAfter.before.videos, 4);
 });

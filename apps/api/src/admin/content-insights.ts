@@ -1,4 +1,4 @@
-import { analyzeVideoHistory, median, type HistoryVideoRow } from '../metrics/video-insights';
+import { analyzeVideoHistory, beforeAfter, median, scopeVideos, type HistoryVideoRow, type VideoScope } from '../metrics/video-insights';
 
 /**
  * Platform-wide view of every TikTok video Oyinca has pulled from users'
@@ -12,6 +12,7 @@ import { analyzeVideoHistory, median, type HistoryVideoRow } from '../metrics/vi
 export type AdminVideoRow = HistoryVideoRow & {
   socialAccountId: string;
   postTargetId: string | null;
+  connectedAt: Date | null;
   brandName: string;
   accountName: string | null;
 };
@@ -25,9 +26,12 @@ export function accountHandle(metadata: string | null | undefined): string | nul
   }
 }
 
-export function buildAdminContentInsights(rows: AdminVideoRow[], timeZone = 'Africa/Lagos', now = Date.now()) {
+export function buildAdminContentInsights(allRows: AdminVideoRow[], timeZone = 'Africa/Lagos', now = Date.now(), scope: VideoScope = 'all') {
+  const rows = scopeVideos(allRows, scope);
   const byAccount = new Map<string, AdminVideoRow[]>();
   for (const r of rows) byAccount.set(r.socialAccountId, [...(byAccount.get(r.socialAccountId) ?? []), r]);
+  const fullByAccount = new Map<string, AdminVideoRow[]>();
+  for (const r of allRows) fullByAccount.set(r.socialAccountId, [...(fullByAccount.get(r.socialAccountId) ?? []), r]);
 
   const engagement = (v: { views: number; likes: number; comments: number; shares: number }[]) => {
     const views = v.reduce((s, x) => s + x.views, 0);
@@ -61,6 +65,8 @@ export function buildAdminContentInsights(rows: AdminVideoRow[], timeZone = 'Afr
       medianViews: med,
       engagementRate: engagement(vids),
       lastPostedAt: dates.length ? new Date(Math.max(...dates)).toISOString() : null,
+      connectedAt: vids[0].connectedAt ? vids[0].connectedAt.toISOString() : null,
+      beforeAfter: beforeAfter(fullByAccount.get(id) ?? [], now),
       best: best ? card(best, med) : null,
     };
   }).sort((a, b) => b.totalViews - a.totalViews);
@@ -81,7 +87,12 @@ export function buildAdminContentInsights(rows: AdminVideoRow[], timeZone = 'Afr
   const sorted = [...rows].sort((a, b) => b.views - a.views);
   const recent = [...rows].sort((a, b) => (b.postedAt?.getTime() ?? 0) - (a.postedAt?.getTime() ?? 0));
 
+  // What Oyinca has done: per account, typical views since vs before, then
+  // the median of those changes (each account counts once).
+  const changes = [...fullByAccount.values()].map((v) => beforeAfter(v, now).change).filter((c): c is number => c !== null);
   return {
+    scope,
+    oyincaEffect: { accountsCompared: changes.length, medianChange: changes.length ? median(changes) : null },
     totals: {
       accounts: accounts.length,
       videos: rows.length,
