@@ -226,7 +226,9 @@ export class CronController {
     // brands to the next run instead of being killed mid-write.
     const deadline = Date.now() + 48_000;
     const { metrics, learning, brain } = await this.trackedRun('sync_post_metrics', async () => {
-      const metrics = await this.metricsService.syncTikTokMetrics();
+      // Metrics (including history import pages) stop early enough to leave
+      // the learning passes about a third of the budget.
+      const metrics = await this.metricsService.syncTikTokMetrics(deadline - 16_000);
       const learning = await this.learningService.runForAllBrands(Date.now() + Math.max(0, (deadline - Date.now()) / 2));
       const brain = await this.oyincaBrain.learnAllBrands('qstash_metrics_sync', deadline);
       return { metrics, learning, brain };

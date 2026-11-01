@@ -16,6 +16,83 @@ const MIN_POSTS_PER_PILLAR = 3;
 const MIN_PILLARS_TO_COMPARE = 2;
 const PERFORMANCE_WINDOW_DAYS = 90;
 
+// History insights (from PlatformVideo: every video on the account, including
+// ones posted before Oyinca). Same "no single viral post" rule: a time window
+// or weekday needs several videos, and must clearly beat the account's median.
+const HISTORY_MAX_VIDEOS = 500;
+const HISTORY_SETTLE_MS = 48 * 60 * 60 * 1000; // counts of very new videos are still moving
+const HISTORY_MIN_FOR_BASELINE = 5;
+const HISTORY_MIN_FOR_WINDOW = 12;
+const HISTORY_MIN_FOR_WEEKDAY = 14;
+const HISTORY_MIN_PER_BUCKET = 3;
+const HISTORY_LIFT = 1.2;
+const WINDOW_HOURS = 3;
+
+type HistoryVideo = { postedAt: Date | null; views: number; likes: number; comments: number; shares: number };
+
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const s = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+}
+
+function safeTimeZone(tz: string | null | undefined): string {
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz || 'UTC' }); return tz || 'UTC'; } catch { return 'UTC'; }
+}
+
+const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
+const pad = (h: number) => String(h % 24).padStart(2, '0');
+
+/**
+ * Pure summary of an account's video history: a typical-video baseline, and
+ * (when the evidence is strong enough) the posting window and weekday whose
+ * videos clearly beat that baseline. Every number is computed from the rows.
+ */
+export function summarizeVideoHistory(videos: HistoryVideo[], timeZone: string, now = Date.now()): { baseline?: string; bestWindow?: string; bestDay?: string } {
+  const tz = safeTimeZone(timeZone);
+  const settled = videos.filter((v) => v.postedAt && now - v.postedAt.getTime() >= HISTORY_SETTLE_MS);
+  const n = settled.length;
+  if (n < HISTORY_MIN_FOR_BASELINE) return {};
+  const overall = median(settled.map((v) => v.views));
+  const totalViews = settled.reduce((s, v) => s + v.views, 0);
+  const totalEngagement = settled.reduce((s, v) => s + v.likes + v.comments + v.shares, 0);
+  const rate = totalViews > 0 ? (totalEngagement / totalViews) * 100 : 0;
+  const out: { baseline?: string; bestWindow?: string; bestDay?: string } = {
+    baseline: `Across ${n} past TikTok videos, a typical video gets ${fmt(overall)} views, with ${rate.toFixed(1)}% engagement (likes, comments and shares per view).`,
+  };
+  if (overall <= 0) return out;
+
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23', weekday: 'long' });
+  const byWindow = new Map<number, number[]>();
+  const byDay = new Map<string, number[]>();
+  for (const v of settled) {
+    const p = parts.formatToParts(v.postedAt!);
+    const hour = Number(p.find((x) => x.type === 'hour')?.value ?? 0) % 24;
+    const day = p.find((x) => x.type === 'weekday')?.value ?? '';
+    const start = Math.floor(hour / WINDOW_HOURS) * WINDOW_HOURS;
+    byWindow.set(start, [...(byWindow.get(start) ?? []), v.views]);
+    if (day) byDay.set(day, [...(byDay.get(day) ?? []), v.views]);
+  }
+
+  const best = <K>(groups: Map<K, number[]>) => {
+    const eligible = [...groups.entries()].filter(([, views]) => views.length >= HISTORY_MIN_PER_BUCKET);
+    if (eligible.length < 2) return null;
+    const ranked = eligible.map(([key, views]) => ({ key, count: views.length, med: median(views) })).sort((a, b) => b.med - a.med);
+    return ranked[0].med >= overall * HISTORY_LIFT ? ranked[0] : null;
+  };
+
+  if (n >= HISTORY_MIN_FOR_WINDOW) {
+    const w = best(byWindow);
+    if (w) out.bestWindow = `Past TikTok videos posted between ${pad(w.key)}:00 and ${pad(w.key + WINDOW_HOURS)}:00 (${tz}) did best: a median of ${fmt(w.med)} views against ${fmt(overall)} overall (${w.count} of ${n} videos).`;
+  }
+  if (n >= HISTORY_MIN_FOR_WEEKDAY) {
+    const d = best(byDay);
+    if (d) out.bestDay = `Past TikTok videos posted on ${d.key} did best: a median of ${fmt(d.med)} views against ${fmt(overall)} overall (${d.count} of ${n} videos).`;
+  }
+  return out;
+}
+
 /**
  * The other half of the flywheel MetricsService started: PostPerformance
  * now has real data, but nothing was reading it back into strategy.
@@ -121,6 +198,8 @@ export class LearningService {
       }
     }
 
+    insightsWritten += await this.learnFromHistory(brandId, brainId);
+
     // Refresh the compact summary buildPromptContext reads from whatever
     // insights are currently active, not just what changed this run -- a
     // strong finding from a prior week shouldn't vanish just because this
@@ -129,6 +208,36 @@ export class LearningService {
     await this.prisma.businessBrain.update({ where: { id: brainId }, data: { lastLearnedAt: new Date() } });
 
     return insightsWritten;
+  }
+
+  /**
+   * Insights from the account's whole video history (PlatformVideo), so a
+   * brand that just connected an account with past posts is learned from at
+   * once. A finding that no longer holds is retired rather than left stale.
+   */
+  private async learnFromHistory(brandId: string, brainId: string): Promise<number> {
+    const [brand, videos] = await Promise.all([
+      this.prisma.brand.findUnique({ where: { id: brandId }, select: { timezone: true, amaiEngineConfig: { select: { timeZone: true } } } }),
+      this.prisma.platformVideo.findMany({
+        where: { brandId, platform: 'TIKTOK', postedAt: { not: null } },
+        orderBy: { postedAt: 'desc' },
+        take: HISTORY_MAX_VIDEOS,
+        select: { postedAt: true, views: true, likes: true, comments: true, shares: true },
+      }),
+    ]);
+    const tz = brand?.amaiEngineConfig?.timeZone && brand.amaiEngineConfig.timeZone !== 'UTC' ? brand.amaiEngineConfig.timeZone : brand?.timezone || 'UTC';
+    const summary = summarizeVideoHistory(videos, tz);
+    const findings: Array<[string, string | undefined]> = [
+      ['history_baseline', summary.baseline],
+      ['history_best_window', summary.bestWindow],
+      ['history_best_day', summary.bestDay],
+    ];
+    let written = 0;
+    for (const [key, value] of findings) {
+      if (value) { await this.writeInsight(brandId, brainId, key, value); written++; }
+      else await this.prisma.memoryEntry.updateMany({ where: { brainId, key, active: true }, data: { active: false } });
+    }
+    return written;
   }
 
   /** Supersedes any prior insight under the same key rather than piling up duplicates every week. */
@@ -143,7 +252,8 @@ export class LearningService {
     const active = await this.prisma.memoryEntry.findMany({
       where: { brainId, active: true, type: MemoryEntryType.PERFORMANCE_INSIGHT },
       orderBy: { createdAt: 'desc' },
-      take: 3,
+      // Pillar findings (up to 2) plus history findings (up to 3).
+      take: 5,
     });
     if (!active.length) return;
 

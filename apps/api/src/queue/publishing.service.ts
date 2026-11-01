@@ -11,6 +11,7 @@ import { Platform, TargetStatus, PostStatus, MediaStatus, EngineEventType, Conne
 import { decideAutopilot } from '../engine/autopilot-policy';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { getAppUrl } from '../common/app-url.util';
+import { readJsonPreservingLongIntegers } from '../common/json-bigint.util';
 import { deriveTikTokCapabilities } from '../oauth/tiktok-capabilities';
 import {
   decodeTikTokProviderId,
@@ -1214,7 +1215,10 @@ export class PublishingService {
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json; charset=UTF-8' },
       body: JSON.stringify({ publish_id: publishId }),
     });
-    const result = await response.json().catch(() => ({}));
+    // Parsed from text: the video id is a 19-digit JSON number, which a plain
+    // response.json() rounds to an id that matches no video (see
+    // parseJsonPreservingLongIntegers).
+    const result = await readJsonPreservingLongIntegers(response).catch(() => ({}));
     if (!response.ok || result.error?.code !== 'ok') throw new Error('TikTok publish status could not be checked.');
     const status = result.data?.status;
     if (status === 'FAILED') {

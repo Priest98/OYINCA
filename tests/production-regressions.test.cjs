@@ -369,7 +369,8 @@ test('TikTok job ID resolves to video ID before engagement matching', async (t) 
   let savedId;
   let snapshots;
   const prisma = {
-    socialAccount: { findUnique: async () => ({ platform: 'TIKTOK' }) },
+    // History already imported, so this exercises only the tracked-post path.
+    socialAccount: { findUnique: async () => ({ platform: 'TIKTOK', historyImportedAt: new Date() }) },
     postTarget: { update: async ({ data }) => { savedId = data.providerPostId; } },
     postPerformance: { createMany: async ({ data }) => { snapshots = data; } },
   };
@@ -380,7 +381,7 @@ test('TikTok job ID resolves to video ID before engagement matching', async (t) 
     applyTikTokPublishStatus: PublishingService.prototype.applyTikTokPublishStatus,
   });
   service.fetchTikTokVideoPage = async () => ({ videos: [{ id: '123456', view_count: 42 }], hasMore: false });
-  assert.equal(await service.syncOneAccount('account', new Map([['v_pub_job', { targetId: 'target', createdAt: new Date() }]])), 1);
+  assert.equal((await service.syncOneAccount('account', new Map([['v_pub_job', { targetId: 'target', createdAt: new Date() }]]), Date.now() + 30_000)).snapshots, 1);
   assert.equal(savedId, '123456');
   assert.equal(snapshots[0].views, 42);
   assert.equal(snapshots[0].postTargetId, 'target');
@@ -389,7 +390,7 @@ test('TikTok job ID resolves to video ID before engagement matching', async (t) 
 test('TikTok terminal failures and private publish completion leave no target stuck publishing', async (t) => {
   const calls = [];
   const prisma = {
-    socialAccount: { findUnique: async () => ({ platform: 'TIKTOK' }) },
+    socialAccount: { findUnique: async () => ({ platform: 'TIKTOK', historyImportedAt: new Date() }) },
     postPerformance: { createMany: async () => {} },
   };
   let status = 'FAILED';

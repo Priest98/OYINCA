@@ -161,6 +161,7 @@ model Organization {
   learnedInsights LearnedInsight[]
   learningRuns LearningRun[]
   contentAnalyses ContentAnalysis[]
+  platformVideos PlatformVideo[]
 }
 
 enum PlanTier {
@@ -380,6 +381,7 @@ model Brand {
   learningRuns         LearningRun[]
   contentAnalyses      ContentAnalysis[]
   kayoConversations    KayoConversation[]
+  platformVideos       PlatformVideo[]
 
   @@index([organizationId], map: "idx_brand_org")
 }
@@ -717,13 +719,49 @@ model SocialAccount {
   metadata          String?
   grantedScopes     String[]         @default([])
   status            ConnectionStatus @default(CONNECTED)
+  // Importing the account's existing videos (including ones posted before
+  // Oyinca) runs a few pages per daily metrics sync. The cursor is where the
+  // next run resumes; historyImportedAt is set once the oldest video is reached.
+  historyCursor     String?
+  historyImportedAt DateTime?        @db.Timestamptz(6)
   createdAt         DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
   postTargets       PostTarget[]
+  platformVideos    PlatformVideo[]
   brand             Brand            @relation(fields: [brandId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([platform, platformAccountId])
   @@index([brandId], map: "idx_social_account_brand")
+}
+
+/// Every video on a connected account as the platform lists it -- posts made
+/// through Oyinca and posts made before or outside it -- with its latest
+/// public counts. Raw analytics only; durable learnings derived from it live
+/// in MemoryEntry (see LearningService). postTargetId links videos Oyinca
+/// published, so the same post is not counted twice.
+model PlatformVideo {
+  id              String        @id @default(dbgenerated("(gen_random_uuid())::text"))
+  organizationId  String
+  brandId         String
+  socialAccountId String
+  platform        Platform
+  platformVideoId String
+  postTargetId    String?
+  caption         String?
+  postedAt        DateTime?     @db.Timestamptz(6)
+  views           Int           @default(0)
+  likes           Int           @default(0)
+  comments        Int           @default(0)
+  shares          Int           @default(0)
+  firstSeenAt     DateTime      @default(now()) @db.Timestamptz(6)
+  lastSyncedAt    DateTime      @default(now()) @db.Timestamptz(6)
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  brand           Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  socialAccount   SocialAccount @relation(fields: [socialAccountId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([socialAccountId, platformVideoId])
+  @@index([brandId, postedAt], map: "idx_platform_video_brand_posted")
+  @@index([organizationId], map: "idx_platform_video_org")
 }
 
 model MediaFolder {

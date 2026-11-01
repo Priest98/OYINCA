@@ -13,7 +13,8 @@
 - Identity: `PendingRegistration`, `User`, `AuthIdentity`, `OAuthTransaction`, `Organization`, `OrganizationMember`, `Brand`.
 - Brain: `BusinessBrain`, `MemoryEntry`, `ContentAnalysis`, `BrainEvent`, `LearnedInsight`, `InsightEvidence`, `LearningRun`, `BrainDecision`.
 - Workflow: `MediaAsset`, `OptimizedMediaAsset`, `Post`, `PostMedia`, `PostTarget`, `EngineEvent`, `AmaiEngineConfig`, `PlatformPostingSlot`.
-- Integrations/outcomes: `SocialAccount`, `PublishingLog`, `PostPerformance`, `PendingCommentReply`.
+- Integrations/outcomes: `SocialAccount`, `PublishingLog`, `PostPerformance`, `PlatformVideo`, `PendingCommentReply`.
+  `PostPerformance` holds dated snapshots for posts Oyinca published. `PlatformVideo` holds every video on a connected account (including ones posted before or outside Oyinca) with its latest counts; the daily metrics sync imports an account's back catalogue a few pages per run (`SocialAccount.historyCursor`, `historyImportedAt`), and `LearningService` turns it into history insights in `MemoryEntry`. TikTok video ids are 19-digit numbers: parse them with `parseJsonPreservingLongIntegers`, never plain `JSON.parse`/`response.json()`.
 - Commercial/admin: `Subscription`, `PlanPrice`, `UsageRecord`, `BillingWebhookEvent`, `AuditLog`, error and health models.
 
 ## Invariants
