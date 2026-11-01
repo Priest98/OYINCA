@@ -11,7 +11,7 @@ const PAGES: { path: string; priority: number; changeFrequency: "weekly" | "mont
   { path: "/tiktok-marketing-nigeria", priority: 0.8, changeFrequency: "monthly" },
   { path: "/early-access", priority: 0.5, changeFrequency: "monthly" },
   { path: "/founding-creators", priority: 0.5, changeFrequency: "monthly" },
-  { path: "/founding-operators", priority: 0.6, changeFrequency: "monthly" },
+  { path: "/founding", priority: 0.6, changeFrequency: "monthly" },
   { path: "/privacy", priority: 0.3, changeFrequency: "yearly" },
   { path: "/terms", priority: 0.3, changeFrequency: "yearly" },
 ];

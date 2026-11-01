@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../capabilities/notifications/notification.service';
 import { EarlyAccessSignupDto } from './dto/early-access-signup.dto';
 import { CreatorApplicationDto } from './dto/creator-application.dto';
-import { OperatorApplicationDto } from './dto/operator-application.dto';
+import { OperatorApplicationDto, priceAskedFor } from './dto/operator-application.dto';
 import { AttributionEventDto } from './dto/attribution-event.dto';
 import * as crypto from 'crypto';
 
@@ -312,69 +312,72 @@ export class MarketingService {
   }
 
   // ==========================================
-  // FOUNDING OPERATOR PROGRAM
+  // FOUNDING MEMBER PROGRAM (business owners and client managers)
   // ==========================================
 
   /**
-   * Deterministic fit score out of 100 for a founding operator: how many
-   * client accounts they run, whether they run them as a business, TikTok
-   * use (the platform Oyinca publishes to today) and their commitment.
+   * Deterministic fit score out of 100: how many accounts they run, whether
+   * they run them for clients, TikTok use (the platform Oyinca publishes to
+   * today) and their commitment.
    */
   calculateOperatorScore(dto: OperatorApplicationDto): { score: number; breakdown: Record<string, number> } {
-    const clients = ({ '1': 5, '2–3': 15, '4–6': 25, '7–10': 30, '11+': 30 } as Record<string, number>)[dto.clientsManaged] ?? 0;
-    const role = dto.role.startsWith('Freelance') || dto.role.startsWith('Agency') ? 15 : dto.role === 'In-house marketer' ? 8 : 4;
+    const accounts = ({ '1': 5, '2–3': 15, '4–6': 25, '7–10': 30, '11+': 30 } as Record<string, number>)[dto.clientsManaged] ?? 0;
+    const audience = dto.managesFor === 'My business' ? 8 : 15;
     const tiktok = dto.platforms.includes('TikTok') ? 10 : 0;
     const connect = dto.willConnectThree === 'Yes' ? 15 : dto.willConnectThree === 'Maybe' ? 7 : 0;
     const calls = dto.willJoinFeedbackCalls === 'Yes' ? 10 : dto.willJoinFeedbackCalls === 'Maybe' ? 5 : 0;
-    const price = dto.priceResponse === 'Yes, that works' ? 20 : dto.priceResponse === 'Only at a lower price' ? 10 : 0;
-    const breakdown = { clients, role, tiktok, connect, calls, price };
+    const price = dto.priceResponse === 'Yes' ? 20 : dto.priceResponse === 'Only if cheaper' ? 10 : 0;
+    const breakdown = { accounts, audience, tiktok, connect, calls, price };
     return { score: Object.values(breakdown).reduce((s, v) => s + v, 0), breakdown };
   }
 
   async applyFoundingOperator(dto: OperatorApplicationDto) {
+    const forClients = dto.managesFor !== 'My business';
+    if (forClients && !dto.feePerClient) throw new BadRequestException('Choose what you charge per client.');
+
     const email = dto.email.toLowerCase().trim();
     const existing = await this.prisma.foundingCreatorApplication.findUnique({ where: { email } });
     if (existing) {
-      return { isExisting: true, message: 'We already have an application from this email. We’ll be in touch on WhatsApp.' };
+      return { isExisting: true, message: 'We already have your application. We’ll message you on WhatsApp.' };
     }
 
     const { score, breakdown } = this.calculateOperatorScore(dto);
     const location = [dto.city?.trim(), dto.country.trim()].filter(Boolean).join(', ');
     const whatsapp = dto.whatsappNumber.replace(/[^\d+]/g, '');
+    const priceAsked = priceAskedFor(dto.managesFor);
     const profile = {
-      role: dto.role, clientsManaged: dto.clientsManaged, platforms: dto.platforms, clientIndustries: dto.clientIndustries.trim(),
-      feePerClient: dto.feePerClient, currentTools: dto.currentTools?.trim() || null, portfolioLink: dto.portfolioLink?.trim() || null,
-      timeSinks: dto.timeSinks, approvalMethod: dto.approvalMethod, reportingMethod: dto.reportingMethod,
-      biggestHeadache: dto.biggestHeadache.trim(), willConnectThree: dto.willConnectThree, willJoinFeedbackCalls: dto.willJoinFeedbackCalls,
-      priceResponse: dto.priceResponse, priceComment: dto.priceComment?.trim() || null,
+      managesFor: dto.managesFor, accountsManaged: dto.clientsManaged, platforms: dto.platforms, businessTypes: dto.clientIndustries.trim(),
+      feePerClient: forClients ? dto.feePerClient ?? null : null, approvalMethod: forClients ? dto.approvalMethod ?? null : null,
+      timeSinks: dto.timeSinks, biggestHeadache: dto.biggestHeadache.trim(),
+      willConnectAccounts: dto.willConnectThree, willJoinFeedbackCalls: dto.willJoinFeedbackCalls,
+      priceAsked, priceResponse: dto.priceResponse, priceComment: dto.priceComment?.trim() || null,
       consentAuthorised: true, consentData: true, consentedAt: new Date().toISOString(),
     };
 
-    // Every founding operator is chosen by hand, so nothing is auto-accepted.
+    // Every founding member is chosen by hand, so nothing is auto-accepted.
     // Legacy columns carry readable summaries for the existing admin views.
     const application = await this.prisma.foundingCreatorApplication.create({
       data: {
-        applicantType: 'OPERATOR',
+        applicantType: forClients ? 'OPERATOR' : 'BUSINESS',
         fullName: dto.fullName.trim(),
         email,
         whatsappNumber: whatsapp,
         country: location || dto.country,
         preferredContact: 'WhatsApp',
         tiktokUsername: '',
-        tiktokProfileUrl: profile.portfolioLink || '',
-        followerRange: `${dto.clientsManaged} client accounts`,
-        averageViews: dto.feePerClient,
+        tiktokProfileUrl: '',
+        followerRange: `${dto.clientsManaged} accounts`,
+        averageViews: profile.feePerClient,
         postingFrequency: dto.platforms.join(', '),
-        niche: profile.clientIndustries,
+        niche: profile.businessTypes,
         accountsManagedCount: parseInt(dto.clientsManaged, 10) || 1,
         sampleVideoUrls: [],
-        currentWorkflow: `Approvals: ${dto.approvalMethod}. Reporting: ${dto.reportingMethod}.`,
+        currentWorkflow: profile.approvalMethod ? `Client approvals: ${profile.approvalMethod}` : 'N/A',
         timeConsumingPart: dto.timeSinks.join(', '),
         videosPerWeek: 1,
-        usesExistingTools: profile.currentTools,
-        whyJoin: dto.role,
+        whyJoin: `Manages for: ${dto.managesFor}`,
         biggestProblem: profile.biggestHeadache,
-        workflowToRemove: `Price at ₦12,000 per client: ${dto.priceResponse}${profile.priceComment ? ` (${profile.priceComment})` : ''}`,
+        workflowToRemove: `Price (${priceAsked}): ${dto.priceResponse}${profile.priceComment ? ` (${profile.priceComment})` : ''}`,
         willingToTest7Days: dto.willConnectThree,
         willingAutopilotChallenge: dto.willJoinFeedbackCalls,
         internalScore: score,
@@ -388,18 +391,17 @@ export class MarketingService {
     });
 
     const message = [
-      'NEW FOUNDING OPERATOR APPLICATION',
+      'NEW FOUNDING MEMBER APPLICATION',
       '',
       `Name: ${application.fullName}`,
       `WhatsApp: ${whatsapp}`,
       `Email: ${email}`,
-      `Role: ${dto.role}`,
-      `Clients: ${dto.clientsManaged} · Platforms: ${dto.platforms.join(', ')}`,
-      `Fee per client: ${dto.feePerClient}`,
-      `Connect 3 accounts: ${dto.willConnectThree} · Calls: ${dto.willJoinFeedbackCalls} · ₦12k price: ${dto.priceResponse}`,
+      `Manages for: ${dto.managesFor} · ${dto.clientsManaged} accounts · ${dto.platforms.join(', ')}`,
+      ...(forClients ? [`Fee per client: ${dto.feePerClient}`] : []),
+      `Connect accounts: ${dto.willConnectThree} · Calls: ${dto.willJoinFeedbackCalls} · ${priceAsked}: ${dto.priceResponse}`,
       `Score: ${score}/100 · ${location}`,
     ].join('\n');
-    this.notifications.notify({ event: 'marketing.creator_application', audience: 'admin', recipient: {}, title: 'New Founding Operator Application', body: message }).catch(() => {});
+    this.notifications.notify({ event: 'marketing.creator_application', audience: 'admin', recipient: {}, title: 'New Founding Member Application', body: message }).catch(() => {});
 
     return {
       isExisting: false,

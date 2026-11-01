@@ -13,13 +13,14 @@ type CreatorRow = {
   applicantType?: string; whatsappNumber?: string | null;
 };
 
-/** Founding operators have no TikTok handle; their WhatsApp is the contact. */
+/** Founding members (OPERATOR or BUSINESS) have no TikTok handle; their WhatsApp is the contact. */
+const isMember = (item: CreatorRow) => !!item.applicantType && item.applicantType !== 'CREATOR';
 function ApplicantContact({ item }: { item: CreatorRow }) {
-  if (item.applicantType === 'OPERATOR') {
+  if (isMember(item)) {
     const digits = (item.whatsappNumber || '').replace(/\D/g, '');
     return (
       <span className="inline-flex items-center gap-2">
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded uppercase" style={{ background: 'var(--lp-cyan-soft)', color: 'var(--lp-cyan)' }}>Operator</span>
+        <span className="text-[10px] font-bold px-2 py-0.5 rounded uppercase" style={{ background: 'var(--lp-cyan-soft)', color: 'var(--lp-cyan)' }}>{item.applicantType === 'BUSINESS' ? 'Business' : 'Operator'}</span>
         {digits ? (
           <a href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer" className="hover:underline font-mono inline-flex items-center gap-1" style={{ color: 'var(--lp-cyan)' }}>
             {item.whatsappNumber} <ExternalLink className="w-3 h-3" />
@@ -256,7 +257,7 @@ export function MarketingAdminDashboard() {
                       </span>
                     </div>
                     <div className="text-[11px] mt-0.5" style={{ color: 'var(--lp-text-muted)' }}>
-                      {item.applicantType === 'OPERATOR' ? `Operator · ${item.whatsappNumber ?? ''}` : `@${item.tiktokUsername}`} • {item.followerRange} • {item.niche}
+                      {isMember(item) ? `${item.applicantType === 'BUSINESS' ? 'Business' : 'Operator'} · ${item.whatsappNumber ?? ''}` : `@${item.tiktokUsername}`} • {item.followerRange} • {item.niche}
                     </div>
                   </div>
                   <span className="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase" style={{ background: 'var(--lp-cyan-soft)', color: 'var(--lp-cyan)' }}>

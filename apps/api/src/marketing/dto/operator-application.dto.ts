@@ -1,22 +1,17 @@
 import { ArrayMaxSize, ArrayMinSize, Equals, IsArray, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 /**
- * Founding operator application: freelance social media managers and small
- * agencies who run social accounts for clients. Option lists mirror
- * apps/web/src/components/marketing/FoundingOperatorForm.tsx exactly.
+ * Founding member application: business owners who run their own pages and
+ * people who run pages for clients (freelancers, small agencies). Option
+ * lists mirror apps/web/src/components/marketing/FoundingMemberForm.tsx.
  */
-export const OPERATOR_ROLES = [
-  'Freelance social media manager',
-  'Agency owner or team (2–10 people)',
-  'In-house marketer',
-  'Business owner running my own pages',
-  'Creator',
-] as const;
-export const OPERATOR_CLIENT_BANDS = ['1', '2–3', '4–6', '7–10', '11+'] as const;
-export const OPERATOR_PLATFORMS = ['TikTok', 'Instagram', 'Facebook', 'WhatsApp Business', 'X', 'LinkedIn', 'YouTube'] as const;
-export const OPERATOR_FEE_BANDS = ['Under ₦30,000', '₦30,000–₦50,000', '₦50,000–₦100,000', '₦100,000–₦150,000', 'Over ₦150,000', 'I don’t charge per client'] as const;
-export const OPERATOR_ANSWERS = ['Yes', 'Maybe', 'No'] as const;
-export const OPERATOR_PRICE_ANSWERS = ['Yes, that works', 'Only at a lower price', 'No'] as const;
+export const MANAGES_FOR = ['My business', 'Clients', 'Both'] as const;
+export const ACCOUNT_BANDS = ['1', '2–3', '4–6', '7–10', '11+'] as const;
+export const PLATFORMS = ['TikTok', 'Instagram', 'Facebook', 'WhatsApp Business', 'X', 'LinkedIn', 'YouTube'] as const;
+export const FEE_BANDS = ['Under ₦30k', '₦30k–₦50k', '₦50k–₦100k', '₦100k–₦150k', 'Over ₦150k'] as const;
+export const APPROVAL_METHODS = ['WhatsApp', 'Email', 'Google Drive', 'Calls', 'They don’t'] as const;
+export const YES_MAYBE_NO = ['Yes', 'Maybe', 'No'] as const;
+export const PRICE_ANSWERS = ['Yes', 'Only if cheaper', 'No'] as const;
 
 export class OperatorApplicationDto {
   @IsString() @MinLength(2) @MaxLength(120)
@@ -26,7 +21,7 @@ export class OperatorApplicationDto {
   email!: string;
 
   // Digits, spaces, brackets, dashes and an optional leading +.
-  @Matches(/^\+?[0-9 ()-]{7,20}$/, { message: 'Enter a WhatsApp number with country code, e.g. +234 801 234 5678.' })
+  @Matches(/^\+?[0-9 ()-]{7,20}$/, { message: 'Enter your WhatsApp number with country code.' })
   whatsappNumber!: string;
 
   @IsString() @MaxLength(80)
@@ -35,55 +30,47 @@ export class OperatorApplicationDto {
   @IsOptional() @IsString() @MaxLength(80)
   city?: string;
 
-  @IsIn(OPERATOR_ROLES as unknown as string[])
-  role!: string;
+  @IsIn(MANAGES_FOR as unknown as string[])
+  managesFor!: string;
 
-  @IsIn(OPERATOR_CLIENT_BANDS as unknown as string[])
+  @IsIn(ACCOUNT_BANDS as unknown as string[])
   clientsManaged!: string;
 
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(OPERATOR_PLATFORMS.length) @IsIn(OPERATOR_PLATFORMS as unknown as string[], { each: true })
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(PLATFORMS.length) @IsIn(PLATFORMS as unknown as string[], { each: true })
   platforms!: string[];
 
   @IsString() @MinLength(2) @MaxLength(300)
   clientIndustries!: string;
 
-  @IsIn(OPERATOR_FEE_BANDS as unknown as string[])
-  feePerClient!: string;
+  // Required when they manage for clients (checked in the service).
+  @IsOptional() @IsIn(FEE_BANDS as unknown as string[])
+  feePerClient?: string;
 
-  @IsOptional() @IsString() @MaxLength(300)
-  currentTools?: string;
-
-  @IsOptional() @IsString() @MaxLength(300)
-  portfolioLink?: string;
+  @IsOptional() @IsIn(APPROVAL_METHODS as unknown as string[])
+  approvalMethod?: string;
 
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(120, { each: true })
   timeSinks!: string[];
 
-  @IsString() @MaxLength(120)
-  approvalMethod!: string;
-
-  @IsString() @MaxLength(120)
-  reportingMethod!: string;
-
   @IsString() @MinLength(5) @MaxLength(1000)
   biggestHeadache!: string;
 
-  @IsIn(OPERATOR_ANSWERS as unknown as string[])
+  @IsIn(YES_MAYBE_NO as unknown as string[])
   willConnectThree!: string;
 
-  @IsIn(OPERATOR_ANSWERS as unknown as string[])
+  @IsIn(YES_MAYBE_NO as unknown as string[])
   willJoinFeedbackCalls!: string;
 
-  @IsIn(OPERATOR_PRICE_ANSWERS as unknown as string[])
+  @IsIn(PRICE_ANSWERS as unknown as string[])
   priceResponse!: string;
 
   @IsOptional() @IsString() @MaxLength(300)
   priceComment?: string;
 
-  @Equals(true, { message: 'Confirm you are authorised to manage the accounts you connect.' })
+  @Equals(true, { message: 'Confirm you only connect accounts you’re allowed to manage.' })
   consentAuthorised!: boolean;
 
-  @Equals(true, { message: 'Agree to how Oyinca uses usage data during the founding programme.' })
+  @Equals(true, { message: 'Agree to how Oyinca uses your data.' })
   consentData!: boolean;
 
   @IsOptional() @IsString() @MaxLength(100)
@@ -94,4 +81,9 @@ export class OperatorApplicationDto {
 
   @IsOptional() @IsString() @MaxLength(100)
   utmCampaign?: string;
+}
+
+/** The price each audience is asked about (also shown on the form). */
+export function priceAskedFor(managesFor: string): string {
+  return managesFor === 'My business' ? '₦20,000 a month' : '₦12,000 a month per client account (min. 3)';
 }
