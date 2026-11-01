@@ -32,6 +32,7 @@ const NAV_ITEMS = [
   { href: '/dashboard/admin/customers', label: 'Customers' },
   { href: '/dashboard/admin/pricing', label: 'Pricing' },
   { href: '/dashboard/admin/marketing', label: 'Marketing' },
+  { href: '/dashboard/admin/content', label: 'Content stats' },
   { href: '/dashboard/admin/errors', label: 'Incidents' },
   { href: '/dashboard/admin/logs', label: 'Logs' },
   { href: '/dashboard/admin/audit-log', label: 'Audit log' },

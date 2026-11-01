@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ContentInsightsController } from './content-insights.controller';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { ErrorsController } from './errors.controller';
@@ -16,7 +17,7 @@ import { MediaCleanupService } from './media-cleanup.service';
 
 @Module({
   imports: [TelegramModule, HealthModule],
-  controllers: [AdminController, ErrorsController, LogsController, AuditLogController, CustomersController, HealthController],
+  controllers: [AdminController, ContentInsightsController, ErrorsController, LogsController, AuditLogController, CustomersController, HealthController],
   providers: [AdminService, ErrorsService, AuditLogService, ErrorCaptureService, CustomersService, MediaCleanupService],
   // ErrorCaptureService is retrieved via app.get() in main.ts to build the
   // global exception filter, which runs outside Nest's normal DI-resolved

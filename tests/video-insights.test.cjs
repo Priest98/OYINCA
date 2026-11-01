@@ -75,3 +75,27 @@ test('posting time uses the brand time zone; a bad zone falls back to UTC', () =
   const bad = analyzeVideoHistory(rows, 'Not/AZone', NOW);
   assert.equal(bad.timeZone, 'UTC');
 });
+
+// Admin view across all users: patterns use each account's own typical views,
+// so one big account can't decide every finding.
+const { buildAdminContentInsights, accountHandle } = require('../apps/api/src/admin/content-insights');
+test('admin insights: per-account table, indexed patterns, Oyinca vs other', () => {
+  const rows = [];
+  for (let i = 0; i < 6; i++) rows.push({ ...video(i, { views: i < 3 ? 200000 : 100000, durationSec: i < 3 ? 10 : 90 }), platformVideoId: 'big' + i, socialAccountId: 'big', postTargetId: i === 0 ? 't1' : null, brandName: 'Big Co', accountName: 'bigco' });
+  for (let i = 0; i < 6; i++) rows.push({ ...video(i, { views: i < 3 ? 200 : 100, durationSec: i < 3 ? 10 : 90 }), platformVideoId: 'small' + i, socialAccountId: 'small', postTargetId: null, brandName: 'Small Co', accountName: null });
+  const r = buildAdminContentInsights(rows, 'UTC', NOW);
+  assert.equal(r.totals.accounts, 2);
+  assert.equal(r.totals.videos, 12);
+  assert.equal(r.totals.viaOyinca, 1);
+  assert.equal(r.accounts[0].account, 'bigco');
+  assert.equal(r.accounts[1].account, 'Small Co');
+  assert.equal(r.accounts[0].medianViews, 150000);
+  // Both accounts show short videos doing better; indexed, the pattern holds for both.
+  const length = r.patterns.factors.find((f) => f.key === 'length');
+  assert.equal(length.best.key, 'lt15');
+  assert.ok(r.patterns.findings.some((t) => /account’s usual/.test(t)));
+  assert.equal(r.topVideos[0].account, 'bigco');
+  assert.equal(r.oyincaVsOther.viaOyinca.videos, 1);
+  assert.equal(accountHandle('{"username":"amaka"}'), 'amaka');
+  assert.equal(accountHandle('not json'), null);
+});
