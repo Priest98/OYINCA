@@ -938,7 +938,7 @@ export class EngineService {
 
   /**
    * The manual composer's only entry point for creating a post: used for
-   * both "Single Image" (exactly 1 asset) and "Carousel" (2-5 assets, one
+   * both "Single Image" (exactly 1 asset) and "Carousel" (2-10 assets, one
    * caption/hashtag set for the whole batch, one Post row, media items kept
    * in the order the user arranged them). Carousel assets can be any mix of
    * images and videos, in any order -- there is no separate image-carousel
@@ -947,7 +947,7 @@ export class EngineService {
    * is the one source of truth for what each item actually is. Distinct
    * from processMediaAsset() (the automatic per-upload Oyinca pipeline, which
    * is inherently single-asset) -- this is the path a user takes when
-   * they've already uploaded media and now want to deliberately group 1-5
+   * they've already uploaded media and now want to deliberately group 1-10
    * of them into one post. Always lands in NEEDS_APPROVAL so it goes
    * through the exact same Approval Queue review, edit, and publish
    * machinery every other post uses (including the monthly-limit check in
@@ -962,8 +962,9 @@ export class EngineService {
     if (ids.length === 0) {
       throw new BadRequestException('Select at least one photo or video to create a post.');
     }
-    if (ids.length > 5) {
-      throw new BadRequestException('You can add up to 5 media items per post.');
+    // 10: Instagram's carousel limit (TikTok photo posts allow 35).
+    if (ids.length > 10) {
+      throw new BadRequestException('You can add up to 10 media items per post.');
     }
     if (dto.postType === 'SINGLE' && ids.length !== 1) {
       throw new BadRequestException('A Single Image post must have exactly one media item.');

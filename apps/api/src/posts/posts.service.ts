@@ -76,8 +76,8 @@ export class PostsService {
     if (dto.status && dto.status !== PostStatus.DRAFT && dto.status !== PostStatus.NEEDS_APPROVAL) {
       throw new BadRequestException('Posts can only be created as DRAFT or NEEDS_APPROVAL directly. Use the Approval Queue to schedule or publish.');
     }
-    if (dto.mediaAssetIds && dto.mediaAssetIds.length > 5) {
-      throw new BadRequestException('You can add up to 5 images per post.');
+    if (dto.mediaAssetIds && dto.mediaAssetIds.length > 10) {
+      throw new BadRequestException('You can add up to 10 images per post.');
     }
 
     // IDOR fix (found in production-readiness audit): this previously

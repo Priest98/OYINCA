@@ -58,7 +58,8 @@ interface CarouselItem {
   mimeType: string;
 }
 
-const MAX_CAROUSEL_ITEMS = 5;
+// Matches the API's limit (Instagram carousels hold 10; TikTok photo posts 35).
+const MAX_CAROUSEL_ITEMS = 10;
 
 const CATEGORY_LABEL: Record<string, string> = {
   promotional: 'Promotional',
@@ -479,14 +480,14 @@ export default function MediaLibraryPage() {
   };
 
   // A freshly-uploaded image in Carousel mode: add it to the staged
-  // selection, up to the hard 5-image cap. Never silently drops it —
+  // selection, up to the hard 10-item cap. Never silently drops it —
   // beyond the cap, the file is still uploaded and sits in the library
   // (selectable manually below), it's just not auto-added to this batch.
   const handleCarouselAssetReady = (asset: CarouselItem) => {
     setCarouselItems((prev) => {
       if (prev.some((i) => i.id === asset.id)) return prev;
       if (prev.length >= MAX_CAROUSEL_ITEMS) {
-        setComposeMessage({ text: 'A carousel holds up to 5 items.', type: 'error' });
+        setComposeMessage({ text: `A carousel holds up to ${MAX_CAROUSEL_ITEMS} items.`, type: 'error' });
         return prev;
       }
       return [...prev, asset];
@@ -503,7 +504,7 @@ export default function MediaLibraryPage() {
         return prev.filter((i) => i.id !== asset.id);
       }
       if (prev.length >= MAX_CAROUSEL_ITEMS) {
-        setComposeMessage({ text: 'A carousel holds up to 5 items.', type: 'error' });
+        setComposeMessage({ text: `A carousel holds up to ${MAX_CAROUSEL_ITEMS} items.`, type: 'error' });
         return prev;
       }
       return [...prev, { id: asset.id, filename: asset.filename, blobUrl: asset.blobUrl!, mimeType: asset.mimeType }];
@@ -560,7 +561,7 @@ export default function MediaLibraryPage() {
           <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Upload media</h2>
 
           {/* Explicit Single Image / Carousel choice, per-upload -- this is
-              the one place Oyinca decides "1 image = 1 post" vs "up to 5
+              the one place Oyinca decides "1 image = 1 post" vs "up to 10
               images = 1 post, one caption, one hashtag set". Never inferred
               from how many files get dropped at once. */}
           <div className="inline-flex rounded-xl border p-1 gap-1" style={{ backgroundColor: 'var(--bg-surface-sunken)', borderColor: 'var(--card-border)' }}>
