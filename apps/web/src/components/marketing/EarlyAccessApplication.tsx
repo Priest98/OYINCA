@@ -12,7 +12,6 @@ import { ArrowLeft, ArrowRight, Check, CornerDownLeft, Loader2 } from 'lucide-re
  */
 const MANAGES_FOR = ['My business', 'Clients', 'Both'];
 const ACCOUNT_BANDS = ['1', '2–3', '4–6', '7–10', '11+'];
-const PLATFORMS = ['TikTok', 'Instagram', 'Facebook', 'WhatsApp Business', 'X', 'LinkedIn', 'YouTube'];
 const FEE_BANDS = ['Under ₦30k', '₦30k–₦50k', '₦50k–₦100k', '₦100k–₦150k', 'Over ₦150k'];
 const APPROVAL_METHODS = ['WhatsApp', 'Email', 'Google Drive', 'Calls', 'They don’t'];
 const CONTENT_READINESS = ['30+ days ready', '14–29 days ready', 'Under 14 days, but I can create more', 'Not yet'];
@@ -31,14 +30,14 @@ const BENEFITS = [
 
 type Form = {
   fullName: string; email: string; whatsappNumber: string; country: string;
-  managesFor: string; clientsManaged: string; platforms: string[]; clientIndustries: string;
+  managesFor: string; clientsManaged: string; clientIndustries: string;
   feePerClient: string; approvalMethod: string; contentReadiness: string; contentLocation: string;
   timeSinks: string[]; biggestHeadache: string; willConnectThree: string; willJoinFeedbackCalls: string;
   priceResponse: string; priceComment: string; consentAuthorised: boolean; consentData: boolean;
 };
 type TextKey = 'fullName' | 'email' | 'whatsappNumber' | 'country' | 'clientIndustries' | 'biggestHeadache';
 type SingleKey = 'managesFor' | 'clientsManaged' | 'feePerClient' | 'approvalMethod' | 'contentReadiness' | 'contentLocation' | 'willConnectThree' | 'willJoinFeedbackCalls' | 'priceResponse';
-type MultiKey = 'platforms' | 'timeSinks';
+type MultiKey = 'timeSinks';
 
 type Question =
   | { id: TextKey; kind: 'text' | 'email' | 'tel' | 'textarea'; title: string; help?: string; placeholder?: string; check: (f: Form) => string | null }
@@ -48,7 +47,7 @@ type Question =
 
 const EMPTY: Form = {
   fullName: '', email: '', whatsappNumber: '', country: 'Nigeria',
-  managesFor: '', clientsManaged: '', platforms: [], clientIndustries: '',
+  managesFor: '', clientsManaged: '', clientIndustries: '',
   feePerClient: '', approvalMethod: '', contentReadiness: '', contentLocation: '',
   timeSinks: [], biggestHeadache: '', willConnectThree: '', willJoinFeedbackCalls: '',
   priceResponse: '', priceComment: '', consentAuthorised: false, consentData: false,
@@ -64,8 +63,7 @@ function questionsFor(f: Form): Question[] {
     { id: 'whatsappNumber', kind: 'tel', title: 'Your WhatsApp number?', help: 'This is how we reach you. Include the country code.', placeholder: '+234 801 234 5678', check: (x) => (/^\+?[0-9 ()-]{7,20}$/.test(x.whatsappNumber.trim()) ? null : 'Add your WhatsApp number with country code.') },
     { id: 'country', kind: 'text', title: 'Where are you based?', placeholder: 'Country', check: (x) => (x.country.trim().length < 2 ? 'Add your country.' : null) },
     { id: 'managesFor', kind: 'single', title: 'Whose social media do you run?', options: MANAGES_FOR },
-    { id: 'clientsManaged', kind: 'single', title: forClients ? 'How many accounts do you run?' : 'How many accounts does your business have?', options: ACCOUNT_BANDS },
-    { id: 'platforms', kind: 'multi', title: 'Which platforms?', help: 'Choose all that apply.', options: PLATFORMS },
+    { id: 'clientsManaged', kind: 'single', title: forClients ? 'How many TikTok accounts do you run?' : 'How many TikTok accounts does your business have?', options: ACCOUNT_BANDS },
     { id: 'clientIndustries', kind: 'text', title: forClients ? 'What kinds of businesses are your clients?' : 'What does your business do?', placeholder: forClients ? 'e.g. fashion, food, real estate' : 'e.g. bakery in Lekki', check: (x) => (x.clientIndustries.trim().length < 2 ? 'Tell us the kind of business.' : null) },
     forClients && { id: 'feePerClient', kind: 'single', title: 'What do you charge each client a month?', options: FEE_BANDS },
     forClients && { id: 'approvalMethod', kind: 'single', title: 'How do clients approve posts today?', options: APPROVAL_METHODS, optional: true },
@@ -73,7 +71,7 @@ function questionsFor(f: Form): Question[] {
     { id: 'contentLocation', kind: 'single', title: 'Where is that content now?', help: 'Content saved only as TikTok drafts can’t be uploaded until you save it to your phone.', options: CONTENT_LOCATION },
     { id: 'timeSinks', kind: 'multi', title: 'What takes most of your time?', help: 'Choose all that apply.', options: forClients ? [...TIME_SINKS, ...CLIENT_TIME_SINKS] : TIME_SINKS },
     { id: 'biggestHeadache', kind: 'textarea', title: 'What’s your biggest headache with social media right now?', placeholder: 'Type your answer…', check: (x) => (x.biggestHeadache.trim().length < 5 ? 'A few words is fine.' : null) },
-    { id: 'willConnectThree', kind: 'single', title: forClients ? 'Will you connect at least 3 accounts during early access?' : 'Will you connect your accounts and post through Oyinca?', options: YES_MAYBE_NO },
+    { id: 'willConnectThree', kind: 'single', title: forClients ? 'Will you connect at least 3 TikTok accounts during early access?' : 'Will you connect your TikTok and post through Oyinca?', options: YES_MAYBE_NO },
     { id: 'willJoinFeedbackCalls', kind: 'single', title: 'Can you join a 20-minute feedback call every two weeks?', options: YES_MAYBE_NO },
     { id: 'priceResponse', kind: 'single', title: `After early access, would you pay ${price}?`, options: PRICE_ANSWERS },
     { id: 'consent', kind: 'consent', title: 'Last thing.' },
@@ -132,7 +130,7 @@ export function EarlyAccessApplication() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName: form.fullName.trim(), email: form.email.trim(), whatsappNumber: form.whatsappNumber.trim(), country: form.country.trim(),
-          managesFor: form.managesFor, clientsManaged: form.clientsManaged, platforms: form.platforms, clientIndustries: form.clientIndustries.trim(),
+          managesFor: form.managesFor, clientsManaged: form.clientsManaged, platforms: ['TikTok'], clientIndustries: form.clientIndustries.trim(),
           feePerClient: forClients ? form.feePerClient || undefined : undefined, approvalMethod: forClients ? form.approvalMethod || undefined : undefined,
           contentReadiness: form.contentReadiness, contentLocation: form.contentLocation,
           timeSinks: form.timeSinks, biggestHeadache: form.biggestHeadache.trim(),
@@ -250,7 +248,7 @@ export function EarlyAccessApplication() {
           <div className="ea-body">
             <p className="ea-eyebrow">Early access · {places ? `${places.remaining} of ${places.places} places left` : '15 places'}</p>
             <h1 className="ea-title ea-title-xl">Your social media, handled.</h1>
-            <p className="ea-help">For business owners and social media managers. Oyinca writes your captions, picks the time and posts to TikTok once you approve.</p>
+            <p className="ea-help">For business owners and social media managers on TikTok. Oyinca writes your captions, picks the time and posts to TikTok once you approve.</p>
             <ul className="ea-benefits">
               {BENEFITS.map((b) => (
                 <li key={b.title}><Check className="w-4 h-4" aria-hidden="true" /><span><strong>{b.title}</strong> {b.body}</span></li>
@@ -341,7 +339,7 @@ export function EarlyAccessApplication() {
               <div className="ea-consents">
                 <label className="ea-consent">
                   <input type="checkbox" checked={f.consentAuthorised} onChange={(e) => { setF((p) => ({ ...p, consentAuthorised: e.target.checked })); setError(null); }} />
-                  <span>I’ll only connect accounts I’m allowed to manage.</span>
+                  <span>I’ll only connect TikTok accounts I’m allowed to manage.</span>
                 </label>
                 <label className="ea-consent">
                   <input type="checkbox" checked={f.consentData} onChange={(e) => { setF((p) => ({ ...p, consentData: e.target.checked })); setError(null); }} />

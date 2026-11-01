@@ -140,9 +140,6 @@ export function EarlyAccessAdmin() {
         <ChartCard title="Accounts they run">
           <BarList showShare data={data.accounts} />
         </ChartCard>
-        <ChartCard title="Platforms">
-          <BarList data={data.platforms} />
-        </ChartCard>
         <ChartCard title="What takes their time">
           <BarList data={data.timeSinks} />
         </ChartCard>
@@ -205,7 +202,7 @@ export function EarlyAccessAdmin() {
                     </p>
                     {a.biggestHeadache && <p className="text-body-sm italic" style={{ color: 'var(--text-muted)' }}>“{a.biggestHeadache}”</p>}
                     <p className="text-caption" style={{ color: 'var(--text-muted)' }}>
-                      {a.email} · {a.platforms.join(', ')} · {new Date(a.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                      {a.email} · {new Date(a.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-start gap-2">
