@@ -1574,6 +1574,13 @@ model FoundingCreatorApplication {
   utmSource                String?
   utmMedium                String?
   utmCampaign              String?
+  // CREATOR (the original founding-creator form) or OPERATOR (freelance
+  // social media managers and small agencies who run clients' accounts).
+  // Operator answers are kept whole in operatorProfile; the legacy creator
+  // columns get readable summaries so the existing admin views still work.
+  applicantType            String   @default("CREATOR")
+  whatsappNumber           String?
+  operatorProfile          Json?
   createdAt                DateTime @default(now()) @db.Timestamptz(6)
   updatedAt                DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 

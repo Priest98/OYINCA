@@ -22,5 +22,6 @@ export async function readJsonPreservingLongIntegers(response: { text?: () => Pr
 export function integerIdDistance(a: string, b: string): bigint | null {
   if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) return null;
   const d = BigInt(a) - BigInt(b);
-  return d < 0n ? -d : d;
+  // BigInt(0) rather than a 0n literal: the web app also compiles this file at a lower target.
+  return d < BigInt(0) ? -d : d;
 }

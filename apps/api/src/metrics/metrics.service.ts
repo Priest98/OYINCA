@@ -29,7 +29,7 @@ const HISTORY_PAGES_PER_RUN = 10;
 // float64 rounding (they end in 000). The rounding error is at most 512 at
 // this magnitude, and two of one account's videos are never that close, so a
 // listed video within this distance is the same video.
-const ROUNDED_ID_TOLERANCE = 4096n;
+const ROUNDED_ID_TOLERANCE = BigInt(4096);
 
 const CAPTION_MAX_CHARS = 2200;
 const STORE_BATCH = 20;

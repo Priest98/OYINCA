@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlatformAdminGuard } from '../auth/platform-admin.guard';
 import { EarlyAccessSignupDto } from './dto/early-access-signup.dto';
 import { CreatorApplicationDto } from './dto/creator-application.dto';
+import { OperatorApplicationDto } from './dto/operator-application.dto';
 import { AttributionEventDto } from './dto/attribution-event.dto';
 
 @Controller('marketing')
@@ -23,6 +24,11 @@ export class MarketingController {
   @Post('creators/apply')
   async applyFoundingCreator(@Body() dto: CreatorApplicationDto) {
     return this.marketingService.applyFoundingCreator(dto);
+  }
+
+  @Post('operators/apply')
+  async applyFoundingOperator(@Body() dto: OperatorApplicationDto) {
+    return this.marketingService.applyFoundingOperator(dto);
   }
 
   @Post('attribution')

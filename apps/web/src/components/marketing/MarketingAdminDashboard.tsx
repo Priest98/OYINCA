@@ -10,7 +10,30 @@ type EarlyAccessRow = {
 type CreatorRow = {
   id: string; fullName: string; email?: string; internalScore: number; tiktokUsername: string; tiktokProfileUrl?: string;
   followerRange: string; niche: string; status: string; sampleVideoUrls?: string[]; willingAutopilotChallenge?: string;
+  applicantType?: string; whatsappNumber?: string | null;
 };
+
+/** Founding operators have no TikTok handle; their WhatsApp is the contact. */
+function ApplicantContact({ item }: { item: CreatorRow }) {
+  if (item.applicantType === 'OPERATOR') {
+    const digits = (item.whatsappNumber || '').replace(/\D/g, '');
+    return (
+      <span className="inline-flex items-center gap-2">
+        <span className="text-[10px] font-bold px-2 py-0.5 rounded uppercase" style={{ background: 'var(--lp-cyan-soft)', color: 'var(--lp-cyan)' }}>Operator</span>
+        {digits ? (
+          <a href={`https://wa.me/${digits}`} target="_blank" rel="noreferrer" className="hover:underline font-mono inline-flex items-center gap-1" style={{ color: 'var(--lp-cyan)' }}>
+            {item.whatsappNumber} <ExternalLink className="w-3 h-3" />
+          </a>
+        ) : null}
+      </span>
+    );
+  }
+  return (
+    <a href={item.tiktokProfileUrl} target="_blank" rel="noreferrer" className="hover:underline font-mono inline-flex items-center gap-1" style={{ color: 'var(--lp-cyan)' }}>
+      @{item.tiktokUsername} <ExternalLink className="w-3 h-3" />
+    </a>
+  );
+}
 type MarketingStats = {
   earlyAccess?: { total?: number; targetRange?: string; today?: number; thisWeek?: number; recent?: EarlyAccessRow[] };
   foundingCreators?: { totalApplications?: number; accepted?: number; underReview?: number; recent?: CreatorRow[] };
@@ -233,7 +256,7 @@ export function MarketingAdminDashboard() {
                       </span>
                     </div>
                     <div className="text-[11px] mt-0.5" style={{ color: 'var(--lp-text-muted)' }}>
-                      @{item.tiktokUsername} • {item.followerRange} • {item.niche}
+                      {item.applicantType === 'OPERATOR' ? `Operator · ${item.whatsappNumber ?? ''}` : `@${item.tiktokUsername}`} • {item.followerRange} • {item.niche}
                     </div>
                   </div>
                   <span className="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase" style={{ background: 'var(--lp-cyan-soft)', color: 'var(--lp-cyan)' }}>
@@ -348,15 +371,7 @@ export function MarketingAdminDashboard() {
                       <div className="text-[11px]" style={{ color: 'var(--lp-text-muted)' }}>{item.email}</div>
                     </td>
                     <td className="p-3">
-                      <a
-                        href={item.tiktokProfileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hover:underline font-mono inline-flex items-center gap-1"
-                        style={{ color: 'var(--lp-cyan)' }}
-                      >
-                        @{item.tiktokUsername} <ExternalLink className="w-3 h-3" />
-                      </a>
+                      <ApplicantContact item={item} />
                     </td>
                     <td className="p-3">{item.followerRange}</td>
                     <td className="p-3">{item.niche}</td>
