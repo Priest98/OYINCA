@@ -18,9 +18,10 @@ type Applicant = {
   id: string; fullName: string; email: string; whatsappNumber: string | null; location: string; status: string; score: number;
   applicantType: string; createdAt: string; managesFor: string | null; accounts: string | null; platforms: string[];
   businessTypes: string | null; contentReadiness: string | null; contentLocation: string | null; priceResponse: string | null;
-  priceComment: string | null; biggestHeadache: string | null; feePerClient: string | null; proUntil: string | null; registered: boolean;
+  priceComment: string | null; biggestHeadache: string | null; feePerClient: string | null; proUntil: string | null; registered: boolean; placeNumber: number | null;
 };
 type Summary = {
+  places: number; taken: number; remaining: number; open: boolean;
   total: number; thisWeek: number; byStatus: Datum[]; perDay: Datum[]; managesFor: Datum[]; accounts: Datum[]; platforms: Datum[];
   contentReadiness: Datum[]; contentLocation: Datum[]; priceResponse: Datum[]; fees: Datum[]; timeSinks: Datum[]; willConnect: Datum[];
   scores: Datum[]; applicants: Applicant[];
@@ -105,7 +106,7 @@ export function EarlyAccessAdmin() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>Early access applications</h2>
-          <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>From the form at oyinca.com/early-access. Each one also goes to Telegram.</p>
+          <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>{data.total} applications from oyinca.com/early-access ({data.thisWeek} this week). Each one also goes to Telegram.</p>
         </div>
         <button type="button" onClick={() => void load()} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)]">
           <RefreshCw className="w-4 h-4" /> Refresh
@@ -113,7 +114,7 @@ export function EarlyAccessAdmin() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="Applications" value={data.total} note={`${data.thisWeek} this week`} />
+        <Stat label="Places taken" value={`${data.taken}/${data.places}`} note={data.open ? `${data.remaining} left · form open` : 'Form closed · declining reopens a place'} />
         <Stat label="To review" value={count('CREATOR_REVIEW')} note={`${count('ACCEPTED')} accepted`} />
         <Stat label="Have content ready" value={pct(ready)} note="Ready now or can create more" />
         <Stat label="Would pay the price" value={pct(wouldPay)} note="Answered Yes" />
@@ -187,7 +188,7 @@ export function EarlyAccessAdmin() {
                 <li key={a.id} className="py-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]" style={{ borderColor: 'var(--card-border)' }}>
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <strong className="text-body" style={{ color: 'var(--text-primary)' }}>{a.fullName}</strong>
+                      <strong className="text-body" style={{ color: 'var(--text-primary)' }}>{a.placeNumber ? `#${a.placeNumber} ` : ''}{a.fullName}</strong>
                       <Badge variant={a.score >= 70 ? 'success' : a.score >= 45 ? 'neutral' : 'warning'}>{a.score}/100</Badge>
                       <Badge variant={a.status === 'ACCEPTED' ? 'success' : a.status === 'REJECTED' ? 'warning' : 'neutral'}>{STATUS_LABEL[a.status] ?? a.status}</Badge>
                       {a.registered && <Badge variant="purple">Has an account</Badge>}

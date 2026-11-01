@@ -8,6 +8,8 @@ import { ACCOUNT_BANDS, CONTENT_LOCATION, CONTENT_READINESS, FEE_BANDS, MANAGES_
 import { AttributionEventDto } from './dto/attribution-event.dto';
 import * as crypto from 'crypto';
 
+export const EARLY_ACCESS_PLACES = 15;
+
 @Injectable()
 export class MarketingService {
   constructor(
@@ -338,6 +340,19 @@ export class MarketingService {
     return { score: Object.values(breakdown).reduce((s, v) => s + v, 0), breakdown };
   }
 
+  /**
+   * Early access takes EARLY_ACCESS_PLACES people. Every application from the
+   * current form (BUSINESS or OPERATOR) holds a place unless an admin
+   * declines it, so declining someone reopens one place.
+   */
+  private readonly placesWhere = { applicantType: { in: ['BUSINESS', 'OPERATOR'] }, status: { not: 'REJECTED' } };
+
+  async getEarlyAccessAvailability() {
+    const taken = await this.prisma.foundingCreatorApplication.count({ where: this.placesWhere });
+    const remaining = Math.max(EARLY_ACCESS_PLACES - taken, 0);
+    return { places: EARLY_ACCESS_PLACES, taken: Math.min(taken, EARLY_ACCESS_PLACES), remaining, open: remaining > 0 };
+  }
+
   async applyEarlyAccess(dto: OperatorApplicationDto) {
     const forClients = dto.managesFor !== 'My business';
     if (forClients && !dto.feePerClient) throw new BadRequestException('Choose what you charge per client.');
@@ -364,7 +379,15 @@ export class MarketingService {
 
     // Every early access member is chosen by hand, so nothing is auto-accepted.
     // Legacy columns carry readable summaries for the existing admin views.
-    const application = await this.prisma.foundingCreatorApplication.create({
+    // Serialised with an advisory lock so two people can't take the last place.
+    const application = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('early_access_places'))`;
+      const taken = await tx.foundingCreatorApplication.count({ where: this.placesWhere });
+      if (taken >= EARLY_ACCESS_PLACES) {
+        throw new ConflictException({ code: 'EARLY_ACCESS_FULL', message: 'Early access is full. Check back later.' });
+      }
+      const placeNumber = (await tx.foundingCreatorApplication.count({ where: { applicantType: { in: ['BUSINESS', 'OPERATOR'] } } })) + 1;
+      return tx.foundingCreatorApplication.create({
       data: {
         applicantType: forClients ? 'OPERATOR' : 'BUSINESS',
         fullName: dto.fullName.trim(),
@@ -391,15 +414,17 @@ export class MarketingService {
         internalScore: score,
         scoreBreakdown: breakdown,
         status: 'CREATOR_REVIEW',
-        operatorProfile: profile,
+        operatorProfile: { ...profile, placeNumber },
         utmSource: dto.utmSource || null,
         utmMedium: dto.utmMedium || null,
         utmCampaign: dto.utmCampaign || null,
       },
     });
+    });
+    const placeNumber = (application.operatorProfile as { placeNumber?: number } | null)?.placeNumber ?? null;
 
     const message = [
-      'NEW EARLY ACCESS APPLICATION',
+      `NEW EARLY ACCESS APPLICATION · #${placeNumber} of ${EARLY_ACCESS_PLACES}`,
       '',
       `Name: ${application.fullName}`,
       `WhatsApp: ${whatsapp}`,
@@ -415,6 +440,8 @@ export class MarketingService {
     return {
       isExisting: false,
       application: { id: application.id, status: application.status, preferredContact: application.preferredContact },
+      placeNumber,
+      places: EARLY_ACCESS_PLACES,
       message: 'Application received. We’ll message you on WhatsApp.',
     };
   }
@@ -554,7 +581,9 @@ export class MarketingService {
     const users = emails.length ? await this.prisma.user.findMany({ where: { email: { in: emails } }, select: { email: true } }) : [];
     const registered = new Set(users.map((u) => u.email));
 
+    const availability = await this.getEarlyAccessAvailability();
     return {
+      ...availability,
       total: rows.length,
       thisWeek: rows.filter((r) => now.getTime() - r.createdAt.getTime() < 7 * 86_400_000).length,
       byStatus: count(rows.map((r) => r.status)),
@@ -577,7 +606,7 @@ export class MarketingService {
           managesFor: p.managesFor ?? null, accounts: p.accountsManaged ?? null, platforms: p.platforms ?? [],
           businessTypes: p.businessTypes ?? null, contentReadiness: p.contentReadiness ?? null, contentLocation: p.contentLocation ?? null,
           priceResponse: p.priceResponse ?? null, priceComment: p.priceComment ?? null, biggestHeadache: p.biggestHeadache ?? null,
-          feePerClient: p.feePerClient ?? null, proUntil: p.proUntil ?? null, registered: registered.has(r.email), adminNotes: r.adminNotes,
+          feePerClient: p.feePerClient ?? null, proUntil: p.proUntil ?? null, placeNumber: p.placeNumber ?? null, registered: registered.has(r.email), adminNotes: r.adminNotes,
         };
       }),
     };

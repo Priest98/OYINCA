@@ -19,6 +19,7 @@ import { ConnectionAttention, FirstRunChecklist } from '@/components/kayo/FirstR
 import { useDashboardData, type DashboardPostPreview } from '@/lib/DashboardDataContext';
 import UsageBar from '@/components/billing/UsageBar';
 import LockedFeature from '@/components/billing/LockedFeature';
+import { WhatsWorkingCard } from '@/components/intelligence/WhatsWorkingCard';
 import { TikTokLogo } from '@/components/icons/platform-logos';
 import { GOOGLE_DRIVE_ENABLED } from '@/lib/featureFlags';
 import {
@@ -290,6 +291,10 @@ export default function DashboardPage() {
                 ))}
               </div>
             )}
+          </motion.div>
+          {/* Oyinca Intelligence summary (Pro): what is and isn't working, from the account's whole TikTok history. */}
+          <motion.div variants={itemVariants}>
+            <WhatsWorkingCard />
           </motion.div>
           {/* "Performance This Week" -- real week-over-week engagement growth
               computed from PostPerformance snapshots (see

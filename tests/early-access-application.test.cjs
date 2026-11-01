@@ -32,12 +32,17 @@ const business = () => ({
 
 const errorsFor = (body) => validateSync(plainToInstance(OperatorApplicationDto, body)).map((e) => e.property);
 
-function serviceWith(existing = null) {
-  const calls = { created: null, notes: [] };
-  const prisma = { foundingCreatorApplication: {
-    findUnique: async () => existing,
-    create: async ({ data }) => { calls.created = data; return { id: 'app-1', ...data }; },
-  } };
+function serviceWith(existing = null, taken = 0) {
+  const calls = { created: null, notes: [], locked: false };
+  const prisma = {
+    foundingCreatorApplication: {
+      findUnique: async () => existing,
+      count: async () => taken,
+      create: async ({ data }) => { calls.created = data; return { id: 'app-1', ...data }; },
+    },
+    $executeRaw: async () => { calls.locked = true; return 1; },
+  };
+  prisma.$transaction = async (fn) => fn(prisma);
   return { service: new MarketingService(prisma, { notify: async (n) => { calls.notes.push(n); } }), calls };
 }
 
@@ -57,6 +62,8 @@ test('a client manager is stored as OPERATOR for review, with WhatsApp, profile 
   const { service, calls } = serviceWith();
   const result = await service.applyEarlyAccess({ ...operator(), email: ' Amaka@Example.com ' });
   assert.deepEqual(result.application, { id: 'app-1', status: 'CREATOR_REVIEW', preferredContact: 'WhatsApp' });
+  assert.equal(result.placeNumber, 1);
+  assert.equal(calls.locked, true);
   const c = calls.created;
   assert.equal(c.applicantType, 'OPERATOR');
   assert.equal(c.status, 'CREATOR_REVIEW'); // never auto-accepted
@@ -144,4 +151,16 @@ test('a complimentary trial lapses to Free at its end; paid trials and plans are
   assert.equal(svc.effectivePlan({ plan: 'PRO', status: 'TRIALING', provider: null, currentPeriodEnd: past }, now), 'FREE');
   assert.equal(svc.effectivePlan({ plan: 'PRO', status: 'TRIALING', provider: 'stripe', currentPeriodEnd: past }, now), 'PRO');
   assert.equal(svc.effectivePlan({ plan: 'PRO', status: 'ACTIVE', provider: null, currentPeriodEnd: past }, now), 'PRO');
+});
+
+test('early access closes at 15 places: the 15th gets in, the 16th is turned away', async () => {
+  const fourteen = serviceWith(null, 14);
+  const r = await fourteen.service.applyEarlyAccess(operator());
+  assert.equal(r.placeNumber, 15);
+  assert.match(fourteen.calls.notes[0].body, /#15 of 15/);
+  const full = serviceWith(null, 15);
+  await assert.rejects(full.service.applyEarlyAccess(operator()), /Early access is full/);
+  assert.equal(full.calls.created, null);
+  assert.deepEqual(await full.service.getEarlyAccessAvailability(), { places: 15, taken: 15, remaining: 0, open: false });
+  assert.deepEqual(await serviceWith(null, 4).service.getEarlyAccessAvailability(), { places: 15, taken: 4, remaining: 11, open: true });
 });

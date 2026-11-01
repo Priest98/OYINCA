@@ -11,6 +11,11 @@ export class MarketingController {
   constructor(private readonly marketingService: MarketingService) {}
 
   /** The one public application form (/early-access). The older waitlist and founding forms are retired. */
+  @Get('early-access/availability')
+  async getEarlyAccessAvailability() {
+    return this.marketingService.getEarlyAccessAvailability();
+  }
+
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('early-access/apply')
   async applyEarlyAccess(@Body() dto: OperatorApplicationDto) {

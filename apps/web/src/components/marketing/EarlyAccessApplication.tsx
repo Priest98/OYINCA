@@ -94,7 +94,10 @@ export function EarlyAccessApplication() {
   const [direction, setDirection] = useState<'up' | 'down'>('up');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [done, setDone] = useState<{ existing: boolean } | null>(null);
+  const [done, setDone] = useState<{ existing: boolean; placeNumber?: number | null } | null>(null);
+  // null while loading; the form stays usable if this check fails (the server enforces the cap anyway).
+  const [places, setPlaces] = useState<{ places: number; remaining: number; open: boolean } | null>(null);
+  const [closed, setClosed] = useState(false);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const advanceTimer = useRef<number | null>(null);
 
@@ -107,6 +110,15 @@ export function EarlyAccessApplication() {
     return () => window.clearTimeout(t);
   }, [index]);
   useEffect(() => () => { if (advanceTimer.current) window.clearTimeout(advanceTimer.current); }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/marketing/early-access/availability')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((a) => { if (active && a) { setPlaces(a); if (!a.open) setClosed(true); } })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const submit = useCallback(async (form: Form) => {
     setSending(true);
@@ -131,11 +143,12 @@ export function EarlyAccessApplication() {
         }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data?.code === 'EARLY_ACCESS_FULL') { setClosed(true); return; }
       if (!res.ok) {
         const m = Array.isArray(data?.message) ? data.message[0] : errorText(data);
         throw new Error(m || 'We couldn’t send that. Try again.');
       }
-      setDone({ existing: Boolean(data.isExisting) });
+      setDone({ existing: Boolean(data.isExisting), placeNumber: data.placeNumber ?? null });
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'We couldn’t send that. Try again.');
     } finally {
@@ -199,11 +212,25 @@ export function EarlyAccessApplication() {
     return () => window.removeEventListener('keydown', onKey);
   }, [q, next, pick, toggle, done, sending]);
 
+  if (closed && !done) {
+    return (
+      <div className="ea-screen ea-enter-up" role="status">
+        <div className="ea-body">
+          <p className="ea-eyebrow">Early access</p>
+          <h1 className="ea-title ea-title-xl">The form is closed.</h1>
+          <p className="ea-help">All {places?.places ?? 15} places are taken. Check back later, we’ll open more soon.</p>
+          <Link className="ls-btn ls-btn-quiet" href="/">Back to Oyinca</Link>
+        </div>
+      </div>
+    );
+  }
+
   if (done) {
     return (
       <div className="ea-screen ea-enter-up" role="status">
         <div className="ea-body">
           <span className="ea-done-mark" aria-hidden="true"><Check className="w-6 h-6" /></span>
+          {!done.existing && done.placeNumber && <p className="ea-eyebrow">You’re number {done.placeNumber} of {places?.places ?? 15}</p>}
           <h1 className="ea-title">{done.existing ? 'We already have your application.' : 'Application received.'}</h1>
           <p className="ea-help">We pick members by hand and reply on WhatsApp within a few days. If you’re chosen, sign up with <strong>{f.email.trim()}</strong> and Pro is switched on for you.</p>
           <Link className="ls-btn ls-btn-quiet" href="/">Back to Oyinca</Link>
@@ -221,7 +248,7 @@ export function EarlyAccessApplication() {
       {!q ? (
         <div className="ea-screen ea-enter-up" key="intro">
           <div className="ea-body">
-            <p className="ea-eyebrow">Early access · 20 places</p>
+            <p className="ea-eyebrow">Early access · {places ? `${places.remaining} of ${places.places} places left` : '15 places'}</p>
             <h1 className="ea-title ea-title-xl">Your social media, handled.</h1>
             <p className="ea-help">For business owners and social media managers. Oyinca writes your captions, picks the time and posts to TikTok once you approve.</p>
             <ul className="ea-benefits">

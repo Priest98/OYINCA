@@ -7,6 +7,7 @@ import { brandFetch } from '@/lib/api';
 import { errorText } from '@/lib/errors';
 import RetryPanel from '@/components/ui/RetryPanel';
 import { BarList, ChartCard, ColumnChart } from '@/components/charts/MiniCharts';
+import { useAutoImport } from './WhatsWorkingCard';
 
 /**
  * What worked on the account, from every video it has posted on TikTok
@@ -45,6 +46,7 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const autoImporting = useAutoImport(data, load);
 
   const importNow = async () => {
     setImporting(true);
@@ -70,9 +72,9 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
   if (!data) return <div className="exec-card p-8 animate-pulse h-48" style={{ backgroundColor: 'var(--bg-surface-raised)' }} />;
 
   const importButton = (
-    <button type="button" onClick={importNow} disabled={importing} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)] text-body-sm font-semibold">
-      {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : data.videoCount ? <RefreshCw className="h-4 w-4" /> : <Download className="h-4 w-4" />}
-      {importing ? 'Importing…' : data.videoCount ? 'Refresh numbers' : 'Import my past videos'}
+    <button type="button" onClick={importNow} disabled={importing || autoImporting} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)] text-body-sm font-semibold">
+      {importing || autoImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : data.videoCount ? <RefreshCw className="h-4 w-4" /> : <Download className="h-4 w-4" />}
+      {importing || autoImporting ? 'Importing…' : data.videoCount ? 'Refresh numbers' : 'Import my past videos'}
     </button>
   );
 
