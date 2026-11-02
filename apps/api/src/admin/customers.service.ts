@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { PlanTier, SubscriptionStatus, PostStatus, ConnectionStatus } from '@prisma/client';
+import { PlanTier, SubscriptionStatus, PostStatus, ConnectionStatus, Prisma } from '@prisma/client';
 
 /**
  * Backs the Admin dashboard's Customers list + detail pages -- every
@@ -159,7 +159,7 @@ export class CustomersService {
     if (!brandIds.length) return { items: [], total: 0, page: params.page, limit: params.limit };
 
     const since = params.days ? new Date(Date.now() - params.days * 24 * 60 * 60 * 1000) : null;
-    const where = {
+    const where: Prisma.PostWhereInput = {
       brandId: { in: brandIds },
       ...(params.status ? { status: params.status } : {}),
       ...(since ? { OR: [{ publishedAt: { gte: since } }, { publishedAt: null, scheduledAt: { gte: since } }, { publishedAt: null, scheduledAt: null, createdAt: { gte: since } }] } : {}),
@@ -168,7 +168,7 @@ export class CustomersService {
       this.prisma.post.count({ where }),
       this.prisma.post.findMany({
         where,
-        orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { scheduledAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+        orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { scheduledAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }] as Prisma.PostOrderByWithRelationInput[],
         skip: (params.page - 1) * params.limit,
         take: params.limit,
         select: {

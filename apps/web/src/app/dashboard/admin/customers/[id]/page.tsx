@@ -62,7 +62,7 @@ const STATUSES = [
 const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'neutral' | 'purple'> = { PUBLISHED: 'success', FAILED: 'warning', SCHEDULED: 'purple' };
 const compact = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
 
-function Chips<T extends string>({ options, value, onChange, label }: { options: readonly { key: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+function Chips({ options, value, onChange, label }: { options: readonly { key: string; label: string }[]; value: string; onChange: (v: string) => void; label: string }) {
   return (
     <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
       {options.map((o) => (
@@ -88,8 +88,8 @@ function Chips<T extends string>({ options, value, onChange, label }: { options:
 
 /** Every post this customer has, filtered by age and status. */
 function CustomerPosts({ id }: { id: string }) {
-  const [range, setRange] = useState<(typeof RANGES)[number]['key']>('all');
-  const [status, setStatus] = useState<(typeof STATUSES)[number]['key']>('');
+  const [range, setRange] = useState<string>('all');
+  const [status, setStatus] = useState<string>('');
   const [page, setPage] = useState(1);
   const [data, setData] = useState<PostPage | null>(null);
   const [error, setError] = useState<string | null>(null);
