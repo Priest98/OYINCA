@@ -2,7 +2,7 @@ import { Controller, Get, Param, Query, UseGuards, BadRequestException } from '@
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlatformAdminGuard } from '../auth/platform-admin.guard';
 import { CustomersService } from './customers.service';
-import { PlanTier, SubscriptionStatus } from '@prisma/client';
+import { PlanTier, PostStatus, SubscriptionStatus } from '@prisma/client';
 import { parsePage, parseLimit } from './pagination.util';
 
 @UseGuards(JwtAuthGuard, PlatformAdminGuard)
@@ -31,6 +31,27 @@ export class CustomersController {
       plan: plan as PlanTier | undefined,
       status: status as SubscriptionStatus | undefined,
       search,
+    });
+  }
+
+  /** Every post the customer has, any age; ?days=7|30|90 narrows it, ?status filters. */
+  @Get(':id/posts')
+  async posts(
+    @Param('id') id: string,
+    @Query('days') days?: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    if (status && !Object.values(PostStatus).includes(status as PostStatus)) {
+      throw new BadRequestException(`Invalid status. Expected one of: ${Object.values(PostStatus).join(', ')}`);
+    }
+    const d = days ? parseInt(days, 10) : undefined;
+    return this.customersService.listPosts(id, {
+      days: d && Number.isFinite(d) && d > 0 ? Math.min(d, 3650) : undefined,
+      status: status as PostStatus | undefined,
+      page: parsePage(page),
+      limit: parseLimit(limit, 50),
     });
   }
 

@@ -102,6 +102,11 @@ export class CustomersService {
 
     const brandIds = org.brands.map((b) => b.id);
 
+    const day = 24 * 60 * 60 * 1000;
+    const published = (sinceDays?: number) => this.prisma.post.count({
+      where: { brandId: { in: brandIds }, status: PostStatus.PUBLISHED, ...(sinceDays ? { publishedAt: { gte: new Date(Date.now() - sinceDays * day) } } : {}) },
+    });
+    const [publishedLast30d, publishedAllTime] = brandIds.length ? await Promise.all([published(30), published()]) : [0, 0];
     const [failedPosts, publishedLast7d, expiredConnections, lastPost] = brandIds.length
       ? await Promise.all([
           this.prisma.post.count({ where: { brandId: { in: brandIds }, status: PostStatus.FAILED } }),
@@ -133,9 +138,66 @@ export class CustomersService {
       activity: {
         failedPostsAllTime: failedPosts,
         publishedLast7d,
+        publishedLast30d,
+        publishedAllTime,
         expiredConnections,
         lastActivityAt: lastPost?.updatedAt ?? null,
       },
+    };
+  }
+
+  /**
+   * A customer's posts for the admin page, newest first, any age. `days`
+   * limits to posts scheduled or published in that many days (omit for all
+   * time). Each row carries the latest TikTok counts when the video has synced.
+   */
+  async listPosts(id: string, params: { days?: number; status?: PostStatus; page: number; limit: number }) {
+    const org = await this.prisma.organization.findUnique({ where: { id }, select: { brands: { select: { id: true, name: true } } } });
+    if (!org) throw new NotFoundException('Customer not found.');
+    const brandIds = org.brands.map((b) => b.id);
+    const brandName = new Map(org.brands.map((b) => [b.id, b.name]));
+    if (!brandIds.length) return { items: [], total: 0, page: params.page, limit: params.limit };
+
+    const since = params.days ? new Date(Date.now() - params.days * 24 * 60 * 60 * 1000) : null;
+    const where = {
+      brandId: { in: brandIds },
+      ...(params.status ? { status: params.status } : {}),
+      ...(since ? { OR: [{ publishedAt: { gte: since } }, { publishedAt: null, scheduledAt: { gte: since } }, { publishedAt: null, scheduledAt: null, createdAt: { gte: since } }] } : {}),
+    };
+    const [total, posts] = await Promise.all([
+      this.prisma.post.count({ where }),
+      this.prisma.post.findMany({
+        where,
+        orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { scheduledAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+        skip: (params.page - 1) * params.limit,
+        take: params.limit,
+        select: {
+          id: true, brandId: true, caption: true, status: true, postType: true, scheduledAt: true, publishedAt: true, createdAt: true,
+          targets: {
+            select: { id: true, platform: true, status: true },
+          },
+        },
+      }),
+    ]);
+    const targetIds = posts.flatMap((p) => p.targets.map((t) => t.id));
+    const videos = targetIds.length
+      ? await this.prisma.platformVideo.findMany({
+          where: { postTargetId: { in: targetIds } },
+          select: { postTargetId: true, views: true, likes: true, comments: true, shares: true, lastSyncedAt: true },
+        })
+      : [];
+    const videoByTarget = new Map(videos.map((v) => [v.postTargetId, v]));
+    return {
+      items: posts.map((p) => {
+        const t = p.targets[0];
+        const v = p.targets.map((x) => videoByTarget.get(x.id)).find(Boolean);
+        return {
+          id: p.id, brand: brandName.get(p.brandId) ?? '', caption: p.caption.slice(0, 200), status: p.status, postType: p.postType,
+          platform: t?.platform ?? null, scheduledAt: p.scheduledAt, publishedAt: p.publishedAt, createdAt: p.createdAt,
+          stats: v ? { views: v.views, likes: v.likes, comments: v.comments, shares: v.shares, syncedAt: v.lastSyncedAt } : null,
+        };
+      }),
+      total, page: params.page, limit: params.limit,
     };
   }
 }

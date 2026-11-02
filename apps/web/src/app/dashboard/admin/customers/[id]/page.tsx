@@ -32,9 +32,140 @@ interface CustomerDetail {
   activity: {
     failedPostsAllTime: number;
     publishedLast7d: number;
+    publishedLast30d?: number;
+    publishedAllTime?: number;
     expiredConnections: number;
     lastActivityAt: string | null;
   };
+}
+
+type CustomerPost = {
+  id: string; brand: string; caption: string; status: string; postType: string; platform: string | null;
+  scheduledAt: string | null; publishedAt: string | null; createdAt: string;
+  stats: { views: number; likes: number; comments: number; shares: number; syncedAt: string } | null;
+};
+type PostPage = { items: CustomerPost[]; total: number; page: number; limit: number };
+
+const RANGES = [
+  { key: '7', label: '7 days' },
+  { key: '30', label: '30 days' },
+  { key: '90', label: '90 days' },
+  { key: 'all', label: 'All time' },
+] as const;
+const STATUSES = [
+  { key: '', label: 'All' },
+  { key: 'PUBLISHED', label: 'Published' },
+  { key: 'SCHEDULED', label: 'Scheduled' },
+  { key: 'NEEDS_APPROVAL', label: 'Needs approval' },
+  { key: 'FAILED', label: 'Failed' },
+] as const;
+const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'neutral' | 'purple'> = { PUBLISHED: 'success', FAILED: 'warning', SCHEDULED: 'purple' };
+const compact = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
+
+function Chips<T extends string>({ options, value, onChange, label }: { options: readonly { key: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.key || 'all'}
+          type="button"
+          role="radio"
+          aria-checked={value === o.key}
+          onClick={() => onChange(o.key)}
+          className="min-h-[36px] px-3 rounded-full text-caption font-semibold border"
+          style={{
+            borderColor: value === o.key ? 'var(--accent-primary)' : 'var(--card-border)',
+            background: value === o.key ? 'var(--accent-primary)' : 'transparent',
+            color: value === o.key ? 'var(--text-on-accent)' : 'var(--text-secondary)',
+          }}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Every post this customer has, filtered by age and status. */
+function CustomerPosts({ id }: { id: string }) {
+  const [range, setRange] = useState<(typeof RANGES)[number]['key']>('all');
+  const [status, setStatus] = useState<(typeof STATUSES)[number]['key']>('');
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<PostPage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const q = new URLSearchParams({ page: String(page), limit: '50' });
+    if (range !== 'all') q.set('days', range);
+    if (status) q.set('status', status);
+    apiFetch<PostPage>(`/admin/customers/${id}/posts?${q.toString()}`)
+      .then((d) => { if (active) { setData(d); setError(null); } })
+      .catch((e: unknown) => { if (active) setError(errorText(e) || "Couldn't load posts."); });
+    return () => { active = false; };
+  }, [id, range, status, page]);
+
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
+  const when = (p: CustomerPost) => {
+    const d = p.publishedAt || p.scheduledAt || p.createdAt;
+    return new Date(d).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-overline" style={{ color: 'var(--text-muted)' }}>Posts{data ? ` (${data.total})` : ''}</h2>
+        <Chips label="Time range" options={RANGES} value={range} onChange={(v) => { setRange(v); setPage(1); }} />
+      </div>
+      <Chips label="Status" options={STATUSES} value={status} onChange={(v) => { setStatus(v); setPage(1); }} />
+      {error ? (
+        <p className="text-body-sm" style={{ color: 'var(--accent-warning)' }}>{error}</p>
+      ) : !data ? (
+        <SkeletonListRows count={3} />
+      ) : data.items.length === 0 ? (
+        <p className="text-body-sm" style={{ color: 'var(--text-muted)' }}>No posts in this range.</p>
+      ) : (
+        <div className="exec-card card-pad overflow-x-auto">
+          <table className="w-full text-body-sm min-w-[720px]">
+            <thead>
+              <tr className="text-left text-caption" style={{ color: 'var(--text-muted)' }}>
+                <th className="py-2 pr-2 font-medium">Date</th>
+                <th className="py-2 pr-2 font-medium">Post</th>
+                <th className="py-2 pr-2 font-medium">Status</th>
+                <th className="py-2 pr-2 font-medium text-right">Views</th>
+                <th className="py-2 pr-2 font-medium text-right">Likes</th>
+                <th className="py-2 pr-2 font-medium text-right">Comments</th>
+                <th className="py-2 font-medium text-right">Shares</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.items.map((p) => (
+                <tr key={p.id} className="border-t align-top" style={{ borderColor: 'var(--card-border)' }}>
+                  <td className="py-2 pr-2 whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>{when(p)}</td>
+                  <td className="py-2 pr-2 max-w-[340px]">
+                    <span className="line-clamp-2" style={{ color: 'var(--text-primary)' }} title={p.caption}>{p.caption || '(no caption)'}</span>
+                    <span className="text-caption" style={{ color: 'var(--text-muted)' }}>{[p.platform, p.postType === 'CAROUSEL' ? 'Carousel' : null, p.brand].filter(Boolean).join(' · ')}</span>
+                  </td>
+                  <td className="py-2 pr-2"><Badge variant={STATUS_VARIANT[p.status] ?? 'neutral'}>{p.status.replace('_', ' ')}</Badge></td>
+                  <td className="py-2 pr-2 text-right tabular-nums font-semibold" style={{ color: 'var(--text-primary)' }}>{p.stats ? compact(p.stats.views) : '–'}</td>
+                  <td className="py-2 pr-2 text-right tabular-nums">{p.stats ? compact(p.stats.likes) : '–'}</td>
+                  <td className="py-2 pr-2 text-right tabular-nums">{p.stats ? compact(p.stats.comments) : '–'}</td>
+                  <td className="py-2 text-right tabular-nums">{p.stats ? compact(p.stats.shares) : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {pages > 1 && (
+            <div className="mt-3 flex items-center justify-end gap-2 text-caption">
+              <button type="button" className="btn-secondary min-h-[36px] px-3 rounded-[var(--radius-md)]" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Previous</button>
+              <span style={{ color: 'var(--text-muted)' }}>Page {page} of {pages}</span>
+              <button type="button" className="btn-secondary min-h-[36px] px-3 rounded-[var(--radius-md)]" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Next</button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function CustomerDetailPage() {
@@ -117,8 +248,11 @@ export default function CustomerDetailPage() {
           </p>
         </div>
         <div className="exec-card card-pad">
-          <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Published (7d)</p>
-          <p className="text-h1 mt-2" style={{ color: 'var(--text-primary)' }}>{data.activity.publishedLast7d}</p>
+          <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Published</p>
+          <p className="text-h1 mt-2" style={{ color: 'var(--text-primary)' }}>{data.activity.publishedAllTime ?? data.activity.publishedLast7d}</p>
+          <p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>
+            {data.activity.publishedLast7d} in 7 days · {data.activity.publishedLast30d ?? '–'} in 30 days
+          </p>
         </div>
         <div className="exec-card card-pad">
           <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Expired connections</p>
@@ -133,6 +267,8 @@ export default function CustomerDetailPage() {
           </p>
         </div>
       </div>
+
+      <CustomerPosts id={data.id} />
 
       <div className="space-y-3">
         <h2 className="text-overline" style={{ color: 'var(--text-muted)' }}>Brands ({data.brands.length})</h2>
