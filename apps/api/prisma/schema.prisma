@@ -914,6 +914,9 @@ model Post {
   scheduledAt      DateTime?    @db.Timestamptz(6)
   optimalScore     Int?
   peakTimeDetected Boolean      @default(false)
+  // Why Oyinca picked scheduledAt, when it came from measured results
+  // (SchedulingService.timePreference). Null when the general table decided.
+  scheduleReason   String?
   // Lightweight content-type tag (e.g. "video:promotional") set by the AI
   // publishing calendar so the scheduler can avoid placing similar content
   // back-to-back. Nullable: posts created outside that pipeline (manual,

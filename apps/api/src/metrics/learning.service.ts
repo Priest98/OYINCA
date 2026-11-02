@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemoryEntryType } from '@prisma/client';
+import { analyzeVideoHistory } from './video-insights';
 
-// How often a brand's insights get recomputed. Runs inside the same daily
-// cron as metrics sync, but only actually does work for a brand once every
-// this-many days -- a fresh performance snapshot every day doesn't mean the
-// underlying pillar ranking should reshuffle every day too.
-const LEARNING_INTERVAL_DAYS = 7;
+// How often a brand's insights get recomputed: daily, straight after the
+// metrics sync in the same cron (20 h so a run that starts a little earlier
+// than yesterday's still counts as due). Findings stay evidence-gated, and an
+// unchanged finding is not rewritten, so daily runs don't churn the Brain.
+const LEARNING_INTERVAL_DAYS = 20 / 24;
 
 // Sample-size gates -- see brief: "do not overreact to one viral or one
 // poor post." A pillar needs a real number of published posts with
@@ -229,15 +230,27 @@ export class LearningService {
         where: { brandId, platform: 'TIKTOK', postedAt: { not: null } },
         orderBy: { postedAt: 'desc' },
         take: HISTORY_MAX_VIDEOS,
-        select: { postedAt: true, views: true, likes: true, comments: true, shares: true },
+        select: { platformVideoId: true, caption: true, durationSec: true, postedAt: true, views: true, likes: true, comments: true, shares: true },
       }),
     ]);
     const tz = brand?.amaiEngineConfig?.timeZone && brand.amaiEngineConfig.timeZone !== 'UTC' ? brand.amaiEngineConfig.timeZone : brand?.timezone || 'UTC';
     const summary = summarizeVideoHistory(videos, tz);
+    // Length, caption opening, caption length and hashtags: the same
+    // evidence-gated findings the Intelligence page shows, phrased for the
+    // caption writer (it reads these via buildPromptContext).
+    const analysis = analyzeVideoHistory(videos, tz);
+    const asGuidance = (key: string) => {
+      const lines = analysis.findingsByFactor[key];
+      return lines?.length ? `On this TikTok account: ${lines.join(' ')}` : undefined;
+    };
     const findings: Array<[string, string | undefined]> = [
       ['history_baseline', summary.baseline],
       ['history_best_window', summary.bestWindow],
       ['history_best_day', summary.bestDay],
+      ['history_length', asGuidance('length')],
+      ['history_hook', asGuidance('hook')],
+      ['history_caption', asGuidance('caption')],
+      ['history_hashtags', asGuidance('hashtags')],
     ];
     let written = 0;
     for (const [key, value] of findings) {
@@ -249,6 +262,8 @@ export class LearningService {
 
   /** Supersedes any prior insight under the same key rather than piling up duplicates every week. */
   private async writeInsight(brandId: string, brainId: string, key: string, value: string): Promise<void> {
+    const current = await this.prisma.memoryEntry.findFirst({ where: { brainId, key, active: true }, select: { value: true } });
+    if (current?.value === value) return; // unchanged: keep the existing entry
     await this.prisma.memoryEntry.updateMany({ where: { brainId, key, active: true }, data: { active: false } });
     await this.prisma.memoryEntry.create({
       data: { brandId, brainId, type: MemoryEntryType.PERFORMANCE_INSIGHT, key, value, confidence: 0.7 },
@@ -259,8 +274,8 @@ export class LearningService {
     const active = await this.prisma.memoryEntry.findMany({
       where: { brainId, active: true, type: MemoryEntryType.PERFORMANCE_INSIGHT },
       orderBy: { createdAt: 'desc' },
-      // Pillar findings (up to 2) plus history findings (up to 3).
-      take: 5,
+      // Pillar findings (up to 2) plus history findings (up to 7).
+      take: 9,
     });
     if (!active.length) return;
 

@@ -153,7 +153,9 @@ export class BusinessBrainService {
     if (brain.bannedPhrases.length) lines.push(`Never use these specific words or phrases, under any circumstances: ${brain.bannedPhrases.join(', ')}`);
 
     const insights = brain.learnedInsights as unknown as { summary?: string } | null;
-    if (insights?.summary) lines.push(`Learned from past performance: ${insights.summary}`);
+    // Measured on this account's own videos (LearningService). Applied to the
+    // caption's opening, length and hashtag count; never stated to the reader.
+    if (insights?.summary) lines.push(`Learned from this account's past performance (follow it when writing the caption's opening line, its length and how many hashtags to use; do not mention these numbers in the caption): ${insights.summary}`);
 
     // The "one structural gap" the $1M ARR blueprint's audit flagged: without
     // this, every generation either stayed generic or risked inventing

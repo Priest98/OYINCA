@@ -801,9 +801,10 @@ export class EngineService {
     let post: Awaited<ReturnType<typeof this.prisma.post.create>> | undefined;
     let scheduledAt!: Date;
     let priorityUsed!: number;
+    let scheduleReason: string | null = null;
     let optimalScore!: number;
     for (let attempt = 1; attempt <= MAX_SLOT_RETRIES; attempt++) {
-      ({ scheduledAt, priorityUsed } = attempt === 1
+      ({ scheduledAt, priorityUsed, reason: scheduleReason = null } = attempt === 1
         ? firstSlot
         : await this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind, contentCategory }));
       // 1=primary table slot -> 95, 2/3=secondary/tertiary -> a bit lower,
@@ -826,6 +827,7 @@ export class EngineService {
             source: asset.source,
             status: postStatus,
             scheduledAt,
+            scheduleReason,
             optimalScore,
             contentCategory,
             contentPillar,
@@ -1107,8 +1109,9 @@ export class EngineService {
     const MAX_SLOT_RETRIES = 3;
     let post: Awaited<ReturnType<typeof this.prisma.post.create>> | undefined;
     let scheduledAt!: Date;
+    let scheduleReason: string | null = null;
     for (let attempt = 1; attempt <= MAX_SLOT_RETRIES; attempt++) {
-      ({ scheduledAt } = await this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind: primaryIsVideo ? 'video' : 'image', contentCategory }));
+      ({ scheduledAt, reason: scheduleReason = null } = await this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind: primaryIsVideo ? 'video' : 'image', contentCategory }));
       try {
         post = await this.prisma.post.create({
           data: {
@@ -1119,6 +1122,7 @@ export class EngineService {
             status: PostStatus.NEEDS_APPROVAL,
             postType: dto.postType === 'CAROUSEL' ? 'CAROUSEL' : 'SINGLE',
             scheduledAt,
+            scheduleReason,
             contentCategory,
             contentPillar,
             media: {
@@ -1250,6 +1254,7 @@ export class EngineService {
         hashtags: overrides?.hashtags ?? post.hashtags,
         ctaText: overrides?.ctaText !== undefined ? overrides.ctaText : post.ctaText,
         scheduledAt,
+        ...(scheduledAt.getTime() !== post.scheduledAt?.getTime() ? { scheduleReason: null } : {}),
         status: PostStatus.SCHEDULED,
         approvedAt: new Date(),
       },
@@ -1510,6 +1515,8 @@ export class EngineService {
         hashtags: dto.hashtags ?? post.hashtags,
         ctaText: dto.ctaText !== undefined ? dto.ctaText : post.ctaText,
         scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : post.scheduledAt,
+        // A time the person picked replaces the one Oyinca explained.
+        ...(dto.scheduledAt && new Date(dto.scheduledAt).getTime() !== post.scheduledAt?.getTime() ? { scheduleReason: null } : {}),
       },
     });
 

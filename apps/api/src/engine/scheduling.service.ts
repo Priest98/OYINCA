@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Platform, PostStatus, ScheduleStartOption, SchedulingPlatform } from '@prisma/client';
+import { accountPreference, applyPreference, oyincaPreference, preferenceReason, type TimePreference } from './time-preference';
 
 interface PostingSlot {
   priority: number;
@@ -25,7 +26,14 @@ export interface SlotAssignment {
   scheduledAt: Date;
   /** 1=primary table slot, 2/3=secondary/tertiary, 99=generated fallback time. */
   priorityUsed: number;
+  /** Why this time, when it came from measured results (shown on the post). */
+  reason?: string | null;
 }
+
+// The cross-account pattern changes slowly; recompute at most every 6 hours
+// per time zone instead of on every upload.
+const OYINCA_PATTERN_TTL_MS = 6 * 60 * 60 * 1000;
+const oyincaPatternCache = new Map<string, { at: number; pref: TimePreference | null }>();
 
 const MAX_DAYS_TO_SEARCH = 120;
 // Every other pipeline stage (each AI Gateway call, the pipeline as a
@@ -99,7 +107,8 @@ export class SchedulingService {
     // per-day/per-candidate queries, which issued up to hundreds of sequential
     // round trips and were the slowest stage of the upload pipeline.
     const tablePlatformPromise = this.pickTimeTablePlatform(brandId, config.schedulingPlatform);
-    const [slotsByDay, calendar, beforeWindow] = await Promise.all([
+    const [preference, slotsByDay, calendar, beforeWindow] = await Promise.all([
+      tablePlatformPromise.then((platform) => (platform === Platform.TIKTOK ? this.timePreference(brandId, timeZone) : null)),
       tablePlatformPromise.then((platform) => this.getSlotsByDayOfWeek(platform)),
       this.prisma.post.findMany({
         where: { brandId, scheduledAt: { gte: windowStart, lt: windowEnd }, status: { not: PostStatus.REJECTED } },
@@ -144,7 +153,7 @@ export class SchedulingService {
       const existingCountForDay = scheduled.filter((post) => post.at >= dayStart && post.at < dayEnd).length;
       if (existingCountForDay >= postsPerDay) continue; // day already full, try next day
 
-      const candidates = this.buildCandidateTimesForDay(slotsByDay[dayOfWeek] || [], postsPerDay);
+      const candidates = applyPreference(this.buildCandidateTimesForDay(slotsByDay[dayOfWeek] || [], postsPerDay), preference);
 
       for (const candidate of candidates) {
         const candidateUtc = this.zonedTimeToUtc(civil.year, civil.month, civil.day, candidate.hour, candidate.minute, timeZone);
@@ -161,7 +170,8 @@ export class SchedulingService {
           continue; // try the next candidate time/day for this asset instead
         }
 
-        return { scheduledAt: candidateUtc, priorityUsed: candidate.priority };
+        const inPreferred = preference && candidate.hour >= preference.from && candidate.hour < preference.to;
+        return { scheduledAt: candidateUtc, priorityUsed: candidate.priority, reason: inPreferred ? preferenceReason(preference) : null };
       }
     }
 
@@ -171,6 +181,39 @@ export class SchedulingService {
     // 1 hour" rather than throwing, so an upload never fails outright.
     this.logger.warn(`SchedulingService: no ideal slot found within ${MAX_DAYS_TO_SEARCH} days for brand ${brandId}; falling back to now+1h.`);
     return { scheduledAt: new Date(now.getTime() + 60 * 60 * 1000), priorityUsed: 99 };
+  }
+
+  /**
+   * The posting window measured results favour (see time-preference.ts): the
+   * account's own TikTok videos first, then the pattern across Oyinca
+   * accounts. Never throws: scheduling must not fail over analytics.
+   */
+  async timePreference(brandId: string, timeZone: string): Promise<TimePreference | null> {
+    try {
+      const own = await this.prisma.platformVideo.findMany({
+        where: { brandId, platform: Platform.TIKTOK, postedAt: { not: null } },
+        orderBy: { postedAt: 'desc' },
+        take: 500,
+        select: { postedAt: true, views: true },
+      });
+      const mine = accountPreference(own, timeZone);
+      if (mine) return mine;
+
+      const cached = oyincaPatternCache.get(timeZone);
+      if (cached && Date.now() - cached.at < OYINCA_PATTERN_TTL_MS) return cached.pref;
+      const all = await this.prisma.platformVideo.findMany({
+        where: { platform: Platform.TIKTOK, postedAt: { not: null } },
+        orderBy: { postedAt: 'desc' },
+        take: 10_000,
+        select: { postedAt: true, views: true, socialAccountId: true },
+      });
+      const pref = oyincaPreference(all, timeZone);
+      oyincaPatternCache.set(timeZone, { at: Date.now(), pref });
+      return pref;
+    } catch (e: any) {
+      this.logger.warn(`Time preference unavailable for brand ${brandId}: ${e?.message || e}`);
+      return null;
+    }
   }
 
   /** Heuristic content-type tag used for the back-to-back diversity check. */

@@ -45,6 +45,8 @@ export type VideoHistoryInsights = {
   trend: { month: string; videos: number; medianViews: number }[];
   factors: InsightFactor[];
   findings: string[];
+  /** The same findings grouped by factor key (time, day, length, hook, caption, hashtags). */
+  findingsByFactor: Record<string, string[]>;
   top: { id: string; caption: string; views: number; engagementRate: number; postedAt: string | null }[];
   bottom: { id: string; caption: string; views: number; engagementRate: number; postedAt: string | null }[];
 };
@@ -54,7 +56,7 @@ const MIN_PER_BUCKET = 3;
 const LIFT = 1.2;
 const SETTLE_MS = 48 * 60 * 60 * 1000;
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const WINDOWS = [
+export const WINDOWS = [
   { key: 'night', label: '00:00–06:00', from: 0, to: 6 },
   { key: 'morning', label: '06:00–10:00', from: 6, to: 10 },
   { key: 'midday', label: '10:00–14:00', from: 10, to: 14 },
@@ -132,6 +134,7 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
     trend: [],
     factors: [],
     findings: [],
+    findingsByFactor: {},
     top: [],
     bottom: [],
   };
@@ -193,12 +196,13 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
     caption: (b) => `with ${b.label.charAt(0).toLowerCase()}${b.label.slice(1)} captions`,
     hashtags: (b) => `with ${b.label.charAt(0).toLowerCase()}${b.label.slice(1)}`,
   };
-  const findings: { text: string; weight: number }[] = [];
+  const findings: { text: string; weight: number; factor: string }[] = [];
   for (const f of factors) {
-    if (f.best) findings.push({ weight: f.best.lift, text: `Videos ${describe[f.key](f.best)} got ${pct(f.best.lift)} more views than usual (median ${fmt(f.best.medianViews)} vs ${fmt(overall)}, ${f.best.count} videos).` });
-    if (f.worst) findings.push({ weight: 1 / Math.max(f.worst.lift, 0.01), text: `Videos ${describe[f.key](f.worst)} got ${pct(f.worst.lift)} fewer views than usual (median ${fmt(f.worst.medianViews)}, ${f.worst.count} videos).` });
+    if (f.best) findings.push({ factor: f.key, weight: f.best.lift, text: `Videos ${describe[f.key](f.best)} got ${pct(f.best.lift)} more views than usual (median ${fmt(f.best.medianViews)} vs ${fmt(overall)}, ${f.best.count} videos).` });
+    if (f.worst) findings.push({ factor: f.key, weight: 1 / Math.max(f.worst.lift, 0.01), text: `Videos ${describe[f.key](f.worst)} got ${pct(f.worst.lift)} fewer views than usual (median ${fmt(f.worst.medianViews)}, ${f.worst.count} videos).` });
   }
-  base.findings = findings.sort((a, b) => b.weight - a.weight).slice(0, 6).map((x) => x.text);
+  base.findings = [...findings].sort((a, b) => b.weight - a.weight).slice(0, 6).map((x) => x.text);
+  for (const f of findings) (base.findingsByFactor[f.factor] ??= []).push(f.text);
 
   const byMonth = new Map<string, number[]>();
   for (const r of settled) {
