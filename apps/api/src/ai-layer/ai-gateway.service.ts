@@ -42,6 +42,9 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const configuredAttempts = Number(process.env.AI_MAX_KEY_ATTEMPTS_PER_PROVIDER || 1);
 const MAX_KEY_ATTEMPTS_PER_PROVIDER = Number.isFinite(configuredAttempts)
   ? Math.max(1, Math.min(3, Math.floor(configuredAttempts))) : 1;
+const QUOTA_EXTRA_KEY_ATTEMPTS = 4;
+const isQuotaSpent = (message: string) =>
+  /per.?day|daily|exceeded your current quota|RESOURCE_EXHAUSTED|\b429\b|quota/i.test(message) && !/per.?minute|\btpm\b/i.test(message);
 
 /**
  * The single entry point every AI request in the application goes
@@ -200,8 +203,15 @@ export class AiGatewayService {
     req: AiGatewayRequest,
     timeoutMs: number,
   ): Promise<{ text: string; provider: string; keyLabel: string; tokensUsed?: number } | null> {
-    for (let attempt = 0; attempt < MAX_KEY_ATTEMPTS_PER_PROVIDER; attempt++) {
+    // A key whose quota is spent fails fast and is benched at once, so moving
+    // straight to another key costs almost nothing: allow up to
+    // QUOTA_EXTRA_KEY_ATTEMPTS more keys for that case only.
+    let maxAttempts = MAX_KEY_ATTEMPTS_PER_PROVIDER;
+    const triedKeys = new Set<string>();
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const key = await this.keyManager.getNextKey(providerName);
+      if (key && triedKeys.has(key.label)) break; // every usable key already tried
+      if (key) triedKeys.add(key.label);
       if (!key) return null; // provider claims configured but no usable key found
 
       this.logger.log(`[${req.label}] api key selected: ${key.label} (attempt ${attempt + 1}/${MAX_KEY_ATTEMPTS_PER_PROVIDER})`);
@@ -220,6 +230,9 @@ export class AiGatewayService {
         // repeats the same request and delays the configured fallback.
         if (error instanceof AiProviderRequestError && error.details.code === 'model_not_found') {
           break;
+        }
+        if (isQuotaSpent(message) && maxAttempts < MAX_KEY_ATTEMPTS_PER_PROVIDER + QUOTA_EXTRA_KEY_ATTEMPTS && attempt === maxAttempts - 1) {
+          maxAttempts++;
         }
         if (attempt < MAX_KEY_ATTEMPTS_PER_PROVIDER - 1) {
           this.logger.log(`[${req.label}] retry executed: trying next ${providerName} key`);

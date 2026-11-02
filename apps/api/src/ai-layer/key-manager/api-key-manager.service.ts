@@ -40,7 +40,7 @@ const TPM_RATE_LIMIT_COOLDOWN_MS = 60 * 1000;
 
 /**
  * Multi-key round robin + failover for providers that support it (Groq
- * today). Discovers every configured key for a provider from environment
+ * and Gemini). Discovers every configured key for a provider from environment
  * variables, distributes requests across them round-robin, and benches a
  * key that's failing repeatedly instead of letting it eat one out of every
  * N requests forever.
@@ -151,7 +151,10 @@ export class ApiKeyManagerService {
     const consecutiveFailures = prev.consecutiveFailures + 1;
 
     let disabledUntil: number | null = prev.disabledUntil;
-    if (consecutiveFailures >= FAILURE_THRESHOLD) {
+    // A spent daily quota won't recover on the next request, so bench the key
+    // at once instead of letting it fail two more calls first.
+    const quotaSpent = /per.?day|daily|exceeded your current quota|RESOURCE_EXHAUSTED/i.test(errorMessage) && !/per.?minute|\btpm\b/i.test(errorMessage);
+    if (consecutiveFailures >= FAILURE_THRESHOLD || quotaSpent) {
       disabledUntil = Date.now() + this.cooldownForError(errorMessage);
       this.logger.warn(
         `Key ${label} (${provider}) disabled until ${new Date(disabledUntil).toISOString()} after ${consecutiveFailures} consecutive failures: ${errorMessage}`,

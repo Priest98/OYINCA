@@ -48,13 +48,12 @@ const configuredFloor = Number(process.env.GEMINI_MIN_OUTPUT_TOKENS || 2048);
 const MIN_OUTPUT_TOKENS = Number.isFinite(configuredFloor) ? Math.max(256, Math.min(8192, Math.floor(configuredFloor))) : 2048;
 
 /**
- * Gemini adapter. Single-key today (the @google/genai client is
- * constructed once from GEMINI_API_KEY at module init, matching the
- * original AiService's behavior) -- supportsMultipleKeys is false, so
- * ApiKeyManagerService never tries to round-robin this provider. Adding
- * multi-key support later is a matter of constructing the client per-call
- * with a resolved key instead of once at startup; not needed today since
- * this app only ever configures one Gemini key.
+ * Gemini adapter. Multi-key: ApiKeyManagerService discovers GEMINI_API_KEY,
+ * GEMINI_API_KEY_2..GEMINI_API_KEY_10 (or a comma-separated GEMINI_API_KEYS),
+ * round-robins across them, and on failure the gateway moves to the next key;
+ * a key that hits its daily quota is benched until it resets. Each call uses
+ * one key for everything (uploaded video files belong to that key's project).
+ * Keys only add quota when they come from different Google Cloud projects.
  *
  * Handles both text-only completions and vision calls (an `image_url`
  * content part gets downloaded and converted to Gemini's inlineData
@@ -65,25 +64,39 @@ const MIN_OUTPUT_TOKENS = Number.isFinite(configuredFloor) ? Math.max(256, Math.
 export class GeminiProvider implements AiProviderAdapter {
   readonly name = 'gemini';
   readonly model = MODEL;
-  readonly supportsMultipleKeys = false;
+  readonly supportsMultipleKeys = true;
   private readonly logger = new Logger(GeminiProvider.name);
-  private client: GoogleGenAI;
+  private readonly clients = new Map<string, GoogleGenAI>();
+  /** Test seam: when set, used for every call instead of a per-key client. */
+  client?: GoogleGenAI;
 
-  constructor() {
-    this.client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || 'placeholder' });
+  /** One client per key, reused across calls on a warm instance. */
+  private clientFor(apiKey: string): GoogleGenAI {
+    let client = this.clients.get(apiKey);
+    if (!client) {
+      client = new GoogleGenAI({ apiKey });
+      this.clients.set(apiKey, client);
+    }
+    return client;
   }
 
   isConfigured(): boolean {
-    return !!(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'placeholder');
+    const usable = (v?: string) => !!v && v !== 'placeholder';
+    if (usable(process.env.GEMINI_API_KEY) || usable(process.env.GEMINI_API_KEYS)) return true;
+    for (let i = 2; i <= 10; i++) if (usable(process.env[`GEMINI_API_KEY_${i}`])) return true;
+    return false;
   }
 
-  async complete(messages: AiChatMessage[], options: AiCompletionOptions): Promise<AiCompletionResult> {
+  async complete(messages: AiChatMessage[], options: AiCompletionOptions, apiKey?: string): Promise<AiCompletionResult> {
+    const key = apiKey || process.env.GEMINI_API_KEY;
+    if (!this.client && !key) throw new Error('Gemini call made without an API key.');
+    const client = this.client ?? this.clientFor(key as string);
     return withRequestDeadline(options.timeoutMs, options.signal, async (signal) => {
       // Media is downloaded and encoded (or uploaded) once, then reused across attempts.
       const uploadedFiles: string[] = [];
       let succeeded = false;
       try {
-      const contents = await this.toGeminiContents(messages, signal, uploadedFiles);
+      const contents = await this.toGeminiContents(client, messages, signal, uploadedFiles);
       const deadline = Date.now() + options.timeoutMs;
       const models = FALLBACK_MODEL && FALLBACK_MODEL !== MODEL ? [MODEL, FALLBACK_MODEL] : [MODEL];
       const unavailableModels = new Set<string>();
@@ -103,7 +116,7 @@ export class GeminiProvider implements AiProviderAdapter {
         const anotherAttemptPossible = call < MAX_CALLS - 1;
         const attemptBudget = anotherAttemptPossible ? Math.max(ATTEMPT_FLOOR_MS, Math.floor(remaining * ATTEMPT_SHARE)) : remaining;
         try {
-          const result = await this.generateOnce(model, contents, options.maxTokens, Math.max(1_000, Math.min(remaining, attemptBudget)), signal);
+          const result = await this.generateOnce(client, model, contents, options.maxTokens, Math.max(1_000, Math.min(remaining, attemptBudget)), signal);
           succeeded = true;
           return result;
         } catch (error: any) {
@@ -127,7 +140,7 @@ export class GeminiProvider implements AiProviderAdapter {
         // After a success the uploaded copy is no longer needed. After a
         // failure it is kept (Gemini deletes it after 48 hours) so the next
         // retry reuses it instead of uploading and waiting all over again.
-        if (succeeded) for (const name of uploadedFiles) void this.client.files.delete({ name }).catch(() => {});
+        if (succeeded) for (const name of uploadedFiles) void client.files.delete({ name }).catch(() => {});
       }
     });
   }
@@ -138,18 +151,18 @@ export class GeminiProvider implements AiProviderAdapter {
    * invocation) finds the copy an earlier attempt uploaded, reuses it if
    * Gemini has processed it, and waits on it if Gemini is still processing.
    */
-  private async uploadVideoFile(sourceUrl: string, data: Buffer, mimeType: string, signal: AbortSignal, uploadedFiles: string[]): Promise<{ fileUri: string; mimeType: string }> {
+  private async uploadVideoFile(client: GoogleGenAI, sourceUrl: string, data: Buffer, mimeType: string, signal: AbortSignal, uploadedFiles: string[]): Promise<{ fileUri: string; mimeType: string }> {
     const name = `files/oy-${createHash('sha256').update(sourceUrl).digest('hex').slice(0, 32)}`;
     uploadedFiles.push(name);
-    const lookup = () => this.client.files.get({ name, config: { abortSignal: signal } }).catch(() => null);
+    const lookup = () => client.files.get({ name, config: { abortSignal: signal } }).catch(() => null);
     let file = await lookup();
     if (file?.state === 'FAILED') {
-      await this.client.files.delete({ name }).catch(() => {});
+      await client.files.delete({ name }).catch(() => {});
       file = null;
     }
     if (!file) {
       try {
-        file = await this.client.files.upload({
+        file = await client.files.upload({
           file: new Blob([new Uint8Array(data)], { type: mimeType }),
           config: { name, mimeType, abortSignal: signal },
         });
@@ -168,7 +181,7 @@ export class GeminiProvider implements AiProviderAdapter {
         const t = setTimeout(resolve, 1_500);
         signal.addEventListener('abort', () => { clearTimeout(t); reject(signal.reason); }, { once: true });
       });
-      file = await this.client.files.get({ name, config: { abortSignal: signal } });
+      file = await client.files.get({ name, config: { abortSignal: signal } });
     }
     if (file.state !== 'ACTIVE' || !file.uri) {
       throw new Error(`Gemini could not process this video (${file.error?.message || file.state || 'unknown state'}).`);
@@ -176,10 +189,10 @@ export class GeminiProvider implements AiProviderAdapter {
     return { fileUri: file.uri, mimeType: file.mimeType || mimeType };
   }
 
-  private async generateOnce(model: string, contents: any, maxTokens: number, timeoutMs: number, signal: AbortSignal): Promise<AiCompletionResult> {
+  private async generateOnce(client: GoogleGenAI, model: string, contents: any, maxTokens: number, timeoutMs: number, signal: AbortSignal): Promise<AiCompletionResult> {
     let response;
     try {
-      response = await this.client.models.generateContent({ model, contents, config: {
+      response = await client.models.generateContent({ model, contents, config: {
         maxOutputTokens: Math.max(maxTokens, MIN_OUTPUT_TOKENS),
         abortSignal: signal,
         httpOptions: { timeout: timeoutMs, retryOptions: { attempts: 1 } },
@@ -220,7 +233,7 @@ export class GeminiProvider implements AiProviderAdapter {
    * matches the original single-turn caption/vision calls this adapter
    * replaces (no multi-turn conversations exist in this app yet).
    */
-  private async toGeminiContents(messages: AiChatMessage[], signal: AbortSignal, uploadedFiles: string[] = []) {
+  private async toGeminiContents(client: GoogleGenAI, messages: AiChatMessage[], signal: AbortSignal, uploadedFiles: string[] = []) {
     const last = messages[messages.length - 1];
     if (!last) throw new Error('Gemini call made with no messages.');
 
@@ -255,7 +268,7 @@ export class GeminiProvider implements AiProviderAdapter {
         }
         const video = Buffer.concat(chunks);
         if (video.byteLength > INLINE_MEDIA_BYTES) {
-          parts.push({ fileData: await this.uploadVideoFile(part.video_url.url, video, part.video_url.mimeType, signal, uploadedFiles) });
+          parts.push({ fileData: await this.uploadVideoFile(client, part.video_url.url, video, part.video_url.mimeType, signal, uploadedFiles) });
         } else {
           parts.push({ inlineData: { mimeType: part.video_url.mimeType, data: video.toString('base64') } });
         }
