@@ -50,3 +50,37 @@ test('the same request moves to the next key when one is out of quota', () => wi
   assert.equal(used.length, 3);
   assert.equal(new Set(used).size, 3); // three different keys
 }));
+
+test('a revoked key and a rate-limited key are skipped silently; the third key answers', () => withKeys(async () => {
+  const km = new ApiKeyManagerService(prisma);
+  const used = [];
+  const errs = [
+    new AiProviderRequestError('API key not valid. Please pass a valid API key. (API_KEY_INVALID)', { httpStatus: 400 }),
+    new AiProviderRequestError('Too many requests', { httpStatus: 429 }),
+  ];
+  const gemini = {
+    name: 'gemini', model: 'gemini-test', supportsMultipleKeys: true, isConfigured: () => true,
+    complete: async (_m, _o, key) => { used.push(key); const e = errs[used.length - 1]; if (e) throw e; return { text: 'ok' }; },
+  };
+  const groq = { name: 'groq', model: 'g', supportsMultipleKeys: true, isConfigured: () => false, complete: async () => ({ text: 'x' }) };
+  const failures = [];
+  const r = await new AiGatewayService(km, groq, gemini).generate({ messages: [{ role: 'user', content: 'hi' }], maxTokens: 10, label: 'test', failures });
+  assert.equal(r.text, 'ok');
+  assert.equal(new Set(used).size, 3);
+  assert.deepEqual(failures, []); // nothing surfaced when a key worked
+}));
+
+test('a malformed request is not retried on every key', () => withKeys(async () => {
+  const km = new ApiKeyManagerService(prisma);
+  let calls = 0;
+  const gemini = {
+    name: 'gemini', model: 'gemini-test', supportsMultipleKeys: true, isConfigured: () => true,
+    complete: async () => { calls++; throw new AiProviderRequestError('Invalid JSON payload received.', { httpStatus: 400 }); },
+  };
+  const groq = { name: 'groq', model: 'g', supportsMultipleKeys: true, isConfigured: () => false, complete: async () => ({ text: 'x' }) };
+  const failures = [];
+  const r = await new AiGatewayService(km, groq, gemini).generate({ messages: [{ role: 'user', content: 'hi' }], maxTokens: 10, label: 'test', failures });
+  assert.equal(r, null);
+  assert.equal(calls, 1);
+  assert.ok(failures.length >= 1);
+}));

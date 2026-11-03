@@ -42,9 +42,10 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const configuredAttempts = Number(process.env.AI_MAX_KEY_ATTEMPTS_PER_PROVIDER || 1);
 const MAX_KEY_ATTEMPTS_PER_PROVIDER = Number.isFinite(configuredAttempts)
   ? Math.max(1, Math.min(3, Math.floor(configuredAttempts))) : 1;
-const QUOTA_EXTRA_KEY_ATTEMPTS = 4;
-const isQuotaSpent = (message: string) =>
-  /per.?day|daily|exceeded your current quota|RESOURCE_EXHAUSTED|\b429\b|quota/i.test(message) && !/per.?minute|\btpm\b/i.test(message);
+/** Failures that belong to one key (spent, throttled, revoked, not allowed), so another key can succeed. */
+const isKeyScoped = (message: string, status?: number) =>
+  status === 401 || status === 403 || status === 429 ||
+  /api.?key|API_KEY_INVALID|PERMISSION_DENIED|permission|unauthori[sz]ed|forbidden|billing|quota|RESOURCE_EXHAUSTED|rate.?limit|too many requests/i.test(message);
 
 /**
  * The single entry point every AI request in the application goes
@@ -203,18 +204,24 @@ export class AiGatewayService {
     req: AiGatewayRequest,
     timeoutMs: number,
   ): Promise<{ text: string; provider: string; keyLabel: string; tokensUsed?: number } | null> {
-    // A key whose quota is spent fails fast and is benched at once, so moving
-    // straight to another key costs almost nothing: allow up to
-    // QUOTA_EXTRA_KEY_ATTEMPTS more keys for that case only.
-    let maxAttempts = MAX_KEY_ATTEMPTS_PER_PROVIDER;
+    // Silent failover: a key that's spent, rate limited, revoked or not
+    // allowed fails fast, so every other key is tried before anything is
+    // reported. Slower failures (timeouts, overloaded model) get
+    // MAX_KEY_ATTEMPTS_PER_PROVIDER + 1 tries within the time budget. A
+    // failure only reaches the caller if no key worked.
+    const discovered = typeof this.keyManager.discoverKeys === 'function' ? this.keyManager.discoverKeys(providerName).length : MAX_KEY_ATTEMPTS_PER_PROVIDER;
+    const keyCount = Math.max(1, Math.min(10, discovered));
     const triedKeys = new Set<string>();
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const pending: NonNullable<AiGatewayRequest['failures']> = [];
+    const started = Date.now();
+    let slowFailures = 0;
+    for (let attempt = 0; attempt < keyCount; attempt++) {
       const key = await this.keyManager.getNextKey(providerName);
-      if (key && triedKeys.has(key.label)) break; // every usable key already tried
-      if (key) triedKeys.add(key.label);
-      if (!key) return null; // provider claims configured but no usable key found
+      if (!key) break; // provider claims configured but no usable key found
+      if (triedKeys.has(key.label)) break; // every usable key already tried
+      triedKeys.add(key.label);
 
-      this.logger.log(`[${req.label}] api key selected: ${key.label} (attempt ${attempt + 1}/${MAX_KEY_ATTEMPTS_PER_PROVIDER})`);
+      this.logger.log(`[${req.label}] api key selected: ${key.label} (attempt ${attempt + 1}/${keyCount})`);
       const attemptStart = Date.now();
       try {
         req.signal?.throwIfAborted();
@@ -223,22 +230,24 @@ export class AiGatewayService {
         this.keyManager.reportSuccess(providerName, key.label);
         return { text: result.text, provider: providerName, keyLabel: key.label, tokensUsed: result.tokensUsed };
       } catch (error: any) {
+        if (req.signal?.aborted) throw error;
         const message = error?.message || `Unknown ${providerName} error`;
+        const status = error instanceof AiProviderRequestError ? error.details.httpStatus : undefined;
         this.keyManager.reportFailure(providerName, key.label, message);
-        this.logProviderFailure(req.label, provider, error, Date.now() - attemptStart, key.label, req.failures);
-        // A missing model is provider-wide, so rotating credentials only
-        // repeats the same request and delays the configured fallback.
-        if (error instanceof AiProviderRequestError && error.details.code === 'model_not_found') {
-          break;
+        this.logProviderFailure(req.label, provider, error, Date.now() - attemptStart, key.label, pending);
+        // A missing model, or a request the API rejects as malformed, fails
+        // the same way on every key: move on to the next provider instead.
+        if (error instanceof AiProviderRequestError && error.details.code === 'model_not_found') break;
+        if (status === 400 && !isKeyScoped(message, status)) break;
+        if (!isKeyScoped(message, status)) {
+          slowFailures++;
+          const budgetLeft = timeoutMs - (Date.now() - started);
+          if (slowFailures > MAX_KEY_ATTEMPTS_PER_PROVIDER || budgetLeft < 5_000) break;
         }
-        if (isQuotaSpent(message) && maxAttempts < MAX_KEY_ATTEMPTS_PER_PROVIDER + QUOTA_EXTRA_KEY_ATTEMPTS && attempt === maxAttempts - 1) {
-          maxAttempts++;
-        }
-        if (attempt < MAX_KEY_ATTEMPTS_PER_PROVIDER - 1) {
-          this.logger.log(`[${req.label}] retry executed: trying next ${providerName} key`);
-        }
+        this.logger.log(`[${req.label}] ${key.label} unavailable; trying the next ${providerName} key`);
       }
     }
+    req.failures?.push(...pending);
     return null;
   }
 }

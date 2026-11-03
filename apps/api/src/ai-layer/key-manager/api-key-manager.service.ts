@@ -37,6 +37,9 @@ const QUOTA_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 // already benched until the next day). A fresh minute is comfortably more
 // than the observed retry hints (all under ~25s in production).
 const TPM_RATE_LIMIT_COOLDOWN_MS = 60 * 1000;
+// Wrong, revoked or not-enabled key: bench for a day (re-checked after a
+// redeploy or cold start once the stored bench expires).
+const KEY_REJECTED_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Multi-key round robin + failover for providers that support it (Groq
@@ -154,7 +157,9 @@ export class ApiKeyManagerService {
     // A spent daily quota won't recover on the next request, so bench the key
     // at once instead of letting it fail two more calls first.
     const quotaSpent = /per.?day|daily|exceeded your current quota|RESOURCE_EXHAUSTED/i.test(errorMessage) && !/per.?minute|\btpm\b/i.test(errorMessage);
-    if (consecutiveFailures >= FAILURE_THRESHOLD || quotaSpent) {
+    // A revoked or wrong key won't start working on its own either.
+    const keyRejected = /API_KEY_INVALID|api key not valid|invalid api key|PERMISSION_DENIED|\b401\b|\b403\b/i.test(errorMessage);
+    if (consecutiveFailures >= FAILURE_THRESHOLD || quotaSpent || keyRejected) {
       disabledUntil = Date.now() + this.cooldownForError(errorMessage);
       this.logger.warn(
         `Key ${label} (${provider}) disabled until ${new Date(disabledUntil).toISOString()} after ${consecutiveFailures} consecutive failures: ${errorMessage}`,
@@ -176,6 +181,9 @@ export class ApiKeyManagerService {
    * everything else (network blips, malformed responses, etc.).
    */
   private cooldownForError(errorMessage: string): number {
+    if (/API_KEY_INVALID|api key not valid|invalid api key|PERMISSION_DENIED|\b401\b|\b403\b/i.test(errorMessage)) {
+      return KEY_REJECTED_COOLDOWN_MS;
+    }
     if (/per.?day|daily/i.test(errorMessage)) {
       return QUOTA_COOLDOWN_MS;
     }
