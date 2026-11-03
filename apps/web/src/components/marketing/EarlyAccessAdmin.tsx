@@ -16,20 +16,28 @@ import { BarList, ChartCard, ColumnChart, type Datum } from '@/components/charts
  */
 type Applicant = {
   id: string; fullName: string; email: string; whatsappNumber: string | null; location: string; status: string; score: number;
-  applicantType: string; createdAt: string; managesFor: string | null; accounts: string | null; platforms: string[];
-  businessTypes: string | null; contentReadiness: string | null; contentLocation: string | null; priceResponse: string | null;
-  priceComment: string | null; biggestHeadache: string | null; feePerClient: string | null; proUntil: string | null; registered: boolean; placeNumber: number | null;
+  applicantType: string; createdAt: string; describesYou: string | null; accounts: string | null; tiktokUsername: string | null;
+  niches: string[]; brandDescription: string | null; targetAudience: string | null; tone: string | null;
+  contentReadiness: string | null; videosReady: string | null; postsPerWeek: string | null; goal: string | null; successIn30Days: string | null;
+  willConnectTikTok: string | null; willUse30Days: string | null; willGiveFeedback: string | null;
+  priceResponse: string | null; priceComment: string | null; proUntil: string | null; registered: boolean; placeNumber: number | null;
 };
 type Summary = {
   places: number; taken: number; remaining: number; open: boolean;
-  total: number; thisWeek: number; byStatus: Datum[]; perDay: Datum[]; managesFor: Datum[]; accounts: Datum[]; platforms: Datum[];
-  contentReadiness: Datum[]; contentLocation: Datum[]; priceResponse: Datum[]; fees: Datum[]; timeSinks: Datum[]; willConnect: Datum[];
+  total: number; thisWeek: number; byStatus: Datum[]; perDay: Datum[]; describesYou: Datum[]; accounts: Datum[];
+  niches: Datum[]; contentTypes: Datum[]; tones: Datum[]; contentReadiness: Datum[]; videosReady: Datum[]; postsPerWeek: Datum[];
+  challenges: Datum[]; goals: Datum[]; willConnect: Datum[]; willUse30Days: Datum[]; priceResponse: Datum[];
   scores: Datum[]; applicants: Applicant[];
 };
 
 const STATUS_LABEL: Record<string, string> = { CREATOR_REVIEW: 'New', ACCEPTED: 'Accepted', REJECTED: 'Declined', WAITLISTED: 'Waitlist' };
 const FILTERS = ['ALL', 'CREATOR_REVIEW', 'ACCEPTED', 'REJECTED'] as const;
-const READY_TONE: Record<string, Datum['tone']> = { '30+ days ready': 'good', '14–29 days ready': 'good', 'Not yet': 'bad' };
+const READY_TONE: Record<string, Datum['tone']> = {
+  'Enough for 30+ days': 'good', 'Enough for 14–29 days': 'good', '30+ days ready': 'good', '14–29 days ready': 'good',
+  'Nothing ready, but I create regularly': 'bad', 'Not yet': 'bad',
+};
+const NOT_READY = new Set(['Nothing ready, but I create regularly', 'Not yet']);
+const yesTone = (d: Datum): Datum => ({ ...d, tone: d.label === 'Yes' ? 'good' : d.label === 'No' ? 'bad' : 'neutral' });
 
 function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
   return (
@@ -97,7 +105,7 @@ export function EarlyAccessAdmin() {
   }
 
   const count = (status: string) => data.byStatus.find((s) => s.label === status)?.value ?? 0;
-  const ready = data.contentReadiness.filter((d) => d.label !== 'Not yet').reduce((s, d) => s + d.value, 0);
+  const ready = data.contentReadiness.filter((d) => !NOT_READY.has(d.label)).reduce((s, d) => s + d.value, 0);
   const wouldPay = data.priceResponse.find((d) => d.label === 'Yes')?.value ?? 0;
   const pct = (n: number) => (data.total ? `${Math.round((n / data.total) * 100)}%` : '–');
 
@@ -116,7 +124,7 @@ export function EarlyAccessAdmin() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="Places taken" value={`${data.taken}/${data.places}`} note={data.open ? `${data.remaining} left · form open` : 'Form closed · declining reopens a place'} />
         <Stat label="To review" value={count('CREATOR_REVIEW')} note={`${count('ACCEPTED')} accepted`} />
-        <Stat label="Have content ready" value={pct(ready)} note="Ready now or can create more" />
+        <Stat label="Have content ready" value={pct(ready)} note="At least a few videos ready" />
         <Stat label="Would pay the price" value={pct(wouldPay)} note="Answered Yes" />
       </div>
 
@@ -128,23 +136,38 @@ export function EarlyAccessAdmin() {
         <ChartCard title="Content ready to post" subtitle="Our main selection signal">
           <BarList showShare data={data.contentReadiness.map((d) => ({ ...d, tone: READY_TONE[d.label] ?? 'neutral' }))} />
         </ChartCard>
-        <ChartCard title="Where the content is">
-          <BarList showShare data={data.contentLocation.map((d) => ({ ...d, tone: d.label === 'Only in TikTok drafts' ? 'bad' : 'neutral' }))} />
+        <ChartCard title="Videos ready to upload">
+          <BarList showShare data={data.videosReady} />
+        </ChartCard>
+        <ChartCard title="Posts a week now">
+          <BarList showShare data={data.postsPerWeek} />
+        </ChartCard>
+        <ChartCard title="Who they are">
+          <BarList showShare data={data.describesYou} />
+        </ChartCard>
+        <ChartCard title="Niche">
+          <BarList data={data.niches} />
+        </ChartCard>
+        <ChartCard title="Content they post">
+          <BarList data={data.contentTypes} />
+        </ChartCard>
+        <ChartCard title="Tone">
+          <BarList showShare data={data.tones} />
+        </ChartCard>
+        <ChartCard title="What makes posting hard">
+          <BarList data={data.challenges} />
+        </ChartCard>
+        <ChartCard title="Main goal">
+          <BarList showShare data={data.goals} />
+        </ChartCard>
+        <ChartCard title="Will connect TikTok">
+          <BarList showShare data={data.willConnect.map(yesTone)} />
+        </ChartCard>
+        <ChartCard title="Will use it for 30 days">
+          <BarList showShare data={data.willUse30Days.map(yesTone)} />
         </ChartCard>
         <ChartCard title="Would pay after early access">
-          <BarList showShare data={data.priceResponse.map((d) => ({ ...d, tone: d.label === 'Yes' ? 'good' : d.label === 'No' ? 'bad' : 'neutral' }))} />
-        </ChartCard>
-        <ChartCard title="Who they run social for">
-          <BarList showShare data={data.managesFor} />
-        </ChartCard>
-        <ChartCard title="Accounts they run">
-          <BarList showShare data={data.accounts} />
-        </ChartCard>
-        <ChartCard title="What takes their time">
-          <BarList data={data.timeSinks} />
-        </ChartCard>
-        <ChartCard title="Fee per client" subtitle="Page managers only">
-          <BarList showShare data={data.fees} />
+          <BarList showShare data={data.priceResponse.map(yesTone)} />
         </ChartCard>
         <ChartCard title="Score" subtitle="Out of 100. Content readiness weighs most.">
           <BarList showShare data={data.scores.map((d) => ({ ...d, tone: d.label === '80–100' ? 'good' : d.label === 'Under 40' ? 'bad' : 'neutral' }))} />
@@ -192,15 +215,21 @@ export function EarlyAccessAdmin() {
                       {a.proUntil && <Badge variant="success">Pro until {new Date(a.proUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</Badge>}
                     </div>
                     <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-                      {[a.managesFor === 'My business' ? 'Business owner' : a.managesFor === 'Clients' ? 'Page manager' : a.managesFor === 'Both' ? 'Business + clients' : null,
-                        a.accounts ? `${a.accounts} accounts` : null, a.businessTypes, a.location].filter(Boolean).join(' · ')}
+                      {[a.describesYou, a.accounts ? `${a.accounts} accounts` : null, a.tiktokUsername ? `@${a.tiktokUsername}` : null, a.niches.join(', ') || null, a.location].filter(Boolean).join(' · ')}
+                    </p>
+                    {a.brandDescription && <p className="text-body-sm" style={{ color: 'var(--text-primary)' }}>{a.brandDescription}{a.targetAudience ? <span style={{ color: 'var(--text-muted)' }}> · for {a.targetAudience}</span> : null}</p>}
+                    <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+                      <span style={{ color: 'var(--text-primary)' }}>Content:</span> {a.contentReadiness ?? '–'}{a.videosReady ? ` · ${a.videosReady} videos` : ''}{a.postsPerWeek ? ` · posts ${a.postsPerWeek}/week` : ''}
                     </p>
                     <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-                      <span style={{ color: 'var(--text-primary)' }}>Content:</span> {a.contentReadiness ?? '–'}{a.contentLocation ? ` · ${a.contentLocation}` : ''}
+                      <span style={{ color: 'var(--text-primary)' }}>Commitment:</span> TikTok {a.willConnectTikTok ?? '–'} · 30 days {a.willUse30Days ?? '–'} · feedback {a.willGiveFeedback ?? '–'}
                       {' · '}<span style={{ color: 'var(--text-primary)' }}>Price:</span> {a.priceResponse ?? '–'}{a.priceComment ? ` (${a.priceComment})` : ''}
-                      {a.feePerClient ? ` · Charges ${a.feePerClient}` : ''}
                     </p>
-                    {a.biggestHeadache && <p className="text-body-sm italic" style={{ color: 'var(--text-muted)' }}>“{a.biggestHeadache}”</p>}
+                    {(a.goal || a.successIn30Days) && (
+                      <p className="text-body-sm italic" style={{ color: 'var(--text-muted)' }}>
+                        {a.goal ? `Goal: ${a.goal}. ` : ''}{a.successIn30Days ? `“${a.successIn30Days}”` : ''}
+                      </p>
+                    )}
                     <p className="text-caption" style={{ color: 'var(--text-muted)' }}>
                       {a.email} · {new Date(a.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                     </p>

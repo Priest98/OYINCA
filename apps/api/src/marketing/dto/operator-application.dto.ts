@@ -1,21 +1,42 @@
 import { ArrayMaxSize, ArrayMinSize, Equals, IsArray, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 /**
- * Early access application: business owners who run their own pages and
- * people who run pages for clients (freelancers, small agencies). Option
- * lists mirror apps/web/src/components/marketing/EarlyAccessApplication.tsx.
+ * Early access application (15 places, 2 months of Pro): creators, business
+ * owners, personal brands and social media managers on TikTok. Collects what
+ * selection needs (content ready, posting habit, commitment) and what Oyinca
+ * needs to start writing in the brand's voice (niche, brand, audience,
+ * content type, tone). Option lists mirror
+ * apps/web/src/components/marketing/EarlyAccessApplication.tsx.
  */
-export const MANAGES_FOR = ['My business', 'Clients', 'Both'] as const;
+export const DESCRIBES_YOU = ['Content creator', 'Business owner', 'Personal brand', 'Social media manager or agency', 'Other'] as const;
+export const AGENCY = 'Social media manager or agency';
 export const ACCOUNT_BANDS = ['1', '2–3', '4–6', '7–10', '11+'] as const;
-export const PLATFORMS = ['TikTok', 'Instagram', 'Facebook', 'WhatsApp Business', 'X', 'LinkedIn', 'YouTube'] as const;
-export const FEE_BANDS = ['Under ₦30k', '₦30k–₦50k', '₦50k–₦100k', '₦100k–₦150k', 'Over ₦150k'] as const;
-export const APPROVAL_METHODS = ['WhatsApp', 'Email', 'Google Drive', 'Calls', 'They don’t'] as const;
+export const NICHES = [
+  'Education', 'Entertainment', 'Comedy', 'Fashion and beauty', 'Lifestyle', 'Business and entrepreneurship', 'Technology',
+  'Food', 'Fitness and sports', 'Personal development', 'Religion and spirituality', 'Travel', 'Other',
+] as const;
+export const CONTENT_TYPES = ['Educational', 'Entertaining', 'Storytelling', 'Promotional', 'Tutorials', 'Reviews', 'Behind the scenes', 'Other'] as const;
+export const TONES = ['Professional', 'Casual', 'Funny', 'Inspirational', 'Conversational', 'Bold and opinionated', 'Story-driven'] as const;
+export const CONTENT_READINESS = [
+  'Enough for 30+ days',
+  'Enough for 14–29 days',
+  'Enough for 7–13 days',
+  'A few videos (under 7 days)',
+  'Nothing ready, but I create regularly',
+] as const;
+export const VIDEOS_READY = ['None yet', '1–5', '6–10', '11–20', '21–30', 'More than 30'] as const;
+export const POSTS_PER_WEEK = ['Less than once', '1–2', '3–5', '6–10', 'More than 10'] as const;
+export const CHALLENGES = [
+  'Finding time to post',
+  'Writing captions and hashtags',
+  'Remembering to publish',
+  'Knowing the best time to post',
+  'Managing several accounts',
+  'Staying consistent',
+] as const;
+export const GOALS = ['Grow followers', 'Increase engagement', 'Generate leads', 'Drive sales', 'Build brand awareness', 'Build a community'] as const;
 export const YES_MAYBE_NO = ['Yes', 'Maybe', 'No'] as const;
 export const PRICE_ANSWERS = ['Yes', 'Only if cheaper', 'No'] as const;
-// Selection: can they keep posting for the whole trial? (Content that only
-// exists as TikTok drafts can't be uploaded until it's saved to the device.)
-export const CONTENT_READINESS = ['30+ days ready', '14–29 days ready', 'Under 14 days, but I can create more', 'Not yet'] as const;
-export const CONTENT_LOCATION = ['On my phone or computer', 'Google Drive or cloud', 'Only in TikTok drafts', 'I create as I go'] as const;
 
 export class OperatorApplicationDto {
   @IsString() @MinLength(2) @MaxLength(120)
@@ -28,48 +49,61 @@ export class OperatorApplicationDto {
   @Matches(/^\+?[0-9 ()-]{7,20}$/, { message: 'Enter your WhatsApp number with country code.' })
   whatsappNumber!: string;
 
-  @IsString() @MaxLength(80)
-  country!: string;
-
   @IsOptional() @IsString() @MaxLength(80)
-  city?: string;
+  country?: string;
 
-  @IsIn(MANAGES_FOR as unknown as string[])
-  managesFor!: string;
+  @IsIn(DESCRIBES_YOU as unknown as string[])
+  describesYou!: string;
 
-  @IsIn(ACCOUNT_BANDS as unknown as string[])
-  clientsManaged!: string;
+  // Only asked of social media managers and agencies.
+  @IsOptional() @IsIn(ACCOUNT_BANDS as unknown as string[])
+  accountsManaged?: string;
 
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(PLATFORMS.length) @IsIn(PLATFORMS as unknown as string[], { each: true })
-  platforms!: string[];
+  // Letters, numbers, dots and underscores, with or without the @.
+  @Matches(/^@?[A-Za-z0-9._]{2,24}$/, { message: 'Enter your TikTok username.' })
+  tiktokUsername!: string;
 
-  @IsString() @MinLength(2) @MaxLength(300)
-  clientIndustries!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(4) @IsIn(NICHES as unknown as string[], { each: true })
+  niches!: string[];
 
-  // Required when they manage for clients (checked in the service).
-  @IsOptional() @IsIn(FEE_BANDS as unknown as string[])
-  feePerClient?: string;
+  @IsString() @MinLength(5) @MaxLength(400)
+  brandDescription!: string;
 
-  @IsOptional() @IsIn(APPROVAL_METHODS as unknown as string[])
-  approvalMethod?: string;
+  @IsString() @MinLength(3) @MaxLength(300)
+  targetAudience!: string;
+
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(CONTENT_TYPES.length) @IsIn(CONTENT_TYPES as unknown as string[], { each: true })
+  contentTypes!: string[];
+
+  @IsIn(TONES as unknown as string[])
+  tone!: string;
 
   @IsIn(CONTENT_READINESS as unknown as string[])
   contentReadiness!: string;
 
-  @IsIn(CONTENT_LOCATION as unknown as string[])
-  contentLocation!: string;
+  @IsIn(VIDEOS_READY as unknown as string[])
+  videosReady!: string;
 
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(120, { each: true })
-  timeSinks!: string[];
+  @IsIn(POSTS_PER_WEEK as unknown as string[])
+  postsPerWeek!: string;
 
-  @IsString() @MinLength(5) @MaxLength(1000)
-  biggestHeadache!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(CHALLENGES.length) @IsIn(CHALLENGES as unknown as string[], { each: true })
+  challenges!: string[];
+
+  @IsIn(GOALS as unknown as string[])
+  goal!: string;
+
+  @IsOptional() @IsString() @MaxLength(600)
+  successIn30Days?: string;
 
   @IsIn(YES_MAYBE_NO as unknown as string[])
-  willConnectThree!: string;
+  willConnectTikTok!: string;
 
   @IsIn(YES_MAYBE_NO as unknown as string[])
-  willJoinFeedbackCalls!: string;
+  willUse30Days!: string;
+
+  @IsIn(YES_MAYBE_NO as unknown as string[])
+  willGiveFeedback!: string;
 
   @IsIn(PRICE_ANSWERS as unknown as string[])
   priceResponse!: string;
@@ -94,6 +128,6 @@ export class OperatorApplicationDto {
 }
 
 /** The price each audience is asked about (also shown on the form). */
-export function priceAskedFor(managesFor: string): string {
-  return managesFor === 'My business' ? '₦20,000 a month' : '₦12,000 a month per client account (min. 3)';
+export function priceAskedFor(describesYou: string): string {
+  return describesYou === AGENCY ? '₦12,000 a month per client account (min. 3)' : '₦20,000 a month';
 }

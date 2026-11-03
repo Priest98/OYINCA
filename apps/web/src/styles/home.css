@@ -627,3 +627,28 @@
 .ea-nav button:disabled { opacity: 0.4; cursor: default; }
 .ea-done-mark { display: inline-grid; place-items: center; width: 48px; height: 48px; margin-bottom: 20px; border-radius: 999px; color: #fff; background: var(--ls-ready-text); }
 .ea-screen[role="status"] .ls-btn { margin-top: 28px; }
+
+/* Early access typography: Inter only, per the onboarding spec
+   (questions 28/36px at 500, support 15-16px, inputs 18px, options 17px,
+   buttons 15px at 500, progress 12px at 500). No display serif here. */
+.ea-page, .ea-page button, .ea-page input, .ea-page textarea { font-family: var(--font-body-var), Inter, system-ui, sans-serif; }
+.ea-page .ea-title { font-family: inherit; font-weight: 500; font-size: 28px; line-height: 1.25; letter-spacing: -0.015em; }
+.ea-page .ea-title-xl { font-size: 34px; line-height: 1.12; letter-spacing: -0.02em; }
+@media (min-width: 768px) {
+  .ea-page .ea-title { font-size: 36px; }
+  .ea-page .ea-title-xl { font-size: 48px; }
+}
+.ea-page .ea-help { font-size: 16px; font-weight: 400; }
+.ea-page .ea-lede { margin: 14px 0 0; font-size: 18px; font-weight: 500; color: var(--ls-ink); }
+.ea-page .ea-fine { margin: 20px 0 0; font-size: 14px; line-height: 1.5; color: var(--ls-ink-2); max-width: 520px; }
+.ea-page .ea-input { font-size: 18px; font-weight: 400; }
+.ea-page .ea-input-sm { font-size: 16px; }
+.ea-page .ea-option { font-size: 17px; font-weight: 400; }
+.ea-page .ea-benefits strong { font-weight: 500; }
+.ea-page .ea-actions .ls-btn { font-size: 15px; font-weight: 500; }
+.ea-page .ea-count { gap: 8px; font-size: 12px; font-weight: 500; letter-spacing: 0.02em; text-transform: uppercase; }
+.ea-page .ea-eyebrow { font-size: 12px; font-weight: 500; }
+/* The logo bar scrolls with the page so it never sits on top of a long
+   intro on small screens; long option lists use two columns on desktop. */
+.ea-page .ea-header { position: absolute; }
+@media (min-width: 768px) { .ea-page .ea-options[data-many] { grid-template-columns: 1fr 1fr; max-width: 640px; } }

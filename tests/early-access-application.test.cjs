@@ -17,17 +17,23 @@ const { grantEarlyAccessPro } = require('../apps/api/src/billing/early-access-gr
 const { EntitlementsService } = require('../apps/api/src/billing/entitlements.service');
 
 const operator = () => ({
-  fullName: 'Amaka Okafor', email: 'Amaka@Example.com', whatsappNumber: '+234 801 234 5678', country: 'Nigeria', city: 'Lagos',
-  managesFor: 'Clients', clientsManaged: '4–6', platforms: ['TikTok', 'Instagram'], clientIndustries: 'fashion, food',
-  feePerClient: '₦50k–₦100k', approvalMethod: 'WhatsApp', timeSinks: ['Client approvals'], biggestHeadache: 'Clients take days to approve.',
-  contentReadiness: '30+ days ready', contentLocation: 'On my phone or computer',
-  willConnectThree: 'Yes', willJoinFeedbackCalls: 'Yes', priceResponse: 'Yes', consentAuthorised: true, consentData: true,
+  fullName: 'Amaka Okafor', email: 'Amaka@Example.com', whatsappNumber: '+234 801 234 5678',
+  describesYou: 'Social media manager or agency', accountsManaged: '4–6', tiktokUsername: '@amaka.social',
+  niches: ['Fashion and beauty', 'Food'], brandDescription: 'I run TikTok for fashion and food brands in Lagos.', targetAudience: 'Young women in Lagos',
+  contentTypes: ['Educational', 'Behind the scenes'], tone: 'Conversational',
+  contentReadiness: 'Enough for 30+ days', videosReady: '21–30', postsPerWeek: '6–10',
+  challenges: ['Writing captions and hashtags'], goal: 'Drive sales', successIn30Days: 'Posting daily for every client.',
+  willConnectTikTok: 'Yes', willUse30Days: 'Yes', willGiveFeedback: 'Yes', priceResponse: 'Yes', consentAuthorised: true, consentData: true,
 });
 const business = () => ({
-  fullName: 'Tunde Bello', email: 'tunde@example.com', whatsappNumber: '08012345678', country: 'Nigeria',
-  managesFor: 'My business', clientsManaged: '1', platforms: ['TikTok'], clientIndustries: 'bakery',
-  timeSinks: ['Content ideas'], biggestHeadache: 'I never know what to post.', contentReadiness: 'Under 14 days, but I can create more', contentLocation: 'Only in TikTok drafts',
-  willConnectThree: 'Yes', willJoinFeedbackCalls: 'Maybe', priceResponse: 'Only if cheaper', priceComment: '₦10k', consentAuthorised: true, consentData: true,
+  fullName: 'Tunde Bello', email: 'tunde@example.com', whatsappNumber: '08012345678',
+  describesYou: 'Business owner', tiktokUsername: 'tundebakes',
+  niches: ['Food'], brandDescription: 'A small bakery in Abuja.', targetAudience: 'Families nearby',
+  contentTypes: ['Promotional'], tone: 'Casual',
+  contentReadiness: 'Nothing ready, but I create regularly', videosReady: 'None yet', postsPerWeek: '1–2',
+  challenges: ['Finding time to post', 'Staying consistent'], goal: 'Drive sales',
+  willConnectTikTok: 'Maybe', willUse30Days: 'Yes', willGiveFeedback: 'Maybe', priceResponse: 'Only if cheaper', priceComment: '₦10k',
+  consentAuthorised: true, consentData: true,
 });
 
 const errorsFor = (body) => validateSync(plainToInstance(OperatorApplicationDto, body)).map((e) => e.property);
@@ -52,13 +58,14 @@ test('validation: both audiences pass; consent, WhatsApp and option values are e
   assert.deepEqual(errorsFor({ ...operator(), consentData: false }), ['consentData']);
   assert.deepEqual(errorsFor({ ...operator(), consentAuthorised: undefined }), ['consentAuthorised']);
   assert.deepEqual(errorsFor({ ...operator(), whatsappNumber: 'call me' }), ['whatsappNumber']);
-  assert.deepEqual(errorsFor({ ...operator(), platforms: [] }), ['platforms']);
-  assert.deepEqual(errorsFor({ ...operator(), managesFor: 'Everyone' }), ['managesFor']);
+  assert.deepEqual(errorsFor({ ...operator(), niches: [] }), ['niches']);
+  assert.deepEqual(errorsFor({ ...operator(), niches: ['Food', 'Travel', 'Comedy', 'Lifestyle', 'Technology'] }), ['niches']);
+  assert.deepEqual(errorsFor({ ...operator(), describesYou: 'Everyone' }), ['describesYou']);
   assert.deepEqual(errorsFor({ ...operator(), contentReadiness: undefined }), ['contentReadiness']);
-  assert.deepEqual(errorsFor({ ...operator(), contentLocation: 'Somewhere' }), ['contentLocation']);
+  assert.deepEqual(errorsFor({ ...operator(), tiktokUsername: 'not a handle!' }), ['tiktokUsername']);
 });
 
-test('a client manager is stored as OPERATOR for review, with WhatsApp, profile and score', async () => {
+test('a social media manager is stored as OPERATOR for review, with WhatsApp, profile and score', async () => {
   const { service, calls } = serviceWith();
   const result = await service.applyEarlyAccess({ ...operator(), email: ' Amaka@Example.com ' });
   assert.deepEqual(result.application, { id: 'app-1', status: 'CREATOR_REVIEW', preferredContact: 'WhatsApp' });
@@ -69,31 +76,30 @@ test('a client manager is stored as OPERATOR for review, with WhatsApp, profile 
   assert.equal(c.status, 'CREATOR_REVIEW'); // never auto-accepted
   assert.equal(c.email, 'amaka@example.com');
   assert.equal(c.whatsappNumber, '+2348012345678');
-  assert.equal(c.country, 'Lagos, Nigeria');
-  assert.equal(c.internalScore, 17 + 10 + 10 + 25 + 5 + 10 + 5 + 15);
-  assert.equal(c.operatorProfile.contentReadiness, '30+ days ready');
-  assert.equal(c.operatorProfile.feePerClient, '₦50k–₦100k');
+  assert.equal(c.tiktokUsername, 'amaka.social');
+  assert.equal(c.internalScore, 25 + 9 + 10 + 15 + 10 + 5 + 15 + 5 + 4);
+  assert.equal(c.operatorProfile.contentReadiness, 'Enough for 30+ days');
+  assert.equal(c.operatorProfile.tone, 'Conversational');
   assert.equal(c.operatorProfile.priceAsked, '₦12,000 a month per client account (min. 3)');
   assert.match(calls.notes[0].body, /WhatsApp: \+2348012345678/);
   assert.equal(result.internalScore, undefined);
 });
 
-test('a business owner is stored as BUSINESS, asked the business price, with no client fields', async () => {
+test('a business owner is stored as BUSINESS and asked the business price', async () => {
   const { service, calls } = serviceWith();
   await service.applyEarlyAccess(business());
   const c = calls.created;
   assert.equal(c.applicantType, 'BUSINESS');
   assert.equal(c.operatorProfile.priceAsked, '₦20,000 a month');
-  assert.equal(c.operatorProfile.feePerClient, null);
-  assert.equal(c.operatorProfile.approvalMethod, null);
-  assert.equal(c.internalScore, 5 + 6 + 10 + 10 + 1 + 10 + 2 + 7);
-  assert.match(calls.notes[0].body, /Content: Under 14 days, but I can create more · Only in TikTok drafts/);
-  assert.doesNotMatch(calls.notes[0].body, /Fee per client/);
+  assert.equal(c.operatorProfile.accountsManaged, null);
+  assert.equal(c.internalScore, 5 + 0 + 5 + 6 + 10 + 2 + 7 + 5 + 3);
+  assert.match(calls.notes[0].body, /Content ready: Nothing ready, but I create regularly · None yet videos · posts 1–2 a week/);
+  assert.match(calls.notes[0].body, /TikTok: @tundebakes · Business owner/);
 });
 
-test('a client manager must give a fee; a repeat email creates nothing', async () => {
+test('a manager must say how many accounts; a repeat email creates nothing', async () => {
   const { service } = serviceWith();
-  await assert.rejects(service.applyEarlyAccess({ ...operator(), feePerClient: undefined }), /charge per client/);
+  await assert.rejects(service.applyEarlyAccess({ ...operator(), accountsManaged: undefined }), /how many accounts/);
   const repeat = serviceWith({ id: 'old' });
   const result = await repeat.service.applyEarlyAccess(operator());
   assert.equal(result.isExisting, true);
@@ -163,4 +169,20 @@ test('early access closes at 15 places: the 15th gets in, the 16th is turned awa
   assert.equal(full.calls.created, null);
   assert.deepEqual(await full.service.getEarlyAccessAvailability(), { places: 15, taken: 15, remaining: 0, open: false });
   assert.deepEqual(await serviceWith(null, 4).service.getEarlyAccessAvailability(), { places: 15, taken: 4, remaining: 11, open: true });
+});
+
+const { seedBrainFromApplication } = require('../apps/api/src/billing/early-access-grant');
+test('Brand DNA: accepted answers fill only the empty Brain fields', async () => {
+  let upserted = null;
+  const prisma = {
+    brand: { findFirst: async () => ({ id: 'b1' }) },
+    businessBrain: { findUnique: async () => ({ businessDescription: 'Set by the owner', contentPillars: [], goals: [] }), upsert: async (a) => { upserted = a; } },
+  };
+  const filled = await seedBrainFromApplication(prisma, 'org1', {
+    brandDescription: 'A bakery', targetAudience: 'Families', tone: 'Casual', niches: ['Food', 'Other'], contentTypes: ['Promotional'], goal: 'Drive sales',
+  });
+  assert.deepEqual(filled.sort(), ['brandVoice', 'contentPillars', 'goals', 'targetAudience']);
+  assert.equal(upserted.update.businessDescription, undefined); // owner's text kept
+  assert.deepEqual(upserted.update.contentPillars, ['Food', 'Promotional']);
+  assert.equal(upserted.create.brandId, 'b1');
 });

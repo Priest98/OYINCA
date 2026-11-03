@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../capabilities/notifications/notification.service';
 import { EarlyAccessSignupDto } from './dto/early-access-signup.dto';
 import { CreatorApplicationDto } from './dto/creator-application.dto';
-import { ACCOUNT_BANDS, CONTENT_LOCATION, CONTENT_READINESS, FEE_BANDS, MANAGES_FOR, OperatorApplicationDto, PRICE_ANSWERS, YES_MAYBE_NO, priceAskedFor } from './dto/operator-application.dto';
+import { ACCOUNT_BANDS, AGENCY, CHALLENGES, CONTENT_READINESS, CONTENT_TYPES, DESCRIBES_YOU, GOALS, NICHES, OperatorApplicationDto, POSTS_PER_WEEK, PRICE_ANSWERS, TONES, VIDEOS_READY, YES_MAYBE_NO, priceAskedFor } from './dto/operator-application.dto';
 import { AttributionEventDto } from './dto/attribution-event.dto';
 import * as crypto from 'crypto';
 
@@ -319,24 +319,24 @@ export class MarketingService {
   // ==========================================
 
   /**
-   * Deterministic fit score out of 100: how many accounts they run, whether
-   * they run them for clients, TikTok use (the platform Oyinca publishes to
-   * today) and their commitment.
-   */
-  /**
-   * Out of 100. Content readiness carries the most weight: a member who
-   * can't keep posting through the trial gives us no data.
+   * Fit score out of 100. Content ready to post weighs most: someone with
+   * nothing to publish connects TikTok and goes quiet. 30 days isn't
+   * required: 14 days plus a steady posting habit scores well too.
    */
   calculateOperatorScore(dto: OperatorApplicationDto): { score: number; breakdown: Record<string, number> } {
-    const accounts = ({ '1': 5, '2–3': 10, '4–6': 17, '7–10': 20, '11+': 20 } as Record<string, number>)[dto.clientsManaged] ?? 0;
-    const audience = dto.managesFor === 'My business' ? 6 : 10;
-    const tiktok = dto.platforms.includes('TikTok') ? 10 : 0;
-    const readiness = ({ '30+ days ready': 25, '14–29 days ready': 18, 'Under 14 days, but I can create more': 10 } as Record<string, number>)[dto.contentReadiness] ?? 0;
-    const location = ({ 'On my phone or computer': 5, 'Google Drive or cloud': 5, 'I create as I go': 3, 'Only in TikTok drafts': 1 } as Record<string, number>)[dto.contentLocation] ?? 0;
-    const connect = dto.willConnectThree === 'Yes' ? 10 : dto.willConnectThree === 'Maybe' ? 5 : 0;
-    const calls = dto.willJoinFeedbackCalls === 'Yes' ? 5 : dto.willJoinFeedbackCalls === 'Maybe' ? 2 : 0;
-    const price = dto.priceResponse === 'Yes' ? 15 : dto.priceResponse === 'Only if cheaper' ? 7 : 0;
-    const breakdown = { accounts, audience, tiktok, readiness, location, connect, calls, price };
+    const pick = (map: Record<string, number>, key: string) => map[key] ?? 0;
+    const yes = (v: string, full: number, maybe: number) => (v === 'Yes' ? full : v === 'Maybe' ? maybe : 0);
+    const breakdown = {
+      readiness: pick({ 'Enough for 30+ days': 25, 'Enough for 14–29 days': 21, 'Enough for 7–13 days': 14, 'A few videos (under 7 days)': 8, 'Nothing ready, but I create regularly': 5 }, dto.contentReadiness),
+      videosReady: pick({ 'More than 30': 10, '21–30': 9, '11–20': 7, '6–10': 5, '1–5': 3 }, dto.videosReady),
+      postingHabit: pick({ 'More than 10': 10, '6–10': 10, '3–5': 8, '1–2': 5, 'Less than once': 1 }, dto.postsPerWeek),
+      connectTikTok: yes(dto.willConnectTikTok, 15, 6),
+      use30Days: yes(dto.willUse30Days, 10, 4),
+      feedback: yes(dto.willGiveFeedback, 5, 2),
+      price: dto.priceResponse === 'Yes' ? 15 : dto.priceResponse === 'Only if cheaper' ? 7 : 0,
+      tiktokAccount: dto.tiktokUsername ? 5 : 0,
+      reach: dto.describesYou === AGENCY ? pick({ '11+': 5, '7–10': 5, '4–6': 4, '2–3': 3, '1': 1 }, dto.accountsManaged ?? '') : 3,
+    };
     return { score: Object.values(breakdown).reduce((s, v) => s + v, 0), breakdown };
   }
 
@@ -354,8 +354,8 @@ export class MarketingService {
   }
 
   async applyEarlyAccess(dto: OperatorApplicationDto) {
-    const forClients = dto.managesFor !== 'My business';
-    if (forClients && !dto.feePerClient) throw new BadRequestException('Choose what you charge per client.');
+    const isAgency = dto.describesYou === AGENCY;
+    if (isAgency && !dto.accountsManaged) throw new BadRequestException('Choose how many accounts you manage.');
 
     const email = dto.email.toLowerCase().trim();
     const existing = await this.prisma.foundingCreatorApplication.findUnique({ where: { email } });
@@ -364,21 +364,26 @@ export class MarketingService {
     }
 
     const { score, breakdown } = this.calculateOperatorScore(dto);
-    const location = [dto.city?.trim(), dto.country.trim()].filter(Boolean).join(', ');
+    const country = dto.country?.trim() || '';
     const whatsapp = dto.whatsappNumber.replace(/[^\d+]/g, '');
-    const priceAsked = priceAskedFor(dto.managesFor);
+    const tiktok = dto.tiktokUsername.trim().replace(/^@/, '');
+    const priceAsked = priceAskedFor(dto.describesYou);
+    // Everything the person told us, kept together: selection reads the
+    // commitment answers; the brand answers seed their Business Brain when
+    // they're accepted and sign up (seedBrainFromApplication).
     const profile = {
-      managesFor: dto.managesFor, accountsManaged: dto.clientsManaged, platforms: dto.platforms, businessTypes: dto.clientIndustries.trim(),
-      feePerClient: forClients ? dto.feePerClient ?? null : null, approvalMethod: forClients ? dto.approvalMethod ?? null : null,
-      contentReadiness: dto.contentReadiness, contentLocation: dto.contentLocation,
-      timeSinks: dto.timeSinks, biggestHeadache: dto.biggestHeadache.trim(),
-      willConnectAccounts: dto.willConnectThree, willJoinFeedbackCalls: dto.willJoinFeedbackCalls,
+      describesYou: dto.describesYou, accountsManaged: isAgency ? dto.accountsManaged ?? null : null, tiktokUsername: tiktok,
+      niches: dto.niches, brandDescription: dto.brandDescription.trim(), targetAudience: dto.targetAudience.trim(),
+      contentTypes: dto.contentTypes, tone: dto.tone,
+      contentReadiness: dto.contentReadiness, videosReady: dto.videosReady, postsPerWeek: dto.postsPerWeek,
+      challenges: dto.challenges, goal: dto.goal, successIn30Days: dto.successIn30Days?.trim() || null,
+      willConnectTikTok: dto.willConnectTikTok, willUse30Days: dto.willUse30Days, willGiveFeedback: dto.willGiveFeedback,
       priceAsked, priceResponse: dto.priceResponse, priceComment: dto.priceComment?.trim() || null,
       consentAuthorised: true, consentData: true, consentedAt: new Date().toISOString(),
     };
 
     // Every early access member is chosen by hand, so nothing is auto-accepted.
-    // Legacy columns carry readable summaries for the existing admin views.
+    // Legacy columns carry readable summaries for the older admin views.
     // Serialised with an advisory lock so two people can't take the last place.
     const application = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('early_access_places'))`;
@@ -388,38 +393,38 @@ export class MarketingService {
       }
       const placeNumber = (await tx.foundingCreatorApplication.count({ where: { applicantType: { in: ['BUSINESS', 'OPERATOR'] } } })) + 1;
       return tx.foundingCreatorApplication.create({
-      data: {
-        applicantType: forClients ? 'OPERATOR' : 'BUSINESS',
-        fullName: dto.fullName.trim(),
-        email,
-        whatsappNumber: whatsapp,
-        country: location || dto.country,
-        preferredContact: 'WhatsApp',
-        tiktokUsername: '',
-        tiktokProfileUrl: '',
-        followerRange: `${dto.clientsManaged} accounts`,
-        averageViews: profile.feePerClient,
-        postingFrequency: dto.platforms.join(', '),
-        niche: profile.businessTypes,
-        accountsManagedCount: parseInt(dto.clientsManaged, 10) || 1,
-        sampleVideoUrls: [],
-        currentWorkflow: profile.approvalMethod ? `Client approvals: ${profile.approvalMethod}` : 'N/A',
-        timeConsumingPart: dto.timeSinks.join(', '),
-        videosPerWeek: 1,
-        whyJoin: `Manages for: ${dto.managesFor}`,
-        biggestProblem: profile.biggestHeadache,
-        workflowToRemove: `Price (${priceAsked}): ${dto.priceResponse}${profile.priceComment ? ` (${profile.priceComment})` : ''}`,
-        willingToTest7Days: dto.willConnectThree,
-        willingAutopilotChallenge: dto.willJoinFeedbackCalls,
-        internalScore: score,
-        scoreBreakdown: breakdown,
-        status: 'CREATOR_REVIEW',
-        operatorProfile: { ...profile, placeNumber },
-        utmSource: dto.utmSource || null,
-        utmMedium: dto.utmMedium || null,
-        utmCampaign: dto.utmCampaign || null,
-      },
-    });
+        data: {
+          applicantType: isAgency ? 'OPERATOR' : 'BUSINESS',
+          fullName: dto.fullName.trim(),
+          email,
+          whatsappNumber: whatsapp,
+          country,
+          preferredContact: 'WhatsApp',
+          tiktokUsername: tiktok,
+          tiktokProfileUrl: `https://www.tiktok.com/@${tiktok}`,
+          followerRange: isAgency ? `${dto.accountsManaged} accounts` : '1 account',
+          averageViews: null,
+          postingFrequency: `${dto.postsPerWeek} a week`,
+          niche: dto.niches.join(', '),
+          accountsManagedCount: isAgency ? parseInt(dto.accountsManaged || '1', 10) || 1 : 1,
+          sampleVideoUrls: [],
+          currentWorkflow: dto.contentReadiness,
+          timeConsumingPart: dto.challenges.join(', '),
+          videosPerWeek: 1,
+          whyJoin: `${dto.describesYou} · goal: ${dto.goal}`,
+          biggestProblem: profile.successIn30Days || dto.challenges.join(', '),
+          workflowToRemove: `Price (${priceAsked}): ${dto.priceResponse}${profile.priceComment ? ` (${profile.priceComment})` : ''}`,
+          willingToTest7Days: dto.willUse30Days,
+          willingAutopilotChallenge: dto.willGiveFeedback,
+          internalScore: score,
+          scoreBreakdown: breakdown,
+          status: 'CREATOR_REVIEW',
+          operatorProfile: { ...profile, placeNumber },
+          utmSource: dto.utmSource || null,
+          utmMedium: dto.utmMedium || null,
+          utmCampaign: dto.utmCampaign || null,
+        },
+      });
     });
     const placeNumber = (application.operatorProfile as { placeNumber?: number } | null)?.placeNumber ?? null;
 
@@ -429,11 +434,13 @@ export class MarketingService {
       `Name: ${application.fullName}`,
       `WhatsApp: ${whatsapp}`,
       `Email: ${email}`,
-      `Manages for: ${dto.managesFor} · ${dto.clientsManaged} accounts · ${dto.platforms.join(', ')}`,
-      ...(forClients ? [`Fee per client: ${dto.feePerClient}`] : []),
-      `Content: ${dto.contentReadiness} · ${dto.contentLocation}`,
-      `Connect accounts: ${dto.willConnectThree} · Calls: ${dto.willJoinFeedbackCalls} · ${priceAsked}: ${dto.priceResponse}`,
-      `Score: ${score}/100 · ${location}`,
+      `TikTok: @${tiktok} · ${dto.describesYou}${isAgency ? ` (${dto.accountsManaged} accounts)` : ''}`,
+      `Niche: ${dto.niches.join(', ')} · Tone: ${dto.tone}`,
+      `Content ready: ${dto.contentReadiness} · ${dto.videosReady} videos · posts ${dto.postsPerWeek} a week`,
+      `Goal: ${dto.goal} · Struggles: ${dto.challenges.join(', ')}`,
+      `Connect TikTok: ${dto.willConnectTikTok} · 30 days: ${dto.willUse30Days} · Feedback: ${dto.willGiveFeedback}`,
+      `${priceAsked}: ${dto.priceResponse}`,
+      `Score: ${score}/100${country ? ` · ${country}` : ''}`,
     ].join('\n');
     this.notifications.notify({ event: 'marketing.creator_application', audience: 'admin', recipient: {}, title: 'New early access application', body: message }).catch(() => {});
 
@@ -576,6 +583,9 @@ export class MarketingService {
       const d = days.find((x) => x.label === r.createdAt.toISOString().slice(0, 10));
       if (d) d.value += 1;
     }
+    // Applications from the earlier form stored "managesFor" instead.
+    const describesOf = (p: Record<string, any>): string | null =>
+      p.describesYou ?? (p.managesFor === 'My business' ? 'Business owner' : p.managesFor ? AGENCY : null);
     const scoreBand = (s: number) => (s >= 80 ? '80–100' : s >= 60 ? '60–79' : s >= 40 ? '40–59' : 'Under 40');
     const emails = rows.map((r) => r.email);
     const users = emails.length ? await this.prisma.user.findMany({ where: { email: { in: emails } }, select: { email: true } }) : [];
@@ -588,25 +598,33 @@ export class MarketingService {
       thisWeek: rows.filter((r) => now.getTime() - r.createdAt.getTime() < 7 * 86_400_000).length,
       byStatus: count(rows.map((r) => r.status)),
       perDay: days,
-      managesFor: count(profiles.map((p) => p.managesFor), MANAGES_FOR),
+      describesYou: count(profiles.map(describesOf), DESCRIBES_YOU),
       accounts: count(profiles.map((p) => p.accountsManaged), ACCOUNT_BANDS),
-      platforms: count(profiles.flatMap((p) => (Array.isArray(p.platforms) ? p.platforms : []))),
+      niches: count(profiles.flatMap((p) => (Array.isArray(p.niches) ? p.niches : [])), NICHES),
+      contentTypes: count(profiles.flatMap((p) => (Array.isArray(p.contentTypes) ? p.contentTypes : [])), CONTENT_TYPES),
+      tones: count(profiles.map((p) => p.tone), TONES),
       contentReadiness: count(profiles.map((p) => p.contentReadiness), CONTENT_READINESS),
-      contentLocation: count(profiles.map((p) => p.contentLocation), CONTENT_LOCATION),
+      videosReady: count(profiles.map((p) => p.videosReady), VIDEOS_READY),
+      postsPerWeek: count(profiles.map((p) => p.postsPerWeek), POSTS_PER_WEEK),
+      challenges: count(profiles.flatMap((p) => (Array.isArray(p.challenges) ? p.challenges : [])), CHALLENGES),
+      goals: count(profiles.map((p) => p.goal), GOALS),
+      willConnect: count(profiles.map((p) => p.willConnectTikTok ?? p.willConnectAccounts), YES_MAYBE_NO),
+      willUse30Days: count(profiles.map((p) => p.willUse30Days), YES_MAYBE_NO),
       priceResponse: count(profiles.map((p) => p.priceResponse), PRICE_ANSWERS),
-      fees: count(profiles.map((p) => p.feePerClient), FEE_BANDS),
-      timeSinks: count(profiles.flatMap((p) => (Array.isArray(p.timeSinks) ? p.timeSinks : []))),
-      willConnect: count(profiles.map((p) => p.willConnectAccounts), YES_MAYBE_NO),
       scores: count(rows.map((r) => scoreBand(r.internalScore ?? 0)), ['Under 40', '40–59', '60–79', '80–100']),
       applicants: rows.map((r, i) => {
         const p = profiles[i];
         return {
           id: r.id, fullName: r.fullName, email: r.email, whatsappNumber: r.whatsappNumber, location: r.country,
           status: r.status, score: r.internalScore, applicantType: r.applicantType, createdAt: r.createdAt,
-          managesFor: p.managesFor ?? null, accounts: p.accountsManaged ?? null, platforms: p.platforms ?? [],
-          businessTypes: p.businessTypes ?? null, contentReadiness: p.contentReadiness ?? null, contentLocation: p.contentLocation ?? null,
-          priceResponse: p.priceResponse ?? null, priceComment: p.priceComment ?? null, biggestHeadache: p.biggestHeadache ?? null,
-          feePerClient: p.feePerClient ?? null, proUntil: p.proUntil ?? null, placeNumber: p.placeNumber ?? null, registered: registered.has(r.email), adminNotes: r.adminNotes,
+          describesYou: describesOf(p), accounts: p.accountsManaged ?? null, tiktokUsername: p.tiktokUsername ?? null,
+          niches: Array.isArray(p.niches) ? p.niches : [], brandDescription: p.brandDescription ?? p.businessTypes ?? null,
+          targetAudience: p.targetAudience ?? null, tone: p.tone ?? null,
+          contentReadiness: p.contentReadiness ?? null, videosReady: p.videosReady ?? null, postsPerWeek: p.postsPerWeek ?? null,
+          goal: p.goal ?? null, successIn30Days: p.successIn30Days ?? p.biggestHeadache ?? null,
+          willConnectTikTok: p.willConnectTikTok ?? p.willConnectAccounts ?? null, willUse30Days: p.willUse30Days ?? null, willGiveFeedback: p.willGiveFeedback ?? p.willJoinFeedbackCalls ?? null,
+          priceResponse: p.priceResponse ?? null, priceComment: p.priceComment ?? null,
+          proUntil: p.proUntil ?? null, placeNumber: p.placeNumber ?? null, registered: registered.has(r.email), adminNotes: r.adminNotes,
         };
       }),
     };
