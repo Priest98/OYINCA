@@ -39,7 +39,7 @@ async function bootstrap() {
   // server against a local API.
   const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
   app.enableCors({
-    origin: [frontendUrl, 'http://localhost:3000'],
+    origin: process.env.NODE_ENV === 'production' ? [frontendUrl] : [frontendUrl, 'http://localhost:3000'],
     credentials: true,
   });
   

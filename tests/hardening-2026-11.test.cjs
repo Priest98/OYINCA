@@ -82,3 +82,38 @@ test('one page view starts at most one background publish pass per brand (calend
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(passes, ['brand-1', 'brand-2', 'brand-1']);
 });
+
+test('OWASP A07: a missing account costs the same bcrypt work as a wrong password, and failures are logged without the password', async () => {
+  const bcrypt = require('bcryptjs');
+  const { AuthService } = require('../apps/api/src/auth/auth.service');
+  const compared = [];
+  const realCompare = bcrypt.compare;
+  bcrypt.compare = async (pw, hash) => { compared.push(hash); return false; };
+  const logs = [];
+  try {
+    const svc = new AuthService({ user: { findUnique: async () => null } }, {}, {}, {});
+    svc.logger = { warn: (m) => logs.push(m), log() {}, error() {} };
+    await assert.rejects(() => svc.login({ email: 'Nobody@Example.com', password: 'secret-pass-123' }), /Invalid email address or password/);
+  } finally {
+    bcrypt.compare = realCompare;
+  }
+  assert.equal(compared.length, 1);
+  assert.equal(compared[0], AuthService.TIMING_DUMMY_HASH);
+  assert.equal(logs.length, 1);
+  const event = JSON.parse(logs[0]);
+  assert.equal(event.event, 'auth_login_failed');
+  assert.equal(event.reason, 'no_account');
+  assert.match(event.account, /^[0-9a-f]{12}$/);
+  assert.ok(!logs[0].includes('secret-pass-123') && !logs[0].toLowerCase().includes('nobody@example.com'));
+});
+
+test('OWASP A02: production CORS does not allow a credentialed localhost origin', () => {
+  assert.match(read('apps/web/src/lib/backendPort.ts'), /process\.env\.NODE_ENV === 'production' \? undefined : 'http:\/\/localhost:3000'/);
+  assert.match(read('apps/api/src/main.ts'), /NODE_ENV === 'production' \? \[frontendUrl\]/);
+});
+
+test('OWASP A08: CI workflows run with a read-only token', () => {
+  for (const f of ['.github/workflows/ci.yml', '.github/workflows/playwright.yml', '.github/workflows/production-db-migrate.yml']) {
+    assert.match(read(f), /permissions:\s*\n\s*contents: read/, f);
+  }
+});

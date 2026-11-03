@@ -544,6 +544,20 @@ export class AuthService {
     };
   }
 
+  /** A bcrypt hash of a random value, compared against when no account exists. */
+  static readonly TIMING_DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
+
+  /**
+   * Security event for a failed sign-in, so brute force and credential
+   * stuffing show up in logs. The email is a short SHA-256 prefix (enough to
+   * group attempts on one account, not to recover it); the password is never
+   * logged.
+   */
+  private logFailedLogin(email: string, reason: 'no_account' | 'bad_password' | 'no_password') {
+    const account = crypto.createHash('sha256').update(email).digest('hex').slice(0, 12);
+    this.logger.warn(JSON.stringify({ event: 'auth_login_failed', reason, account }));
+  }
+
   async login(dto: LoginDto) {
     const cleanEmail = dto.email.toLowerCase().trim();
 
@@ -558,11 +572,16 @@ export class AuthService {
     }
 
     if (!user) {
+      // Same bcrypt cost as a real check, so response time doesn't reveal
+      // whether an account exists for this email.
+      await bcrypt.compare(dto.password, AuthService.TIMING_DUMMY_HASH);
+      this.logFailedLogin(cleanEmail, 'no_account');
       throw new UnauthorizedException('Invalid email address or password.');
     }
 
     const isPasswordValid = user.passwordHash ? await bcrypt.compare(dto.password, user.passwordHash) : false;
     if (!isPasswordValid) {
+      this.logFailedLogin(cleanEmail, user.passwordHash ? 'bad_password' : 'no_password');
       throw new UnauthorizedException('Invalid email address or password.');
     }
 

@@ -5,6 +5,9 @@ name: CI
 on:
   push:
   pull_request:
+# Read-only token: these jobs only check out code and run tests.
+permissions:
+  contents: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true

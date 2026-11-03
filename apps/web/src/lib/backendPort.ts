@@ -95,7 +95,8 @@ export async function getBackendPort(): Promise<number> {
     const corsAllowedOrigins = [
       process.env.APP_URL, // canonical deployment URL, see apps/api/src/common/app-url.util.ts
       process.env.FRONTEND_URL, // legacy/alt var, also read by apps/api/src/main.ts
-      'http://localhost:3000',
+      // Local dev only: a credentialed localhost origin has no place in production.
+      process.env.NODE_ENV === 'production' ? undefined : 'http://localhost:3000',
     ].filter((origin): origin is string => Boolean(origin))
       .map((origin) => origin.replace(/\/$/, ''));
     nestApp.enableCors({

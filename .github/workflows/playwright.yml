@@ -4,6 +4,9 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+# Read-only token: these jobs only check out code and run tests.
+permissions:
+  contents: read
 jobs:
   test:
     timeout-minutes: 60
