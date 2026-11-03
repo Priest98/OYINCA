@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../capabilities/notifications/notification.service';
 import { EarlyAccessSignupDto } from './dto/early-access-signup.dto';
 import { CreatorApplicationDto } from './dto/creator-application.dto';
-import { ACCOUNT_BANDS, AGENCY, CHALLENGES, CONTENT_READINESS, CONTENT_TYPES, DESCRIBES_YOU, GOALS, NICHES, OperatorApplicationDto, POSTS_PER_WEEK, PRICE_ANSWERS, TONES, VIDEOS_READY, YES_MAYBE_NO, priceAskedFor } from './dto/operator-application.dto';
+import { ACCOUNT_BANDS, AGENCY, CHALLENGES, CONTENT_READINESS, CONTENT_TYPES, DESCRIBES_YOU, GOALS, NICHES, OperatorApplicationDto, POSTS_PER_WEEK, PRICE_ANSWERS, TONES, VIDEOS_READY, YES_MAYBE_NO } from './dto/operator-application.dto';
 import { AttributionEventDto } from './dto/attribution-event.dto';
 import * as crypto from 'crypto';
 
@@ -328,13 +328,12 @@ export class MarketingService {
     const pick = (map: Record<string, number>, key: string) => map[key] ?? 0;
     const yes = (v: string, full: number, maybe: number) => (v === 'Yes' ? full : v === 'Maybe' ? maybe : 0);
     const breakdown = {
-      readiness: pick({ 'Enough for 30+ days': 25, 'Enough for 14–29 days': 21, 'Enough for 7–13 days': 14, 'A few videos (under 7 days)': 8, 'Nothing ready, but I create regularly': 5 }, dto.contentReadiness),
+      readiness: pick({ 'Enough for 30+ days': 30, 'Enough for 14–29 days': 25, 'Enough for 7–13 days': 17, 'A few videos (under 7 days)': 10, 'Nothing ready, but I create regularly': 6 }, dto.contentReadiness),
       videosReady: pick({ 'More than 30': 10, '21–30': 9, '11–20': 7, '6–10': 5, '1–5': 3 }, dto.videosReady),
       postingHabit: pick({ 'More than 10': 10, '6–10': 10, '3–5': 8, '1–2': 5, 'Less than once': 1 }, dto.postsPerWeek),
-      connectTikTok: yes(dto.willConnectTikTok, 15, 6),
-      use30Days: yes(dto.willUse30Days, 10, 4),
+      connectTikTok: yes(dto.willConnectTikTok, 20, 8),
+      use30Days: yes(dto.willUse30Days, 15, 6),
       feedback: yes(dto.willGiveFeedback, 5, 2),
-      price: dto.priceResponse === 'Yes' ? 15 : dto.priceResponse === 'Only if cheaper' ? 7 : 0,
       tiktokAccount: dto.tiktokUsername ? 5 : 0,
       reach: dto.describesYou === AGENCY ? pick({ '11+': 5, '7–10': 5, '4–6': 4, '2–3': 3, '1': 1 }, dto.accountsManaged ?? '') : 3,
     };
@@ -368,7 +367,6 @@ export class MarketingService {
     const country = dto.country?.trim() || '';
     const whatsapp = dto.whatsappNumber.replace(/[^\d+]/g, '');
     const tiktok = dto.tiktokUsername.trim().replace(/^@/, '');
-    const priceAsked = priceAskedFor(dto.describesYou);
     // Everything the person told us, kept together: selection reads the
     // commitment answers; the brand answers seed their Business Brain when
     // they're accepted and sign up (seedBrainFromApplication).
@@ -379,7 +377,6 @@ export class MarketingService {
       contentReadiness: dto.contentReadiness, videosReady: dto.videosReady, postsPerWeek: dto.postsPerWeek,
       challenges: dto.challenges, goal: dto.goal, successIn30Days: dto.successIn30Days?.trim() || null,
       willConnectTikTok: dto.willConnectTikTok, willUse30Days: dto.willUse30Days, willGiveFeedback: dto.willGiveFeedback,
-      priceAsked, priceResponse: dto.priceResponse, priceComment: dto.priceComment?.trim() || null,
       consentAuthorised: true, consentData: true, consentedAt: new Date().toISOString(),
     };
 
@@ -414,7 +411,7 @@ export class MarketingService {
           videosPerWeek: 1,
           whyJoin: `${dto.describesYou} · goal: ${dto.goal}`,
           biggestProblem: profile.successIn30Days || dto.challenges.join(', '),
-          workflowToRemove: `Price (${priceAsked}): ${dto.priceResponse}${profile.priceComment ? ` (${profile.priceComment})` : ''}`,
+          workflowToRemove: dto.challenges.join(', '),
           willingToTest7Days: dto.willUse30Days,
           willingAutopilotChallenge: dto.willGiveFeedback,
           internalScore: score,
@@ -440,7 +437,6 @@ export class MarketingService {
       `Content ready: ${dto.contentReadiness} · ${dto.videosReady} videos · posts ${dto.postsPerWeek} a week`,
       `Goal: ${dto.goal} · Struggles: ${dto.challenges.join(', ')}`,
       `Connect TikTok: ${dto.willConnectTikTok} · 30 days: ${dto.willUse30Days} · Feedback: ${dto.willGiveFeedback}`,
-      `${priceAsked}: ${dto.priceResponse}`,
       `Score: ${score}/100${country ? ` · ${country}` : ''}`,
     ].join('\n');
     this.notifications.notify({ event: 'marketing.creator_application', audience: 'admin', recipient: {}, title: 'New early access application', body: message }).catch(() => {});

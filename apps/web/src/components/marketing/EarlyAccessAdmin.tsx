@@ -86,7 +86,6 @@ function MemberOutcomes() {
           ['Signed up', data.withAccount],
           ['Publishing via Oyinca', data.publishing],
           ['On track', data.onTrack],
-          ['Said they’d pay', data.wouldPay],
         ] as const).map(([label, value]) => (
           <div key={label} className="rounded-[var(--radius-md)] p-3" style={{ backgroundColor: 'var(--bg-surface-raised)' }}>
             <p className="text-caption" style={{ color: 'var(--text-muted)' }}>{label}</p>
@@ -107,8 +106,7 @@ function MemberOutcomes() {
                 <th className="py-2 pr-2 font-medium text-right">Published</th>
                 <th className="py-2 pr-2 font-medium text-right">Posts/week before → since</th>
                 <th className="py-2 pr-2 font-medium text-right">Weeks active</th>
-                <th className="py-2 pr-2 font-medium text-right">Typical views before → since</th>
-                <th className="py-2 font-medium">Would pay</th>
+                <th className="py-2 font-medium text-right">Typical views before → since</th>
               </tr>
             </thead>
             <tbody>
@@ -138,7 +136,6 @@ function MemberOutcomes() {
                         </span>
                       )}
                     </td>
-                    <td className="py-2">{m.wouldPay ?? '–'}</td>
                   </tr>
                 );
               })}
@@ -207,7 +204,7 @@ export function EarlyAccessAdmin() {
 
   const count = (status: string) => data.byStatus.find((s) => s.label === status)?.value ?? 0;
   const ready = data.contentReadiness.filter((d) => !NOT_READY.has(d.label)).reduce((s, d) => s + d.value, 0);
-  const wouldPay = data.priceResponse.find((d) => d.label === 'Yes')?.value ?? 0;
+  const willUse = data.willUse30Days.find((d) => d.label === 'Yes')?.value ?? 0;
   const pct = (n: number) => (data.total ? `${Math.round((n / data.total) * 100)}%` : '–');
 
   return (
@@ -226,7 +223,7 @@ export function EarlyAccessAdmin() {
         <Stat label="Places taken" value={`${data.taken}/${data.places}`} note={data.open ? `${data.remaining} left · form open` : 'Form closed · declining reopens a place'} />
         <Stat label="To review" value={count('CREATOR_REVIEW')} note={`${count('ACCEPTED')} accepted`} />
         <Stat label="Have content ready" value={pct(ready)} note="At least a few videos ready" />
-        <Stat label="Would pay the price" value={pct(wouldPay)} note="Answered Yes" />
+        <Stat label="Will use it for 30 days" value={pct(willUse)} note="Answered Yes" />
       </div>
 
       <MemberOutcomes />
@@ -268,9 +265,6 @@ export function EarlyAccessAdmin() {
         </ChartCard>
         <ChartCard title="Will use it for 30 days">
           <BarList showShare data={data.willUse30Days.map(yesTone)} />
-        </ChartCard>
-        <ChartCard title="Would pay after early access">
-          <BarList showShare data={data.priceResponse.map(yesTone)} />
         </ChartCard>
         <ChartCard title="Score" subtitle="Out of 100. Content readiness weighs most.">
           <BarList showShare data={data.scores.map((d) => ({ ...d, tone: d.label === '80–100' ? 'good' : d.label === 'Under 40' ? 'bad' : 'neutral' }))} />
@@ -326,7 +320,6 @@ export function EarlyAccessAdmin() {
                     </p>
                     <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
                       <span style={{ color: 'var(--text-primary)' }}>Commitment:</span> TikTok {a.willConnectTikTok ?? '–'} · 30 days {a.willUse30Days ?? '–'} · feedback {a.willGiveFeedback ?? '–'}
-                      {' · '}<span style={{ color: 'var(--text-primary)' }}>Price:</span> {a.priceResponse ?? '–'}{a.priceComment ? ` (${a.priceComment})` : ''}
                     </p>
                     {(a.goal || a.successIn30Days) && (
                       <p className="text-body-sm italic" style={{ color: 'var(--text-muted)' }}>

@@ -5,6 +5,7 @@
 // Accepted applicants get Pro for 60 days (grantEarlyAccessPro), which lapses
 // to Free on its own (EntitlementsService.effectivePlan).
 const path = require('node:path');
+const fs = require('node:fs');
 require('ts-node').register({ project: path.join(__dirname, '../apps/api/tsconfig.json'), transpileOnly: true });
 require('reflect-metadata');
 const { test } = require('node:test');
@@ -23,7 +24,7 @@ const operator = () => ({
   contentTypes: ['Educational', 'Behind the scenes'], tone: 'Conversational',
   contentReadiness: 'Enough for 30+ days', videosReady: '21–30', postsPerWeek: '6–10',
   challenges: ['Writing captions and hashtags'], goal: 'Drive sales', successIn30Days: 'Posting daily for every client.',
-  willConnectTikTok: 'Yes', willUse30Days: 'Yes', willGiveFeedback: 'Yes', priceResponse: 'Yes', consentAuthorised: true, consentData: true,
+  willConnectTikTok: 'Yes', willUse30Days: 'Yes', willGiveFeedback: 'Yes', consentAuthorised: true, consentData: true,
 });
 const business = () => ({
   fullName: 'Tunde Bello', email: 'tunde@example.com', whatsappNumber: '08012345678',
@@ -32,7 +33,7 @@ const business = () => ({
   contentTypes: ['Promotional'], tone: 'Casual',
   contentReadiness: 'Nothing ready, but I create regularly', videosReady: 'None yet', postsPerWeek: '1–2',
   challenges: ['Finding time to post', 'Staying consistent'], goal: 'Drive sales',
-  willConnectTikTok: 'Maybe', willUse30Days: 'Yes', willGiveFeedback: 'Maybe', priceResponse: 'Only if cheaper', priceComment: '₦10k',
+  willConnectTikTok: 'Maybe', willUse30Days: 'Yes', willGiveFeedback: 'Maybe',
   consentAuthorised: true, consentData: true,
 });
 
@@ -77,22 +78,26 @@ test('a social media manager is stored as OPERATOR for review, with WhatsApp, pr
   assert.equal(c.email, 'amaka@example.com');
   assert.equal(c.whatsappNumber, '+2348012345678');
   assert.equal(c.tiktokUsername, 'amaka.social');
-  assert.equal(c.internalScore, 25 + 9 + 10 + 15 + 10 + 5 + 15 + 5 + 4);
+  // readiness 30, videos 9, habit 10, connect 20, 30 days 15, feedback 5, TikTok 5, reach 4
+  assert.equal(c.internalScore, 30 + 9 + 10 + 20 + 15 + 5 + 5 + 4);
   assert.equal(c.operatorProfile.contentReadiness, 'Enough for 30+ days');
   assert.equal(c.operatorProfile.tone, 'Conversational');
-  assert.equal(c.operatorProfile.priceAsked, '₦12,000 a month per client account (min. 3)');
+  // The price question was removed from the form (3 Nov 2026).
+  assert.equal(c.operatorProfile.priceAsked, undefined);
+  assert.equal(c.operatorProfile.priceResponse, undefined);
+  assert.equal(c.scoreBreakdown.price, undefined);
+  assert.doesNotMatch(calls.notes[0].body, /₦|would pay/i);
   assert.match(calls.notes[0].body, /WhatsApp: \+2348012345678/);
   assert.equal(result.internalScore, undefined);
 });
 
-test('a business owner is stored as BUSINESS and asked the business price', async () => {
+test('a business owner is stored as BUSINESS', async () => {
   const { service, calls } = serviceWith();
   await service.applyEarlyAccess(business());
   const c = calls.created;
   assert.equal(c.applicantType, 'BUSINESS');
-  assert.equal(c.operatorProfile.priceAsked, '₦20,000 a month');
   assert.equal(c.operatorProfile.accountsManaged, null);
-  assert.equal(c.internalScore, 5 + 0 + 5 + 6 + 10 + 2 + 7 + 5 + 3);
+  assert.equal(c.internalScore, 6 + 0 + 5 + 8 + 15 + 2 + 5 + 3);
   assert.match(calls.notes[0].body, /Content ready: Nothing ready, but I create regularly · None yet videos · posts 1–2 a week/);
   assert.match(calls.notes[0].body, /TikTok: @tundebakes · Business owner/);
 });
@@ -185,4 +190,11 @@ test('Brand DNA: accepted answers fill only the empty Brain fields', async () =>
   assert.equal(upserted.update.businessDescription, undefined); // owner's text kept
   assert.deepEqual(upserted.update.contentPillars, ['Food', 'Promotional']);
   assert.equal(upserted.create.brandId, 'b1');
+});
+
+test('the price question is gone from the form; an old cached page that still sends it is accepted and ignored', () => {
+  const form = fs.readFileSync(path.join(__dirname, '../apps/web/src/components/marketing/EarlyAccessApplication.tsx'), 'utf8');
+  assert.doesNotMatch(form, /priceResponse|would you pay/i);
+  assert.deepEqual(errorsFor(operator()), []);
+  assert.deepEqual(errorsFor({ ...operator(), priceResponse: 'Yes' }), []);
 });

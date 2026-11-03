@@ -24,7 +24,6 @@ const POSTS_PER_WEEK = ['Less than once', '1–2', '3–5', '6–10', 'More than
 const CHALLENGES = ['Finding time to post', 'Writing captions and hashtags', 'Remembering to publish', 'Knowing the best time to post', 'Managing several accounts', 'Staying consistent'];
 const GOALS = ['Grow followers', 'Increase engagement', 'Generate leads', 'Drive sales', 'Build brand awareness', 'Build a community'];
 const YES_MAYBE_NO = ['Yes', 'Maybe', 'No'];
-const PRICE_ANSWERS = ['Yes', 'Only if cheaper', 'No'];
 const LETTERS = 'ABCDEFGHIJKLMN';
 const MAX_NICHES = 4;
 const SECTIONS = ['About you', 'Your brand', 'Your content', 'Your goals', 'Your commitment'] as const;
@@ -43,10 +42,10 @@ type Form = {
   contentReadiness: string; videosReady: string; postsPerWeek: string;
   challenges: string[]; goal: string; successIn30Days: string;
   willConnectTikTok: string; willUse30Days: string; willGiveFeedback: string;
-  priceResponse: string; priceComment: string; consentAuthorised: boolean; consentData: boolean;
+  consentAuthorised: boolean; consentData: boolean;
 };
 type TextKey = 'fullName' | 'email' | 'whatsappNumber' | 'tiktokUsername' | 'brandDescription' | 'targetAudience' | 'successIn30Days';
-type SingleKey = 'describesYou' | 'accountsManaged' | 'tone' | 'contentReadiness' | 'videosReady' | 'postsPerWeek' | 'goal' | 'willConnectTikTok' | 'willUse30Days' | 'willGiveFeedback' | 'priceResponse';
+type SingleKey = 'describesYou' | 'accountsManaged' | 'tone' | 'contentReadiness' | 'videosReady' | 'postsPerWeek' | 'goal' | 'willConnectTikTok' | 'willUse30Days' | 'willGiveFeedback';
 type MultiKey = 'niches' | 'contentTypes' | 'challenges';
 type Section = (typeof SECTIONS)[number];
 
@@ -64,13 +63,12 @@ const EMPTY: Form = {
   contentReadiness: '', videosReady: '', postsPerWeek: '',
   challenges: [], goal: '', successIn30Days: '',
   willConnectTikTok: '', willUse30Days: '', willGiveFeedback: '',
-  priceResponse: '', priceComment: '', consentAuthorised: false, consentData: false,
+  consentAuthorised: false, consentData: false,
 };
 
 function questionsFor(f: Form): Question[] {
   const agency = f.describesYou === AGENCY;
   const first = f.fullName.trim().split(/\s+/)[0] || '';
-  const price = agency ? '₦12,000 a month per client account (min. 3)' : '₦20,000 a month';
   const list: (Question | false)[] = [
     { section: 'About you', id: 'fullName', kind: 'text', title: 'What should we call you?', placeholder: 'Your name', check: (x) => (x.fullName.trim().length < 2 ? 'Add your name.' : null) },
     { section: 'About you', id: 'email', kind: 'email', title: first ? `Thanks, ${first}. What’s your email?` : 'What’s your email?', help: 'If you’re chosen, sign up with this email and Pro switches on for you.', placeholder: 'name@example.com', check: (x) => (/^\S+@\S+\.\S+$/.test(x.email.trim()) ? null : 'Add a valid email.') },
@@ -92,7 +90,6 @@ function questionsFor(f: Form): Question[] {
     { section: 'Your commitment', id: 'willConnectTikTok', kind: 'single', title: 'Are you comfortable connecting your TikTok to Oyinca?', help: 'You approve every post. Oyinca never posts without you.', options: YES_MAYBE_NO },
     { section: 'Your commitment', id: 'willUse30Days', kind: 'single', title: 'Can you publish through Oyinca for at least 30 days?', options: YES_MAYBE_NO },
     { section: 'Your commitment', id: 'willGiveFeedback', kind: 'single', title: 'Will you share honest feedback along the way?', help: 'A short WhatsApp check-in or call every two weeks.', options: YES_MAYBE_NO },
-    { section: 'Your commitment', id: 'priceResponse', kind: 'single', title: `After your free two months, would you pay ${price}?`, help: 'No obligation. We just want to know.', options: PRICE_ANSWERS },
     { section: 'Your commitment', id: 'consent', kind: 'consent', title: 'Last thing.' },
   ];
   return list.filter(Boolean) as Question[];
@@ -159,7 +156,6 @@ export function EarlyAccessApplication() {
           contentReadiness: form.contentReadiness, videosReady: form.videosReady, postsPerWeek: form.postsPerWeek,
           challenges: form.challenges, goal: form.goal, successIn30Days: form.successIn30Days.trim() || undefined,
           willConnectTikTok: form.willConnectTikTok, willUse30Days: form.willUse30Days, willGiveFeedback: form.willGiveFeedback,
-          priceResponse: form.priceResponse, priceComment: form.priceComment.trim() || undefined,
           consentAuthorised: form.consentAuthorised, consentData: form.consentData,
           utmSource: a.utmSource || undefined, utmMedium: a.utmMedium || undefined, utmCampaign: a.utmCampaign || undefined,
           turnstileToken: turnstileToken || undefined,
@@ -203,7 +199,7 @@ export function EarlyAccessApplication() {
     setError(null);
     if (advanceTimer.current) window.clearTimeout(advanceTimer.current);
     // A short pause so the choice is seen before moving on.
-    if (key !== 'priceResponse') advanceTimer.current = window.setTimeout(() => next(updated), 320);
+    advanceTimer.current = window.setTimeout(() => next(updated), 320);
   }, [f, next]);
 
   const toggle = useCallback((key: MultiKey, value: string, max?: number) => {
@@ -357,17 +353,6 @@ export function EarlyAccessApplication() {
                   );
                 })}
               </div>
-            )}
-
-            {q.id === 'priceResponse' && f.priceResponse && f.priceResponse !== 'Yes' && (
-              <input
-                className="ea-input ea-input-sm"
-                aria-label="What would feel fair? (optional)"
-                placeholder="What would feel fair? (optional)"
-                maxLength={300}
-                value={f.priceComment}
-                onChange={(e) => setF((p) => ({ ...p, priceComment: e.target.value }))}
-              />
             )}
 
             {q.kind === 'consent' && (

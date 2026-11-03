@@ -105,7 +105,8 @@ export class OperatorApplicationDto {
   @IsIn(YES_MAYBE_NO as unknown as string[])
   willGiveFeedback!: string;
 
-  @IsIn(PRICE_ANSWERS as unknown as string[])
+  // No longer asked (removed from the form 3 Nov 2026); accepted from older cached pages and ignored.
+  @IsOptional() @IsIn(PRICE_ANSWERS as unknown as string[])
   priceResponse!: string;
 
   @IsOptional() @IsString() @MaxLength(300)
