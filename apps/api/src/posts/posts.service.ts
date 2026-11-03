@@ -54,10 +54,14 @@ function rankBuckets(buckets: Map<string, EngagementBucket>): (EngagementBucket 
 // the app" without needing new infrastructure. Bounded so a slow/failing
 // platform API call can never make the posts list itself hang.
 const OPPORTUNISTIC_PUBLISH_TIMEOUT_MS = 20_000;
+/** Minimum gap between page-triggered publish passes for one brand on one instance. */
+export const OPPORTUNISTIC_PUBLISH_DEBOUNCE_MS = 30_000;
 
 @Injectable()
 export class PostsService {
   private readonly logger = new Logger(PostsService.name);
+  /** brandId -> when this instance last started a page-triggered publish pass. */
+  static readonly lastOpportunisticPass = new Map<string, number>();
 
   constructor(
     private prisma: PrismaService,
@@ -197,6 +201,16 @@ export class PostsService {
    * access to that brand ever loads a page.
    */
   private opportunisticPublish(brandId: string): Promise<void> {
+    // One pass per brand per OPPORTUNISTIC_PUBLISH_DEBOUNCE_MS on this
+    // instance. A single Calendar view lists four statuses (four requests),
+    // and each used to start its own pass. Claims are atomic, so extra
+    // passes were safe but pure database load; the 5-minute scheduled pass
+    // still guarantees nothing waits on a page view.
+    const now = Date.now();
+    const last = PostsService.lastOpportunisticPass.get(brandId) ?? 0;
+    if (now - last < OPPORTUNISTIC_PUBLISH_DEBOUNCE_MS) return Promise.resolve();
+    PostsService.lastOpportunisticPass.set(brandId, now);
+    if (PostsService.lastOpportunisticPass.size > 5000) PostsService.lastOpportunisticPass.clear();
     return new Promise<void>((resolve) => {
       const timer = setTimeout(() => {
         this.logger.warn(`Opportunistic publish pass exceeded ${OPPORTUNISTIC_PUBLISH_TIMEOUT_MS}ms; remaining due posts will be picked up by the next cron run or page load.`);

@@ -65,3 +65,20 @@ test('the append-only audit trigger function has a pinned search_path', () => {
   const sql = read('apps/api/prisma/migrations/20261103130000_audit_fn_search_path/migration.sql');
   assert.match(sql, /ALTER FUNCTION public\.audit_log_append_only\(\) SET search_path = ''/);
 });
+
+test('one page view starts at most one background publish pass per brand (calendar lists four statuses)', async () => {
+  const { PostsService, OPPORTUNISTIC_PUBLISH_DEBOUNCE_MS } = require('../apps/api/src/posts/posts.service');
+  PostsService.lastOpportunisticPass.clear();
+  const passes = [];
+  const prisma = { post: { findMany: async () => [] } };
+  const svc = new PostsService(prisma, { publishDuePosts: async (b) => { passes.push(b); return {}; } });
+  for (const s of ['NEEDS_APPROVAL', 'SCHEDULED', 'PUBLISHED', 'FAILED']) await svc.getPosts('brand-1', s);
+  await svc.getPosts('brand-2');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(passes, ['brand-1', 'brand-2']);
+  // After the window a new pass may start again.
+  PostsService.lastOpportunisticPass.set('brand-1', Date.now() - OPPORTUNISTIC_PUBLISH_DEBOUNCE_MS - 1);
+  await svc.getPosts('brand-1');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(passes, ['brand-1', 'brand-2', 'brand-1']);
+});
