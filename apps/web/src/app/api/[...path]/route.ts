@@ -33,12 +33,28 @@ const HOP_BY_HOP_HEADERS = new Set([
   'upgrade',
 ]);
 
+let previewBootWarned = false;
+
 async function proxy(req: NextRequest): Promise<Response> {
   const requestStartedAt = performance.now();
   let port: number;
   try {
     port = await getBackendPort();
   } catch (err) {
+    // Preview deployments deliberately have no production secrets (no
+    // database, JWT or encryption keys), so the backend can't start there.
+    // That is expected, not an incident: answer 503 and log a warning once,
+    // so real production boot failures stay visible in the error view.
+    if (process.env.VERCEL_ENV === 'preview') {
+      if (!previewBootWarned) {
+        previewBootWarned = true;
+        console.warn('[api-proxy] backend not available in preview (production secrets are not set for previews):', err instanceof Error ? err.message : err);
+      }
+      return new Response(
+        JSON.stringify({ statusCode: 503, code: 'PREVIEW_NO_BACKEND', message: 'The API is not available on preview deployments.' }),
+        { status: 503, headers: { 'content-type': 'application/json' } },
+      );
+    }
     console.error('[api-proxy] backend failed to boot', err);
     return new Response(
       JSON.stringify({ statusCode: 500, message: 'Backend failed to start' }),

@@ -105,6 +105,7 @@ function AccountActions({ data, onDone }: { data: CustomerDetail; onDone: () => 
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [minDate] = useState(() => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
   const suspended = !!data.owner?.suspendedAt;
   const billed = !!data.subscription?.provider;
 
@@ -125,7 +126,6 @@ function AccountActions({ data, onDone }: { data: CustomerDetail; onDone: () => 
     }
   };
   const title = kind === 'plan' ? 'Change plan' : kind === 'suspend' ? 'Suspend this account?' : kind === 'reactivate' ? 'Reactivate this account?' : undefined;
-  const minDate = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 
   return (
     <div className="exec-card card-pad space-y-3">

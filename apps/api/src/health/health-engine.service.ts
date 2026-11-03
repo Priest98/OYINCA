@@ -49,6 +49,10 @@ export interface CheckResult {
  *     table + dedup-by-signature approach ErrorCaptureService uses for
  *     reactive exceptions -- there is one incident store, not two.
  */
+/** How long health history is kept, and how far back the latest-per-subsystem snapshot looks. */
+export const HEALTH_RETENTION_DAYS = 30;
+export const SNAPSHOT_WINDOW_DAYS = 7;
+
 @Injectable()
 export class HealthEngineService implements OnModuleInit {
   private readonly logger = new Logger(HealthEngineService.name);
@@ -92,6 +96,14 @@ export class HealthEngineService implements OnModuleInit {
     await this.prisma.healthCheckResult.create({
       data: { subsystem: 'health_engine', status: HealthStatus.OK, responseTimeMs: 0, message: 'heartbeat' },
     });
+
+    // Retention: the history only feeds "latest per subsystem" and 24 h
+    // averages, so rows past HEALTH_RETENTION_DAYS are dead weight that made
+    // every snapshot read slower (15k rows by Nov 2026). Bounded and
+    // best-effort: a failed prune never fails the health run.
+    await Promise.resolve()
+      .then(() => this.prisma.healthCheckResult.deleteMany({ where: { checkedAt: { lt: new Date(Date.now() - HEALTH_RETENTION_DAYS * 86_400_000) } } }))
+      .catch((e: any) => this.logger.warn(`Health history prune skipped: ${e?.message || e}`));
 
     return results;
   }
@@ -347,7 +359,12 @@ export class HealthEngineService implements OnModuleInit {
 
   /** One row per subsystem: its most recent check outcome. Includes the 'health_engine' heartbeat row. */
   async getLatestSnapshot() {
+    // Prisma applies `distinct` in memory, so without a window this read
+    // every row in the table. Checks run at least daily and the heartbeat
+    // reports a stopped engine, so a subsystem silent for SNAPSHOT_WINDOW_DAYS
+    // is already an incident elsewhere.
     return this.prisma.healthCheckResult.findMany({
+      where: { checkedAt: { gte: new Date(Date.now() - SNAPSHOT_WINDOW_DAYS * 86_400_000) } },
       distinct: ['subsystem'],
       orderBy: { checkedAt: 'desc' },
     });

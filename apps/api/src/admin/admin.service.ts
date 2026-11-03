@@ -92,7 +92,8 @@ export class AdminService {
     const publishFailures = await this.pair((w) => this.prisma.publishingLog.count({ where: { status: 'FAILED', createdAt: { gte: w.from, lt: w.to } } }), nowMs);
     const postsFailedNow = await this.prisma.post.count({ where: { status: 'FAILED' } });
     const uploads = await this.pair((w) => this.prisma.mediaAsset.count({ where: { createdAt: { gte: w.from, lt: w.to } } }), nowMs);
-    const uploadsFailed7d = await this.prisma.mediaAsset.count({ where: { status: 'FAILED', updatedAt: { gte: thisWeek.from } } });
+    // Upload failures only: an asset whose post was rejected is also marked FAILED but has nothing to fix.
+    const uploadsFailed7d = await this.prisma.mediaAsset.count({ where: { status: 'FAILED', linkedPostId: null, updatedAt: { gte: thisWeek.from } } });
     const uploadsStuck = await this.prisma.mediaAsset.count({ where: { status: 'PROCESSING', updatedAt: { lt: new Date(nowMs - STUCK_PROCESSING_MS) } } });
 
     // ── AI ──

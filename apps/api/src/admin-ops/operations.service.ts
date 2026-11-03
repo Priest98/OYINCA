@@ -124,7 +124,8 @@ export class OperationsService {
 
     // ── Uploads ──
     const failedUploads = (await this.prisma.mediaAsset.findMany({
-      where: { status: 'FAILED', updatedAt: { gte: listSince } },
+      // linkedPostId null: assets of rejected posts are FAILED too, but they aren't upload failures.
+      where: { status: 'FAILED', linkedPostId: null, updatedAt: { gte: listSince } },
       orderBy: { updatedAt: 'desc' },
       take: LIST_LIMIT,
       select: { id: true, brandId: true, filename: true, lastErrorMessage: true, processingAttempts: true, processingNextAttemptAt: true, linkedPostId: true, processingIntent: true, updatedAt: true },

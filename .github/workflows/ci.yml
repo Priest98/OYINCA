@@ -28,6 +28,10 @@ jobs:
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
           DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+      - name: Build workspace packages
+        # Tests import @marketing-os/oyinca-skills and shared-types from their
+        # dist/ builds (package "main"); without this two test files can't load.
+        run: npm run build --workspace=@marketing-os/shared-types && npm run build --workspace=@marketing-os/oyinca-skills
       - name: Regression tests
         run: npm test
       - name: API type check
