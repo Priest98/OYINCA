@@ -49,6 +49,107 @@ function Stat({ label, value, note }: { label: string; value: React.ReactNode; n
   );
 }
 
+type Outcome = {
+  joinedAt: string; daysIn: number; publishedViaOyinca: number; upcoming: number; failed: number;
+  postsPerWeekBefore: number | null; postsPerWeekSince: number; consistency: { activeWeeks: number; weeks: number };
+  views: { before: number | null; since: number | null; change: number | null }; lastPostAt: string | null;
+  status: 'not_started' | 'quiet' | 'on_track' | 'started';
+};
+type Outcomes = {
+  accepted: number; withAccount: number; publishing: number; onTrack: number; wouldPay: number;
+  members: { id: string; fullName: string; email: string; placeNumber: number | null; tiktokUsername: string | null; wouldPay: string | null; proUntil: string | null; hasAccount: boolean; outcome: Outcome | null }[];
+};
+const OUTCOME_STATUS: Record<Outcome['status'], { label: string; variant: 'success' | 'warning' | 'neutral' | 'purple' }> = {
+  on_track: { label: 'On track', variant: 'success' },
+  started: { label: 'Started', variant: 'purple' },
+  quiet: { label: 'Gone quiet', variant: 'warning' },
+  not_started: { label: 'Not started', variant: 'warning' },
+};
+const shortNum = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(Math.round(n)));
+
+/** Accepted members' first 30 days: are they publishing, more consistently, with better views. */
+function MemberOutcomes() {
+  const [data, setData] = useState<Outcomes | null>(null);
+  useEffect(() => {
+    apiFetch<Outcomes>('/marketing/admin/early-access-outcomes').then(setData).catch(() => setData(null));
+  }, []);
+  if (!data) return null;
+  return (
+    <section className="exec-card card-pad">
+      <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Members’ first 30 days</h3>
+      <p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>
+        From their own posts and TikTok videos. Before = the 30 days before they joined; since = joining to now. Views compare videos older than 2 days, with 3+ on each side.
+      </p>
+      <div className="mt-4 grid grid-cols-2 lg:grid-cols-5 gap-3">
+        {([
+          ['Accepted', data.accepted],
+          ['Signed up', data.withAccount],
+          ['Publishing via Oyinca', data.publishing],
+          ['On track', data.onTrack],
+          ['Said they’d pay', data.wouldPay],
+        ] as const).map(([label, value]) => (
+          <div key={label} className="rounded-[var(--radius-md)] p-3" style={{ backgroundColor: 'var(--bg-surface-raised)' }}>
+            <p className="text-caption" style={{ color: 'var(--text-muted)' }}>{label}</p>
+            <p className="text-h2 mt-1 tabular-nums" style={{ color: 'var(--text-primary)' }}>{value}</p>
+          </div>
+        ))}
+      </div>
+      {data.members.length === 0 ? (
+        <p className="mt-4 text-body-sm" style={{ color: 'var(--text-muted)' }}>No accepted members yet. Accept applicants below and their progress shows here.</p>
+      ) : (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-body-sm min-w-[860px]">
+            <thead>
+              <tr className="text-left text-caption" style={{ color: 'var(--text-muted)' }}>
+                <th className="py-2 pr-2 font-medium">Member</th>
+                <th className="py-2 pr-2 font-medium">Status</th>
+                <th className="py-2 pr-2 font-medium text-right">Day</th>
+                <th className="py-2 pr-2 font-medium text-right">Published</th>
+                <th className="py-2 pr-2 font-medium text-right">Posts/week before → since</th>
+                <th className="py-2 pr-2 font-medium text-right">Weeks active</th>
+                <th className="py-2 pr-2 font-medium text-right">Typical views before → since</th>
+                <th className="py-2 font-medium">Would pay</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.members.map((m) => {
+                const o = m.outcome;
+                const st = o ? OUTCOME_STATUS[o.status] : { label: 'No account yet', variant: 'neutral' as const };
+                return (
+                  <tr key={m.id} className="border-t align-top" style={{ borderColor: 'var(--card-border)' }}>
+                    <td className="py-2 pr-2">
+                      <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>{m.placeNumber ? `#${m.placeNumber} ` : ''}{m.fullName}</span>
+                      <span className="block text-caption" style={{ color: 'var(--text-muted)' }}>{m.tiktokUsername ? `@${m.tiktokUsername}` : m.email}</span>
+                    </td>
+                    <td className="py-2 pr-2"><Badge variant={st.variant}>{st.label}</Badge></td>
+                    <td className="py-2 pr-2 text-right tabular-nums">{o ? Math.min(o.daysIn, 60) : '–'}</td>
+                    <td className="py-2 pr-2 text-right tabular-nums">
+                      {o ? o.publishedViaOyinca : '–'}
+                      {o && o.upcoming ? <span className="block text-caption" style={{ color: 'var(--text-muted)' }}>{o.upcoming} queued</span> : null}
+                      {o && o.failed ? <span className="block text-caption" style={{ color: 'var(--accent-warning)' }}>{o.failed} failed</span> : null}
+                    </td>
+                    <td className="py-2 pr-2 text-right tabular-nums">{o ? `${o.postsPerWeekBefore ?? '–'} → ${o.postsPerWeekSince}` : '–'}</td>
+                    <td className="py-2 pr-2 text-right tabular-nums">{o ? `${o.consistency.activeWeeks} of ${o.consistency.weeks}` : '–'}</td>
+                    <td className="py-2 pr-2 text-right tabular-nums whitespace-nowrap">
+                      {o ? `${o.views.before != null ? shortNum(o.views.before) : '–'} → ${o.views.since != null ? shortNum(o.views.since) : '–'}` : '–'}
+                      {o?.views.change != null && (
+                        <span className="ml-1.5 font-semibold" style={{ color: o.views.change >= 0 ? 'var(--accent-success)' : 'var(--accent-error)' }}>
+                          {o.views.change >= 0 ? '+' : '−'}{Math.round(Math.abs(o.views.change) * 100)}%
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2">{m.wouldPay ?? '–'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function EarlyAccessAdmin() {
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -127,6 +228,8 @@ export function EarlyAccessAdmin() {
         <Stat label="Have content ready" value={pct(ready)} note="At least a few videos ready" />
         <Stat label="Would pay the price" value={pct(wouldPay)} note="Answered Yes" />
       </div>
+
+      <MemberOutcomes />
 
       <ChartCard title="Applications per day" subtitle="Last 30 days">
         <ColumnChart label="Applications per day" data={data.perDay.map((d) => ({ ...d, label: d.label.slice(5) }))} />

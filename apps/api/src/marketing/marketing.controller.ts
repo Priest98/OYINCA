@@ -28,6 +28,12 @@ export class MarketingController {
   }
 
   @UseGuards(JwtAuthGuard, PlatformAdminGuard)
+  @Get('admin/early-access-outcomes')
+  async getEarlyAccessOutcomes() {
+    return this.marketingService.getEarlyAccessOutcomes();
+  }
+
+  @UseGuards(JwtAuthGuard, PlatformAdminGuard)
   @Get('admin/early-access-summary')
   async getEarlyAccessSummary() {
     return this.marketingService.getEarlyAccessSummary();

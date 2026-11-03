@@ -1,5 +1,6 @@
 import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { grantEarlyAccessPro } from '../billing/early-access-grant';
+import { buildMemberOutcome, type MemberOutcome, type OutcomePost, type OutcomeVideo } from './early-access-outcomes';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../capabilities/notifications/notification.service';
 import { EarlyAccessSignupDto } from './dto/early-access-signup.dto';
@@ -627,6 +628,58 @@ export class MarketingService {
           proUntil: p.proUntil ?? null, placeNumber: p.placeNumber ?? null, registered: registered.has(r.email), adminNotes: r.adminNotes,
         };
       }),
+    };
+  }
+
+  /**
+   * The 30-day outcome for each accepted member (see early-access-outcomes.ts):
+   * publishing through Oyinca, consistency before vs since, views before vs
+   * since, plus their own answer on whether they'd pay.
+   */
+  async getEarlyAccessOutcomes(now = Date.now()) {
+    const accepted = await this.prisma.foundingCreatorApplication.findMany({
+      where: { applicantType: { in: ['BUSINESS', 'OPERATOR'] }, status: 'ACCEPTED' },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, fullName: true, email: true, operatorProfile: true, updatedAt: true },
+    });
+    type MemberRow = {
+      id: string; fullName: string; email: string; placeNumber: number | null; tiktokUsername: string | null;
+      wouldPay: string | null; proUntil: string | null; hasAccount: boolean; outcome: MemberOutcome | null;
+    };
+    const members: MemberRow[] = [];
+    for (const a of accepted) {
+      const p = ((a.operatorProfile && typeof a.operatorProfile === 'object') ? a.operatorProfile : {}) as Record<string, any>;
+      const base = { id: a.id, fullName: a.fullName, email: a.email, placeNumber: p.placeNumber ?? null, tiktokUsername: p.tiktokUsername ?? null, wouldPay: p.priceResponse ?? null, proUntil: p.proUntil ?? null };
+      const user = (await this.prisma.user.findUnique({
+        where: { email: a.email },
+        select: { createdAt: true, memberships: { where: { role: 'OWNER' }, select: { organizationId: true }, take: 1 } },
+      })) as { createdAt: Date; memberships: { organizationId: string }[] } | null;
+      const orgId = user?.memberships?.[0]?.organizationId;
+      const brands = orgId ? ((await this.prisma.brand.findMany({ where: { organizationId: orgId }, select: { id: true } })) as { id: string }[]) : [];
+      const brandIds: string[] = brands.map((b) => b.id);
+      if (!user || !brandIds.length) {
+        members.push({ ...base, hasAccount: false, outcome: null });
+        continue;
+      }
+      const joinedAt = p.proGrantedAt ? new Date(p.proGrantedAt) : user.createdAt;
+      const posts = (await this.prisma.post.findMany({
+        where: { brandId: { in: brandIds } },
+        select: { status: true, publishedAt: true, scheduledAt: true },
+      })) as unknown as OutcomePost[];
+      const videos = (await this.prisma.platformVideo.findMany({
+        where: { brandId: { in: brandIds }, postedAt: { gte: new Date(joinedAt.getTime() - 120 * 86_400_000) } },
+        select: { postedAt: true, views: true, postTargetId: true },
+      })) as unknown as OutcomeVideo[];
+      members.push({ ...base, hasAccount: true, outcome: buildMemberOutcome(joinedAt, posts, videos, now) });
+    }
+    const withOutcome = members.filter((m) => m.outcome);
+    return {
+      accepted: members.length,
+      withAccount: withOutcome.length,
+      publishing: withOutcome.filter((m) => (m.outcome?.publishedViaOyinca ?? 0) > 0).length,
+      onTrack: withOutcome.filter((m) => m.outcome?.status === 'on_track').length,
+      wouldPay: members.filter((m) => m.wouldPay === 'Yes').length,
+      members,
     };
   }
 
