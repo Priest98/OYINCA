@@ -110,7 +110,7 @@ export class CustomersService {
 
     const owner = await this.prisma.user.findUnique({
       where: { id: org.ownerId },
-      select: { id: true, email: true, fullName: true, lastLogin: true, createdAt: true },
+      select: { id: true, email: true, fullName: true, lastLogin: true, createdAt: true, suspendedAt: true, suspendedReason: true },
     });
 
     const brandIds = org.brands.map((b) => b.id);

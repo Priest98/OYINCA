@@ -724,6 +724,15 @@ export class MarketingService {
     return { items, total, limit, page };
   }
 
+  /** The fields an admin decision changes, for the audit trail (no personal answers). */
+  async getCreatorStatusSnapshot(id: string): Promise<{ status: string; cohortRole: string | null; adminNotes: string | null; email: string } | null> {
+    const row = (await this.prisma.foundingCreatorApplication.findUnique({
+      where: { id },
+      select: { status: true, cohortRole: true, adminNotes: true, email: true },
+    })) as { status: string; cohortRole: string | null; adminNotes: string | null; email: string } | null;
+    return row;
+  }
+
   async updateCreatorStatus(id: string, status: string, cohortRole?: string, adminNotes?: string) {
     if (!['CREATOR_REVIEW', 'ACCEPTED', 'REJECTED', 'WAITLISTED', 'EARLY_ACCESS'].includes(status)) {
       throw new BadRequestException('Unknown status.');

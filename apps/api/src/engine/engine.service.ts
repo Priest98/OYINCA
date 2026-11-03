@@ -1,4 +1,5 @@
-import { ConflictException, Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { OnEvent, EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
@@ -136,6 +137,7 @@ export class EngineService {
     private mediaOptimizationService: MediaOptimizationService,
     private decisionTrace: BrainDecisionTraceService,
     private oyincaBrain: OyincaBrainService,
+    @Optional() private featureFlags?: FeatureFlagsService,
   ) {}
 
   // ─────────────────────────────────────────────────────────────
@@ -489,6 +491,12 @@ export class EngineService {
     const brandId = asset.brandId;
     run.signal?.throwIfAborted();
     if (asset.processingAttempts >= 3) return;
+    // AI processing switched off from the admin dashboard: leave the upload
+    // PENDING and unclaimed, so the normal recovery picks it up once it's on.
+    if (this.featureFlags && !(await this.featureFlags.isEnabled('AI_PROCESSING'))) {
+      this.logger.log(`AI processing is switched off; asset ${asset.id} stays queued.`);
+      return;
+    }
 
     // Atomic claim (found missing in the production-readiness audit,
     // confirmed still missing here): handleMediaUploaded is triggered from
@@ -768,8 +776,11 @@ export class EngineService {
     // Brain confidence may only reduce autonomy. It can never override the
     // user's approval setting or plan permissions to enable publishing.
     // TikTok posts always wait for the creator's one-tap approval.
+    // The AUTOPILOT switch can only take autonomy away: off means every post
+    // waits for approval, whatever the brand's own setting.
+    const autopilotSwitchOn = this.featureFlags ? await this.featureFlags.isEnabled('AUTOPILOT') : true;
     const autopilot = decideAutopilot({
-      engineActive: config.state === EngineState.ACTIVE,
+      engineActive: config.state === EngineState.ACTIVE && autopilotSwitchOn,
       approvalModeAuto: config.approvalMode === ApprovalMode.AUTO,
       advancedAutopilot: engineEntitlements.autopilotLevel === 'advanced',
       brainAccepted: brainEvaluation?.action === 'accept',
@@ -960,6 +971,7 @@ export class EngineService {
     brandId: string,
     dto: { mediaAssetIds: string[]; postType: 'SINGLE' | 'CAROUSEL' },
   ) {
+    await this.featureFlags?.assertEnabled('AI_PROCESSING', 'Writing captions is paused for a short while. Your media is safe; try again soon.');
     const ids = Array.from(new Set(dto.mediaAssetIds || []));
     if (ids.length === 0) {
       throw new BadRequestException('Select at least one photo or video to create a post.');

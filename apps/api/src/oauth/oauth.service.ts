@@ -22,7 +22,7 @@ const OAUTH_STATE_TTL_MS = 15 * 60 * 1000;
  * responses, token-exchange text) stays server-side behind a generic message.
  */
 export class UserFacingOAuthError extends BadRequestException {
-  constructor(message: string, readonly reason: 'account_owned_elsewhere' | 'plan_limit' | 'workspace_unresolved' | 'invalid_request') {
+  constructor(message: string, readonly reason: 'account_owned_elsewhere' | 'plan_limit' | 'workspace_unresolved' | 'invalid_request' | 'signups_paused' | 'account_suspended') {
     super(message);
     this.name = 'UserFacingOAuthError';
   }
@@ -812,8 +812,14 @@ export class OAuthService {
     let user: any;
     let brandId = transaction.brandId || '';
     if (transaction.intent === 'LOGIN') {
-      const resolved = await this.authService.resolveTikTokUser({ openId: platformAccountId, unionId, displayName, avatarUrl });
+      const resolved = await this.authService.resolveTikTokUser({ openId: platformAccountId, unionId, displayName, avatarUrl }).catch((error: any) => {
+        if (String(error?.response?.code || '') === 'FEATURE_OFF_NEW_SIGNUPS') {
+          throw new UserFacingOAuthError('New sign-ups are paused for now. If you already have an Oyinca account, sign in with it.', 'signups_paused');
+        }
+        throw error;
+      });
       user = resolved.user;
+      if (user.suspendedAt) throw new UserFacingOAuthError('This account is suspended. Contact support@oyinca.com.', 'account_suspended');
       if (resolved.created) this.logger.log(JSON.stringify({ event: 'oyinca_account_created_from_tiktok', provider: 'TIKTOK', userId: user.id }));
       const membership = await this.prisma.organizationMember.findFirst({
         where: { userId: user.id }, include: { organization: { include: { brands: { take: 1, orderBy: { createdAt: 'asc' } } } } },

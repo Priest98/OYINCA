@@ -1,4 +1,5 @@
 import { Injectable, BadRequestException, NotFoundException, Logger, Optional } from '@nestjs/common';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { EngineService } from '../engine/engine.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
@@ -44,6 +45,7 @@ export class MediaService {
     private storage: StorageService,
     private entitlementsService: EntitlementsService,
     @Optional() private engineService?: EngineService,
+    @Optional() private featureFlags?: FeatureFlagsService,
   ) {}
 
   /**
@@ -257,6 +259,9 @@ export class MediaService {
   async triggerProcessing(brandId: string, assetId: string, opts: { automatic?: boolean } = {}) {
     const asset = await this.prisma.mediaAsset.findFirst({ where: { id: assetId, brandId } });
     if (!asset) throw new NotFoundException('Media asset not found.');
+    // AI processing switched off: the upload waits as it is (no dispatch, no
+    // error); the automatic resume below starts it once the switch is on.
+    if (this.featureFlags && !(await this.featureFlags.isEnabled('AI_PROCESSING'))) return asset;
     if (opts.automatic) return this.resumeScheduledAttempt(brandId, asset);
 
     if (asset.linkedPostId || asset.status === MediaStatus.PROCESSING) return asset;

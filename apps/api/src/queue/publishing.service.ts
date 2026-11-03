@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { TracedLogger, attemptId, newPassId, publishTrace } from '../common/publish-trace';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
@@ -194,7 +195,20 @@ export class PublishingService {
     private events: EventEmitter2,
     private mediaOptimization: MediaOptimizationService,
     private entitlementsService: EntitlementsService,
+    @Optional() private featureFlags?: FeatureFlagsService,
   ) {}
+
+  private async suspendedOwnerIds(): Promise<string[]> {
+    const finder = (this.prisma as any).user?.findMany;
+    if (typeof finder !== 'function') return [];
+    const rows = (await this.prisma.user.findMany({ where: { suspendedAt: { not: null } }, select: { id: true } }).catch(() => [])) as { id: string }[];
+    return rows.map((r) => r.id);
+  }
+
+  /** The PUBLISHING emergency stop. Off: nothing is sent and nothing is failed. */
+  private async publishingOn(): Promise<boolean> {
+    return this.featureFlags ? this.featureFlags.isEnabled('PUBLISHING') : true;
+  }
 
   /**
    * Finds every post that's due and publishes each of its pending targets.
@@ -209,6 +223,12 @@ export class PublishingService {
    * if nobody's dashboard happens to load.
    */
   async publishDuePosts(brandId?: string) {
+    // Emergency stop: due posts stay SCHEDULED and go out on the first pass
+    // after the switch is back on. Nothing is claimed, sent or failed.
+    if (!(await this.publishingOn())) {
+      this.logger.warn('Publishing is switched off; skipping this publish pass.');
+      return { checked: 0, published: 0, failed: 0, paused: true };
+    }
     // One id for the whole pass; every attempt inside it inherits it (F13).
     return publishTrace.run({ pass: newPassId() }, () => this.runPublishPass(brandId));
   }
@@ -231,9 +251,17 @@ export class PublishingService {
     // due post out of the pass. Stale PUBLISHING posts are only selected when
     // they have work: a pending target, an abandoned claim, no targets, or
     // nothing left in flight (needs finalizing).
+    // A suspended account's scheduled posts wait (an admin suspended it, with
+    // a reason); they go out normally if the account is reactivated.
+    const suspendedOwnerIds = await this.suspendedOwnerIds();
     const [dueScheduled, stalePublishing] = await Promise.all([
       this.prisma.post.findMany({
-        where: { ...(brandId ? { brandId } : {}), status: PostStatus.SCHEDULED, scheduledAt: { lte: new Date() } },
+        where: {
+          ...(brandId ? { brandId } : {}),
+          status: PostStatus.SCHEDULED,
+          scheduledAt: { lte: new Date() },
+          ...(suspendedOwnerIds.length ? { brand: { organization: { ownerId: { notIn: suspendedOwnerIds } } } } : {}),
+        },
         // Unfiltered targets: a post with zero targets is handled differently
         // from one whose targets are all already resolved.
         include: { targets: true },
@@ -640,6 +668,9 @@ export class PublishingService {
    * marked permanently FAILED.
    */
   async publishOne(postTargetId: string) {
+    if (!(await this.publishingOn())) {
+      throw new ServiceUnavailableException({ code: 'FEATURE_OFF_PUBLISHING', message: 'Publishing is paused for a short while. Your post is safe and will go out once it resumes.' });
+    }
     // A Publish Now (outside a pass) still gets its own trace scope.
     return publishTrace.run({}, () => this.publishOneTraced(postTargetId));
   }

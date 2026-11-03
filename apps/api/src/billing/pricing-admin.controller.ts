@@ -3,6 +3,8 @@ import type { Request } from 'express';
 import { PlanTier, BillingInterval } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlatformAdminGuard } from '../auth/platform-admin.guard';
+import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
+import { Throttle } from '@nestjs/throttler';
 import { PricingAdminService } from './pricing-admin.service';
 import type { SupportedCurrency } from './plans.config';
 
@@ -24,6 +26,8 @@ export class PricingAdminController {
   }
 
   @Post()
+  @UseGuards(SameOriginJsonGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async setPrice(
     @Body('tier') tier: Exclude<PlanTier, 'FREE'>,
     @Body('currency') currency: SupportedCurrency,

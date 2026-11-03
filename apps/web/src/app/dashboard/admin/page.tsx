@@ -3,54 +3,59 @@
 import { errorText } from '@/lib/errors';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, CheckCircle2, OctagonAlert } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import RetryPanel from '@/components/ui/RetryPanel';
+import { Empty, money, PageHead, Section, Stat, usd, Versus } from './AdminParts';
 
 /**
- * Oyinca's own internal operating view -- not a customer-facing page.
- * Deliberately not linked from the sidebar nav: only reachable by typing
- * the URL, and the backend (PlatformAdminGuard, ADMIN_EMAILS allowlist)
- * rejects anyone not explicitly configured as an Oyinca admin regardless of
- * whether they find this URL. Every number below is a real query -- see
- * admin.service.ts's doc comment for what's estimated (MRR) vs. exact, and
- * what's honestly reported as unavailable rather than invented.
+ * "What is happening inside Oyinca right now?" Every figure is a real query
+ * with its definition shown (admin.service.ts getOverview). Revenue counts
+ * only subscriptions a payment provider manages; complimentary plans are
+ * shown separately and never as money.
  */
 
+type Pair = { thisWeek: number; lastWeek: number };
+type RevenueClass = 'paid' | 'trial' | 'complimentary' | 'free';
 interface AdminOverview {
   generatedAt: string;
-  accounts: {
-    totalOrganizations: number;
-    totalBrands: number;
-    usersByPlan: Record<'FREE' | 'PRO' | 'CREATOR' | 'AGENCY', number>;
-  };
+  definitions: { week: string; activeUser: string; mrr: string; aiCost: string };
+  users: { total: number; active7d: number; active30d: number; newUsers: Pair; suspended: number; organizations: number };
   revenue: {
-    mrrEstimateByCurrency: Record<'USD' | 'GBP' | 'NGN', number>;
-    note: string;
+    counts: Record<RevenueClass, number>;
+    pastDue: number;
+    mrrByCurrency: Record<string, number>;
+    payments: { succeeded30d: number; failed30d: number; eventsEverReceived: number };
   };
-  posts: {
-    failedTotal: number;
-    failedLast7d: number;
-    publishedLast7d: number;
-  };
-  apiHealth: {
-    aiProviderRequestsAllTime: number;
-    aiProviderErrorsAllTime: number;
-    aiKeysCurrentlyDisabled: number;
-    connectionsExpired: number;
-    unavailable: string[];
-  };
-  systemHealth: { status: 'ok' | 'degraded' };
+  posts: { created: Pair; published: Pair; failedAttempts: Pair; failedNow: number };
+  uploads: { created: Pair; failed7d: number; stuck: number };
+  ai: { calls7d: number; failures7d: number; estimatedCostUsd7d: number; unpricedCalls7d: number; trackedSince: string | null; keys: number; keysCoolingDown: number };
+  connections: { expired: number };
+  switchesOff: { key: string; label: string }[];
+  health: { status: 'ok' | 'attention' | 'critical'; reasons: string[] };
 }
 
-const CURRENCY_SYMBOL: Record<string, string> = { USD: '$', GBP: '£', NGN: '₦' };
-
-function Stat({ label, value, tone }: { label: string; value: React.ReactNode; tone?: 'error' | 'warn' }) {
-  const color = tone === 'error' ? 'var(--accent-error)' : tone === 'warn' ? 'var(--accent-warning)' : 'var(--text-primary)';
+function HealthBanner({ health }: { health: AdminOverview['health'] }) {
+  const ok = health.status === 'ok';
+  const critical = health.status === 'critical';
+  const color = ok ? 'var(--accent-success)' : critical ? 'var(--accent-error)' : 'var(--accent-warning)';
+  const Icon = ok ? CheckCircle2 : critical ? OctagonAlert : AlertTriangle;
   return (
-    <div className="exec-card card-pad">
-      <p className="text-caption" style={{ color: 'var(--text-muted)' }}>{label}</p>
-      <p className="text-h1 mt-2" style={{ color }}>{value}</p>
+    <div className="exec-card card-pad flex items-start gap-3" style={{ borderColor: `color-mix(in srgb, ${color} 40%, var(--card-border))` }} role="status">
+      <Icon className="h-5 w-5 mt-0.5 shrink-0" style={{ color }} aria-hidden="true" />
+      <div className="min-w-0">
+        <p className="text-body-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+          {ok ? 'Everything is running normally' : critical ? 'Needs action now' : 'Needs attention'}
+        </p>
+        {!ok && (
+          <ul className="mt-1 space-y-0.5">
+            {health.reasons.map((r) => (
+              <li key={r} className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>{r}</li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
@@ -73,87 +78,96 @@ export default function AdminOverviewPage() {
   if (loading) {
     return <LoadingStatus label="Loading…" className="p-5"><SkeletonListRows count={5} /></LoadingStatus>;
   }
-
   if (error || !data) {
-    return (
-      <RetryPanel message={error || 'The admin overview is not available.'} onRetry={() => setRetry((value) => value + 1)} label="Retry overview" />
-    );
+    return <RetryPanel message={error || 'The admin overview is not available.'} onRetry={() => setRetry((v) => v + 1)} label="Retry overview" />;
   }
 
-  const mrrEntries = Object.entries(data.revenue.mrrEstimateByCurrency).filter(([, v]) => v > 0);
+  const mrr = Object.entries(data.revenue.mrrByCurrency).filter(([, v]) => v > 0);
+  const c = data.revenue.counts;
+  const aiFailRate = data.ai.calls7d ? Math.round((data.ai.failures7d / data.ai.calls7d) * 100) : 0;
 
   return (
-    <div className="page-shell space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Oyinca Admin Overview</h1>
-          <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Internal only. Generated {new Date(data.generatedAt).toLocaleString()}.
-          </p>
+    <div className="page-shell space-y-8">
+      <PageHead title="Overview" sub={`Updated ${new Date(data.generatedAt).toLocaleString()}. ${data.definitions.week}`} />
+      <HealthBanner health={data.health} />
+
+      <Section title="Users" note={`Active: ${data.definitions.activeUser}`}>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Stat label="Registered" value={data.users.total} sub={`${data.users.organizations} workspaces`} />
+          <Stat label="Active, 7 days" value={data.users.active7d} sub={`${data.users.active30d} in 30 days`} />
+          <Stat label="New this week" value={data.users.newUsers.thisWeek} sub={<Versus {...data.users.newUsers} />} />
+          <Stat label="Suspended" value={data.users.suspended} tone={data.users.suspended ? 'warn' : undefined} />
         </div>
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-md)]" style={{ backgroundColor: data.systemHealth.status === 'ok' ? 'color-mix(in srgb, var(--accent-success) 14%, transparent)' : 'color-mix(in srgb, var(--accent-warning) 14%, transparent)' }}>
-          {data.systemHealth.status === 'ok' ? (
-            <CheckCircle2 className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />
+      </Section>
+
+      <Section
+        title="Revenue"
+        note={data.definitions.mrr}
+        action={<Link href="/dashboard/admin/subscriptions" className="text-caption font-semibold" style={{ color: 'var(--accent-primary)' }}>Subscriptions</Link>}
+      >
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {mrr.length ? (
+            mrr.map(([cur, v]) => <Stat key={cur} label={`MRR (${cur})`} value={money(v, cur)} sub="list price, provider-billed" />)
           ) : (
-            <AlertTriangle className="h-4 w-4" style={{ color: 'var(--accent-warning)' }} />
+            <Stat label="MRR" value="None yet" sub="No provider-billed subscriptions" />
           )}
-          <span className="text-caption font-bold" style={{ color: 'var(--text-primary)' }}>
-            System {data.systemHealth.status === 'ok' ? 'nominal' : 'degraded'}
-          </span>
+          <Stat label="Paying" value={c.paid} sub={data.revenue.pastDue ? `${data.revenue.pastDue} past due` : `${c.trial} on a card trial`} tone={data.revenue.pastDue ? 'warn' : undefined} />
+          <Stat label="Complimentary" value={c.complimentary} sub="Granted plans, no payment" />
+          <Stat label="Free" value={c.free} />
         </div>
-      </div>
-
-      <div>
-        <h2 className="text-overline mb-3" style={{ color: 'var(--text-muted)' }}>Accounts</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
-          <Stat label="Organizations" value={data.accounts.totalOrganizations} />
-          <Stat label="Brands / clients" value={data.accounts.totalBrands} />
-          <Stat label="Free" value={data.accounts.usersByPlan.FREE} />
-          <Stat label="Pro" value={data.accounts.usersByPlan.PRO} />
-          <Stat label="Creator" value={data.accounts.usersByPlan.CREATOR} />
-          <Stat label="Agency" value={data.accounts.usersByPlan.AGENCY} />
-        </div>
-      </div>
-
-      <div>
-        <h2 className="text-overline mb-3" style={{ color: 'var(--text-muted)' }}>Revenue (estimate)</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-          {mrrEntries.length === 0 ? (
-            <div className="exec-card card-pad col-span-full text-center text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-              No active paid subscriptions yet.
-            </div>
-          ) : (
-            mrrEntries.map(([currency, value]) => (
-              <Stat key={currency} label={`Est. MRR (${currency})`} value={`${CURRENCY_SYMBOL[currency] || ''}${value.toLocaleString()}`} />
-            ))
-          )}
-        </div>
-        <p className="text-caption mt-2" style={{ color: 'var(--text-muted)' }}>{data.revenue.note}</p>
-      </div>
-
-      <div>
-        <h2 className="text-overline mb-3" style={{ color: 'var(--text-muted)' }}>Publishing</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-          <Stat label="Published (7d)" value={data.posts.publishedLast7d} />
-          <Stat label="Failed (7d)" value={data.posts.failedLast7d} tone={data.posts.failedLast7d > 0 ? 'warn' : undefined} />
-          <Stat label="Failed (all-time)" value={data.posts.failedTotal} tone={data.posts.failedTotal > 0 ? 'warn' : undefined} />
-        </div>
-      </div>
-
-      <div>
-        <h2 className="text-overline mb-3" style={{ color: 'var(--text-muted)' }}>API / provider health</h2>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Stat label="AI requests (all-time)" value={data.apiHealth.aiProviderRequestsAllTime} />
-          <Stat label="AI errors (all-time)" value={data.apiHealth.aiProviderErrorsAllTime} tone={data.apiHealth.aiProviderErrorsAllTime > 0 ? 'warn' : undefined} />
-          <Stat label="AI keys disabled now" value={data.apiHealth.aiKeysCurrentlyDisabled} tone={data.apiHealth.aiKeysCurrentlyDisabled > 0 ? 'error' : undefined} />
-          <Stat label="Connections expired" value={data.apiHealth.connectionsExpired} tone={data.apiHealth.connectionsExpired > 0 ? 'warn' : undefined} />
-        </div>
-        {data.apiHealth.unavailable.length > 0 && (
-          <p className="text-caption mt-2" style={{ color: 'var(--text-muted)' }}>
-            Not tracked yet: {data.apiHealth.unavailable.join(', ')}.
-          </p>
+        {data.revenue.payments.eventsEverReceived === 0 ? (
+          <Empty>No payment has been recorded yet. Payments appear here once Stripe or Paystack reports them.</Empty>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <Stat label="Payments, 30 days" value={data.revenue.payments.succeeded30d} sub="as reported by the provider" />
+            <Stat label="Failed payments, 30 days" value={data.revenue.payments.failed30d} tone={data.revenue.payments.failed30d ? 'warn' : undefined} />
+          </div>
         )}
-      </div>
+      </Section>
+
+      <Section
+        title="Posts"
+        action={<Link href="/dashboard/admin/operations" className="text-caption font-semibold" style={{ color: 'var(--accent-primary)' }}>Operations</Link>}
+      >
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Stat label="Uploads this week" value={data.uploads.created.thisWeek} sub={<Versus {...data.uploads.created} />} />
+          <Stat label="Posts prepared" value={data.posts.created.thisWeek} sub={<Versus {...data.posts.created} />} />
+          <Stat label="Published" value={data.posts.published.thisWeek} sub={<Versus {...data.posts.published} />} />
+          <Stat
+            label="Failed publish attempts"
+            value={data.posts.failedAttempts.thisWeek}
+            sub={<Versus {...data.posts.failedAttempts} goodWhenUp={false} />}
+            tone={data.posts.failedAttempts.thisWeek ? 'warn' : undefined}
+          />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Stat label="Posts failed now" value={data.posts.failedNow} tone={data.posts.failedNow ? 'warn' : undefined} />
+          <Stat label="Uploads failed, 7 days" value={data.uploads.failed7d} tone={data.uploads.failed7d ? 'warn' : undefined} />
+          <Stat label="Uploads stuck" value={data.uploads.stuck} sub="processing over 15 min" tone={data.uploads.stuck ? 'error' : undefined} />
+          <Stat label="TikTok connections expired" value={data.connections.expired} tone={data.connections.expired ? 'warn' : undefined} />
+        </div>
+      </Section>
+
+      <Section
+        title="AI, last 7 days"
+        note={`${data.definitions.aiCost}${data.ai.trackedSince ? ` Tracked since ${new Date(data.ai.trackedSince).toLocaleDateString()}.` : ' Tracking starts with the next AI call.'}`}
+      >
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Stat label="AI calls" value={data.ai.calls7d} />
+          <Stat label="Failed calls" value={data.ai.failures7d} sub={data.ai.calls7d ? `${aiFailRate}% of calls` : undefined} tone={aiFailRate > 20 ? 'warn' : undefined} />
+          <Stat label="Estimated cost" value={usd(data.ai.estimatedCostUsd7d)} sub={data.ai.unpricedCalls7d ? `${data.ai.unpricedCalls7d} calls with no known price` : undefined} />
+          <Stat label="AI keys" value={`${data.ai.keys - data.ai.keysCoolingDown} of ${data.ai.keys}`} sub="ready now" tone={data.ai.keys && data.ai.keysCoolingDown === data.ai.keys ? 'error' : undefined} />
+        </div>
+      </Section>
+
+      {data.switchesOff.length > 0 && (
+        <Section title="Switched off">
+          <Empty>
+            {data.switchesOff.map((s) => s.label).join(', ')}.{' '}
+            <Link href="/dashboard/admin/controls" style={{ color: 'var(--accent-primary)' }} className="font-semibold">Controls</Link>
+          </Empty>
+        </Section>
+      )}
     </div>
   );
 }

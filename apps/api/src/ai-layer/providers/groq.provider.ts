@@ -111,7 +111,9 @@ export class GroqProvider implements AiProviderAdapter {
     if (cleaned.length === 0) throw new Error('Groq returned an empty response after cleanup.');
 
     const tokensUsed = typeof data?.usage?.total_tokens === 'number' ? data.usage.total_tokens : undefined;
-    return { text: cleaned, raw: data, tokensUsed };
+    const inputTokens = typeof data?.usage?.prompt_tokens === 'number' ? data.usage.prompt_tokens : undefined;
+    const outputTokens = typeof data?.usage?.completion_tokens === 'number' ? data.usage.completion_tokens : undefined;
+    return { text: cleaned, raw: data, tokensUsed, inputTokens, outputTokens };
     });
   }
 }

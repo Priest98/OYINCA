@@ -30,6 +30,10 @@ model User {
   // NONE is the default for every user, including the founder's own
   // account, until explicitly granted -- this must fail closed.
   platformRole               PlatformRole         @default(NONE)
+  // Set by an Oyinca admin (with a reason, audited). A suspended user's
+  // requests are refused at JwtStrategy.validate; null means active.
+  suspendedAt                DateTime?            @db.Timestamptz(6)
+  suspendedReason            String?
   emailVerified              Boolean              @default(false)
   emailVerifiedAt            DateTime?            @db.Timestamptz(6)
   /// Applied in production by 20260921153000_add_welcome_email_sent_at; kept
@@ -1681,4 +1685,38 @@ enum KayoConversationStatus {
 enum KayoMessageRole {
   USER
   ASSISTANT
+}
+
+/// One row per AI provider call attempt, written by AiGatewayService (best
+/// effort, never blocks the call). Powers the admin AI cost and failure
+/// views. Never stores prompts or completions.
+model AiCallLog {
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  provider     String
+  model        String?
+  keyLabel     String?
+  operation    String
+  ok           Boolean
+  errorCategory String?
+  httpStatus   Int?
+  inputTokens  Int?
+  outputTokens Int?
+  totalTokens  Int?
+  durationMs   Int
+  brandId      String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt], map: "idx_ai_call_log_created")
+  @@index([brandId, createdAt], map: "idx_ai_call_log_brand_created")
+}
+
+/// Runtime on/off switches, checked on the server (FeatureFlagsService).
+/// A missing row means the feature is on; admins change them from
+/// /dashboard/admin/controls and every change is audited.
+model FeatureFlag {
+  key       String   @id
+  enabled   Boolean
+  note      String?
+  updatedBy String?
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 }

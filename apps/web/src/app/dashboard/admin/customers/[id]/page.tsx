@@ -7,16 +7,20 @@ import { useParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import Badge from '@/components/ui/Badge';
 import RetryPanel from '@/components/ui/RetryPanel';
+import Button from '@/components/ui/Button';
+import Modal from '@/components/ui/Modal';
+import { ReasonField } from '../../AdminParts';
 
 interface CustomerDetail {
   id: string;
   name: string;
   slug: string;
   createdAt: string;
-  owner: { id: string; email: string; fullName: string | null; lastLogin: string | null; createdAt: string } | null;
+  owner: { id: string; email: string; fullName: string | null; lastLogin: string | null; createdAt: string; suspendedAt?: string | null; suspendedReason?: string | null } | null;
   subscription: {
     plan: 'FREE' | 'PRO' | 'CREATOR' | 'AGENCY';
     status: string;
+    provider?: string | null;
     currency: string;
     currentPeriodEnd: string | null;
     cancelAtPeriodEnd: boolean;
@@ -82,6 +86,122 @@ function Chips({ options, value, onChange, label }: { options: readonly { key: s
           {o.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+type ActionKind = 'plan' | 'suspend' | 'reactivate';
+const PLAN_OPTIONS = ['FREE', 'PRO', 'CREATOR', 'AGENCY'] as const;
+
+/**
+ * Change a complimentary plan, suspend or reactivate. Every action needs a
+ * reason and is audited on the server; a provider-billed plan is refused
+ * there too, so this panel only explains it.
+ */
+function AccountActions({ data, onDone }: { data: CustomerDetail; onDone: () => void }) {
+  const [kind, setKind] = useState<ActionKind | null>(null);
+  const [plan, setPlan] = useState<string>(data.subscription?.plan || 'FREE');
+  const [until, setUntil] = useState('');
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const suspended = !!data.owner?.suspendedAt;
+  const billed = !!data.subscription?.provider;
+
+  const open = (k: ActionKind) => { setKind(k); setReason(''); setErr(null); setPlan(data.subscription?.plan || 'FREE'); setUntil(''); };
+  const submit = async () => {
+    if (!kind) return;
+    setSaving(true);
+    setErr(null);
+    try {
+      const body = kind === 'plan' ? { plan, until: plan === 'FREE' || !until ? undefined : new Date(`${until}T23:59:59`).toISOString(), reason } : { reason };
+      await apiFetch(`/admin/customers/${data.id}/${kind}`, { method: 'POST', body: JSON.stringify(body) });
+      setKind(null);
+      onDone();
+    } catch (e: unknown) {
+      setErr(errorText(e) || 'That change did not go through.');
+    } finally {
+      setSaving(false);
+    }
+  };
+  const title = kind === 'plan' ? 'Change plan' : kind === 'suspend' ? 'Suspend this account?' : kind === 'reactivate' ? 'Reactivate this account?' : undefined;
+  const minDate = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+
+  return (
+    <div className="exec-card card-pad space-y-3">
+      <h2 className="text-overline" style={{ color: 'var(--text-muted)' }}>Account actions</h2>
+      {suspended && (
+        <p className="text-body-sm" role="status" style={{ color: 'var(--accent-warning)' }}>
+          Suspended {new Date(data.owner!.suspendedAt!).toLocaleString()}{data.owner?.suspendedReason ? `: ${data.owner.suspendedReason}` : ''}. Sign-in is refused and scheduled posts are held.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" disabled={billed} onClick={() => open('plan')}>Change plan</Button>
+        {suspended ? (
+          <Button size="sm" variant="primary" onClick={() => open('reactivate')}>Reactivate</Button>
+        ) : (
+          <Button size="sm" variant="danger" onClick={() => open('suspend')}>Suspend</Button>
+        )}
+      </div>
+      {billed && (
+        <p className="text-caption" style={{ color: 'var(--text-muted)' }}>
+          This plan is billed through {data.subscription?.provider}. Change it there so billing and access stay in step.
+        </p>
+      )}
+
+      <Modal open={!!kind} onClose={() => setKind(null)} title={title}>
+        <div className="space-y-4">
+          {kind === 'plan' && (
+            <>
+              <div className="space-y-1.5">
+                <span className="text-overline block">Plan</span>
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Plan">
+                  {PLAN_OPTIONS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      role="radio"
+                      aria-checked={plan === p}
+                      onClick={() => setPlan(p)}
+                      className="min-h-[44px] px-4 rounded-full text-caption font-semibold border"
+                      style={{
+                        borderColor: plan === p ? 'var(--accent-primary)' : 'var(--card-border)',
+                        background: plan === p ? 'var(--accent-primary)' : 'transparent',
+                        color: plan === p ? 'var(--text-on-accent)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      {p === 'FREE' ? 'Free' : p.charAt(0) + p.slice(1).toLowerCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {plan !== 'FREE' && (
+                <div className="space-y-1.5">
+                  <label htmlFor="plan-until" className="text-overline block">Ends on (optional)</label>
+                  <input id="plan-until" type="date" min={minDate} value={until} onChange={(e) => setUntil(e.target.value)} className="input-field w-full text-body px-3.5 py-3" />
+                  <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Complimentary, no payment taken. With an end date it returns to Free on its own.</p>
+                </div>
+              )}
+            </>
+          )}
+          {kind === 'suspend' && (
+            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+              {data.owner?.email} is signed out everywhere and can&rsquo;t sign in. Scheduled posts wait. Nothing is deleted, and reactivating restores everything.
+            </p>
+          )}
+          {kind === 'reactivate' && (
+            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>They can sign in again, and held posts go out at their next scheduled check.</p>
+          )}
+          <ReasonField id="action-reason" value={reason} onChange={setReason} />
+          {err && <p className="text-body-sm" role="alert" style={{ color: 'var(--accent-error)' }}>{err}</p>}
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setKind(null)}>Cancel</Button>
+            <Button variant={kind === 'suspend' ? 'danger' : 'primary'} loading={saving} disabled={reason.trim().length < 5} onClick={submit}>
+              {kind === 'plan' ? 'Save plan' : kind === 'suspend' ? 'Suspend' : 'Reactivate'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -213,10 +333,10 @@ export default function CustomerDetailPage() {
               {data.subscription.plan}
             </Badge>
             <Badge variant={data.subscription.status === 'ACTIVE' ? 'success' : 'warning'}>{data.subscription.status}</Badge>
-            <span className="text-caption" style={{ color: 'var(--text-muted)' }}>{data.subscription.currency}</span>
+            <span className="text-caption" style={{ color: 'var(--text-muted)' }}>{data.subscription.provider ? `${data.subscription.provider} · ${data.subscription.currency}` : data.subscription.plan === 'FREE' ? 'No payment' : 'Complimentary, no payment'}</span>
             {data.subscription.currentPeriodEnd && (
               <span className="text-caption" style={{ color: 'var(--text-muted)' }}>
-                renews {new Date(data.subscription.currentPeriodEnd).toLocaleDateString()}
+                {data.subscription.provider ? 'renews' : 'ends'} {new Date(data.subscription.currentPeriodEnd).toLocaleDateString()}
               </span>
             )}
             {data.subscription.cancelAtPeriodEnd && <Badge variant="warning">Cancels at period end</Badge>}
@@ -239,6 +359,8 @@ export default function CustomerDetailPage() {
           <p className="text-body-sm" style={{ color: 'var(--text-muted)' }}>Data unavailable.</p>
         )}
       </div>
+
+      <AccountActions data={data} onDone={() => setRetry((value) => value + 1)} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="exec-card card-pad">

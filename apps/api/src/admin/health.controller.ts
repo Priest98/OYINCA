@@ -3,6 +3,8 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlatformAdminGuard } from '../auth/platform-admin.guard';
 import { HealthEngineService } from '../health/health-engine.service';
 import { AuditLogService } from './audit-log.service';
+import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
+import { Throttle } from '@nestjs/throttler';
 import { HealthStatus } from '@prisma/client';
 import { getTikTokProductionStatus } from '../oauth/tiktok-production-status';
 
@@ -49,6 +51,8 @@ export class HealthController {
   }
 
   /** Phase 18 admin control: "Run full audit now" -- synchronous, on demand. */
+  @UseGuards(SameOriginJsonGuard)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
   @Post('run-now')
   async runNow(@Req() req: any) {
     const results = await this.healthEngine.runAll();
@@ -71,6 +75,8 @@ export class HealthController {
    * underlying HealthEngineService.sendDailyReport() either way -- this is
    * not a second reporting path, just a second door into it.
    */
+  @UseGuards(SameOriginJsonGuard)
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @Post('send-daily-report')
   async sendDailyReport(@Req() req: any) {
     const result = await this.healthEngine.sendDailyReport();

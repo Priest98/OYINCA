@@ -19,7 +19,7 @@ const { chromium, expect } = require('@playwright/test');
         if (!agencyHealthy) { status = 503; data = { message: 'Controlled portfolio failure' }; }
         else data = { clientCount: 0, totals: { scheduled: 0, awaitingApproval: 0, publishingToday: 0, connectionIssues: 0 }, clients: [] };
       } else if (path.endsWith('/organizations/org-qa/members')) data = [];
-      else if (path.endsWith('/admin/overview')) {
+      else if ((path.endsWith('/admin/overview') || path.endsWith('/admin/access'))) {
         if (adminGate === 'unavailable') { status = 503; data = { message: 'Controlled admin outage' }; }
         else if (adminGate === 'denied') { status = 403; data = { message: 'Forbidden' }; }
         else data = { generatedAt: new Date().toISOString(), users: {}, organizations: {}, subscriptions: {}, posts: {}, socialAccounts: {}, apiHealth: { unavailable: [] }, systemHealth: { status: 'nominal', reasons: [] } };

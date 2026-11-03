@@ -50,6 +50,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       if ((payload.sv ?? 0) !== (user.sessionVersion ?? 0)) {
         throw new UnauthorizedException();
       }
+      // A suspended account loses every session at once (AdminCustomersService.suspend).
+      if (user.suspendedAt) {
+        throw new UnauthorizedException('ACCOUNT_SUSPENDED: This account is suspended. Contact support@oyinca.com.');
+      }
 
       // Merge the brandId claim (resolved from real org/brand membership at
       // login time — see AuthService.generateAuthResponse) onto the request

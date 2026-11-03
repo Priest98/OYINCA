@@ -45,6 +45,9 @@ export interface AiCompletionResult {
    * null) rather than substituting a made-up number.
    */
   tokensUsed?: number;
+  /** Billed input and output tokens when the provider reports them (thinking counts as output). */
+  inputTokens?: number;
+  outputTokens?: number;
   /** Model that actually answered, when an adapter can fall back between models. */
   model?: string;
 }

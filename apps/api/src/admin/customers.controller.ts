@@ -1,4 +1,7 @@
-import { Controller, Get, Param, Query, UseGuards, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Req, Param, Query, UseGuards, BadRequestException } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
+import { CustomerActionsService, AdminActor } from './customer-actions.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlatformAdminGuard } from '../auth/platform-admin.guard';
 import { CustomersService } from './customers.service';
@@ -8,7 +11,34 @@ import { parsePage, parseLimit } from './pagination.util';
 @UseGuards(JwtAuthGuard, PlatformAdminGuard)
 @Controller('admin/customers')
 export class CustomersController {
-  constructor(private readonly customersService: CustomersService) {}
+  constructor(private readonly customersService: CustomersService, private readonly actions: CustomerActionsService) {}
+
+  private actor(req: any): AdminActor {
+    return { id: req.user.id, ip: req.ip, userAgent: req.headers?.['user-agent'] };
+  }
+
+  /** Complimentary plan change: { plan, until?, reason }. Provider-billed subscriptions are refused. */
+  @Post(':id/plan')
+  @UseGuards(SameOriginJsonGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async changePlan(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.actions.changePlan(id, body, this.actor(req));
+  }
+
+  /** Suspends the owner: every session ends and sign-in is refused. { reason } */
+  @Post(':id/suspend')
+  @UseGuards(SameOriginJsonGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async suspend(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.actions.suspend(id, body, this.actor(req));
+  }
+
+  @Post(':id/reactivate')
+  @UseGuards(SameOriginJsonGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async reactivate(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+    return this.actions.reactivate(id, body, this.actor(req));
+  }
 
   @Get()
   async list(

@@ -1,4 +1,5 @@
-import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, BadRequestException, Logger, ServiceUnavailableException, HttpException, HttpStatus } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, ForbiddenException, BadRequestException, Logger, ServiceUnavailableException, HttpException, HttpStatus, Optional } from '@nestjs/common';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { grantEarlyAccessPro } from '../billing/early-access-grant';
 import { PrismaService } from '../prisma/prisma.service';
 import { RegisterDto, LoginDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, ResendVerificationDto } from './dto';
@@ -25,6 +26,7 @@ export class AuthService {
     private jwtService: JwtService,
     private emailService: EmailService,
     private storageService: StorageService,
+    @Optional() private featureFlags?: FeatureFlagsService,
   ) {}
 
   /** Unauthenticated auth emails allowed per recipient address per hour, per purpose. */
@@ -268,6 +270,7 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
     const cleanEmail = dto.email.toLowerCase().trim();
+    await this.featureFlags?.assertEnabled('NEW_SIGNUPS', 'New sign-ups are paused for now. Please try again later.');
 
     const existingUser = await this.prisma.user.findUnique({ where: { email: cleanEmail } });
     if (existingUser) {
@@ -567,6 +570,10 @@ export class AuthService {
       throw new ForbiddenException('UNVERIFIED_EMAIL: Verify your email before you sign in.');
     }
 
+    if (user.suspendedAt) {
+      throw new ForbiddenException('ACCOUNT_SUSPENDED: This account is suspended. Contact support@oyinca.com.');
+    }
+
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLogin: new Date() },
@@ -623,6 +630,8 @@ export class AuthService {
       await this.prisma.user.update({ where: { id: existing.userId }, data: { lastLogin: new Date() } });
       return { user: existing.user, created: false };
     }
+
+    await this.featureFlags?.assertEnabled('NEW_SIGNUPS', 'New sign-ups are paused for now. Please try again later.');
 
     try {
       const user = await this.prisma.$transaction(async (tx) => {
@@ -774,6 +783,12 @@ export class AuthService {
    * and shared workspaces must be resolved first so deletion cannot keep
    * billing a now-inaccessible account or erase another member's work. */
   async deleteAccount(userId: string) {
+    // The admin audit log is append-only (DB trigger), so an account that
+    // performed admin actions can't be deleted out from under its history.
+    const auditRows = (this.prisma as any).auditLog ? await this.prisma.auditLog.count({ where: { adminUserId: userId } }).catch(() => 0) : 0;
+    if (auditRows > 0) {
+      throw new BadRequestException('This account has admin actions in the audit log, so it can’t be deleted. Contact support@oyinca.com.');
+    }
     const owned = await this.prisma.organization.findMany({
       where: { ownerId: userId },
       include: {

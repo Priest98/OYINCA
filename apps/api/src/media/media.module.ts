@@ -10,5 +10,6 @@ import { BillingModule } from '../billing/billing.module';
   imports: [EngineModule, MediaOptimizationModule, BillingModule],
   controllers: [MediaController, MediaProxyController],
   providers: [MediaService],
+  exports: [MediaService],
 })
 export class MediaModule {}

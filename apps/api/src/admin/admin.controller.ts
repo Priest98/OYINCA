@@ -5,6 +5,7 @@ import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
 import { AdminService } from './admin.service';
 import { MediaCleanupService } from './media-cleanup.service';
 import { AuditLogService } from './audit-log.service';
+import { Throttle } from '@nestjs/throttler';
 
 /**
  * Oyinca's own internal operating view -- cross-organization data (users by
@@ -26,6 +27,12 @@ export class AdminController {
     return this.adminService.getOverview();
   }
 
+  /** Cheap access check for the admin shell (the guards above are the real gate). */
+  @Get('access')
+  access(@Req() req: any) {
+    return { ok: true, role: req.user?.platformRole ?? null };
+  }
+
   /**
    * Frees files left behind by published media (MediaCleanupService).
    * Dry run unless `?confirm=delete` is passed; processes a bounded batch,
@@ -33,6 +40,7 @@ export class AdminController {
    */
   @Post('media/cleanup-published')
   @UseGuards(SameOriginJsonGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   async cleanupPublishedMedia(@Req() req: any, @Query('confirm') confirm?: string) {
     const dryRun = confirm !== 'delete';
     const report = await this.mediaCleanup.cleanupPublishedLeftovers(dryRun);

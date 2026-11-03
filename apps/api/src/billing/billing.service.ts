@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
 import { resolveBillingMarket } from './billing-market';
 import { PrismaService } from '../prisma/prisma.service';
 import { PlanTier, SubscriptionStatus, BillingInterval } from '@prisma/client';
@@ -22,6 +23,7 @@ export class BillingService {
     private paystackProvider: PaystackProviderService,
     private entitlementsService: EntitlementsService,
     private usageService: UsageService,
+    @Optional() private featureFlags?: FeatureFlagsService,
   ) {}
 
   /**
@@ -117,6 +119,7 @@ export class BillingService {
     market: { requestCountry: string | null; chosenCountry?: string | null },
     requestedInterval?: string,
   ) {
+    await this.featureFlags?.assertEnabled('NEW_PURCHASES', 'New purchases are paused for now. Your current plan is unaffected.');
     const organizationId = await this.entitlementsService.getOrganizationIdForBrand(brandId);
     const subscription = await this.entitlementsService.getSubscription(organizationId);
     const appUrl = getAppUrl();

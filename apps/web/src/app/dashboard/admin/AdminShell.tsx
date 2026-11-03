@@ -20,7 +20,7 @@ import { apiFetch } from '@/lib/api';
  * JWT issued at login doesn't carry a platformRole claim (JwtStrategy
  * re-reads the live User row from the database on every request instead),
  * so there is no client-side signal to trust anyway. Rather than decode
- * the token and guess, this makes one real request (GET /admin/overview)
+ * the token and guess, this makes one real request (GET /admin/access)
  * and reads the server's actual 403/200 verdict -- if that ever
  * disagrees with what a specific /admin/* sub-page independently returns,
  * the sub-page's own guard wins; this only decides what chrome to show.
@@ -28,8 +28,11 @@ import { apiFetch } from '@/lib/api';
 
 const NAV_ITEMS = [
   { href: '/dashboard/admin', label: 'Overview' },
-  { href: '/dashboard/admin/system-health', label: 'System health' },
   { href: '/dashboard/admin/customers', label: 'Customers' },
+  { href: '/dashboard/admin/subscriptions', label: 'Subscriptions' },
+  { href: '/dashboard/admin/operations', label: 'Operations' },
+  { href: '/dashboard/admin/controls', label: 'Controls' },
+  { href: '/dashboard/admin/system-health', label: 'System health' },
   { href: '/dashboard/admin/pricing', label: 'Pricing' },
   { href: '/dashboard/admin/marketing', label: 'Marketing' },
   { href: '/dashboard/admin/content', label: 'Content stats' },
@@ -47,7 +50,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     let cancelled = false;
-    apiFetch('/admin/overview')
+    apiFetch('/admin/access')
       .then(() => {
         if (!cancelled) setGate('allowed');
       })

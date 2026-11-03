@@ -1,5 +1,6 @@
 import { AiFailure, classifyAiError } from './util/classify-ai-error';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 import { AiChatMessage, AiProviderAdapter, AiProviderRequestError } from './interfaces/ai-provider.interface';
 import { ApiKeyManagerService } from './key-manager/api-key-manager.service';
 import { GroqProvider } from './providers/groq.provider';
@@ -20,6 +21,8 @@ export interface AiGatewayRequest {
    * why (e.g. the media pipeline) pass an array and read it afterwards.
    */
   failures?: AiFailure[];
+  /** Brand the call is for, when known; attributes AI cost per customer. */
+  brandId?: string;
 }
 
 export interface AiGatewayResult {
@@ -73,11 +76,34 @@ export class AiGatewayService {
     private keyManager: ApiKeyManagerService,
     groqProvider: GroqProvider,
     geminiProvider: GeminiProvider,
+    @Optional() private readonly prisma?: PrismaService,
   ) {
     this.providers = {
       groq: groqProvider,
       gemini: geminiProvider,
     };
+  }
+
+  /**
+   * One AiCallLog row per provider attempt, for the admin cost and failure
+   * views. Fire-and-forget: logging must never slow down or fail an AI call.
+   * Never stores prompts or completions.
+   */
+  private recordCall(entry: {
+    provider: string; model?: string; keyLabel?: string; operation: string; ok: boolean; durationMs: number; brandId?: string;
+    error?: unknown; result?: { tokensUsed?: number; inputTokens?: number; outputTokens?: number };
+  }): void {
+    if (!this.prisma?.aiCallLog) return;
+    const classified = entry.error ? classifyAiError(entry.error) : null;
+    const int = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null);
+    void this.prisma.aiCallLog.create({
+      data: {
+        provider: entry.provider, model: entry.model ?? null, keyLabel: entry.keyLabel ?? null, operation: entry.operation.slice(0, 80),
+        ok: entry.ok, errorCategory: classified?.category ?? null, httpStatus: int(classified?.httpStatus),
+        inputTokens: int(entry.result?.inputTokens), outputTokens: int(entry.result?.outputTokens), totalTokens: int(entry.result?.tokensUsed),
+        durationMs: Math.max(0, Math.round(entry.durationMs)), brandId: entry.brandId ?? null,
+      },
+    }).catch(() => {});
   }
 
   private providerOrder(): string[] {
@@ -169,6 +195,7 @@ export class AiGatewayService {
       const attemptStart = Date.now();
       try {
         const result = await provider.complete(req.messages, { maxTokens: req.maxTokens, timeoutMs, signal: req.signal });
+        this.recordCall({ provider: providerName, model: result.model ?? provider.model, operation: req.label, ok: true, durationMs: Date.now() - attemptStart, brandId: req.brandId, result });
         if (req.validate && !req.validate(result.text)) throw new Error('Provider returned an invalid structured response.');
         this.logger.log(JSON.stringify({
           event: 'ai_provider_request', operation: req.label, provider: providerName,
@@ -176,6 +203,9 @@ export class AiGatewayService {
         }));
         return { text: result.text, provider: providerName, model: result.model ?? provider.model, estimatedCostUsd: this.estimateCost(providerName, result.tokensUsed), elapsedMs: Date.now() - start, tokensUsed: result.tokensUsed };
       } catch (error: any) {
+        if (!/invalid structured response/.test(String(error?.message))) {
+          this.recordCall({ provider: providerName, model: provider.model, operation: req.label, ok: false, durationMs: Date.now() - attemptStart, brandId: req.brandId, error });
+        }
         this.logProviderFailure(req.label, provider, error, Date.now() - attemptStart, undefined, req.failures);
       }
     }
@@ -228,12 +258,14 @@ export class AiGatewayService {
         const result = await provider.complete(req.messages, { maxTokens: req.maxTokens, timeoutMs, signal: req.signal }, key.value);
         this.logger.log(`[${req.label}] response received from ${providerName}:${key.label} in ${Date.now() - attemptStart}ms`);
         this.keyManager.reportSuccess(providerName, key.label);
+        this.recordCall({ provider: providerName, model: result.model ?? provider.model, keyLabel: key.label, operation: req.label, ok: true, durationMs: Date.now() - attemptStart, brandId: req.brandId, result });
         return { text: result.text, provider: providerName, keyLabel: key.label, tokensUsed: result.tokensUsed };
       } catch (error: any) {
         if (req.signal?.aborted) throw error;
         const message = error?.message || `Unknown ${providerName} error`;
         const status = error instanceof AiProviderRequestError ? error.details.httpStatus : undefined;
         this.keyManager.reportFailure(providerName, key.label, message);
+        this.recordCall({ provider: providerName, model: provider.model, keyLabel: key.label, operation: req.label, ok: false, durationMs: Date.now() - attemptStart, brandId: req.brandId, error });
         this.logProviderFailure(req.label, provider, error, Date.now() - attemptStart, key.label, pending);
         // A missing model, or a request the API rejects as malformed, fails
         // the same way on every key: move on to the next provider instead.

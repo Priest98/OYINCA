@@ -4,9 +4,10 @@ import { MarketingService } from './marketing.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { CapabilitiesModule } from '../capabilities/capabilities.module';
 import { AuthModule } from '../auth/auth.module';
+import { AdminModule } from '../admin/admin.module';
 
 @Module({
-  imports: [PrismaModule, CapabilitiesModule, AuthModule],
+  imports: [PrismaModule, CapabilitiesModule, AuthModule, AdminModule],
   controllers: [MarketingController],
   providers: [MarketingService],
   exports: [MarketingService],

@@ -1,104 +1,167 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { PostStatus, PlanTier, SubscriptionStatus, ConnectionStatus } from '@prisma/client';
-import { PLAN_PRICING, SupportedCurrency, SUPPORTED_CURRENCIES } from '../billing/plans.config';
+import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { classifyPaymentEvent, SubscriptionRow, summarizeRevenue } from './revenue';
+import { callCostUsd, PRICES_AS_OF } from './ai-pricing';
+
+const DAY = 24 * 60 * 60 * 1000;
+/** An upload in PROCESSING longer than this is stuck (the pipeline's own deadline is far shorter). */
+export const STUCK_PROCESSING_MS = 15 * 60 * 1000;
+
+type Window = { from: Date; to: Date };
+type CountPair = { thisWeek: number; lastWeek: number };
+type AiCallRow = { ok: boolean; model: string | null; inputTokens: number | null; outputTokens: number | null };
 
 /**
  * Cross-organization operating view for Oyinca's own team -- explicitly not
- * customer-facing (see PlatformAdminGuard). Every figure here is a real
- * query; anything Oyinca genuinely doesn't track yet (a unified application
- * error log, for one) is reported as unavailable rather than invented.
+ * customer-facing (see PlatformAdminGuard). Every figure is a real query
+ * with a stated definition; nothing is estimated except where labelled
+ * (AI cost from list prices, MRR from list prices of provider-managed
+ * subscriptions). Queries run one after another with explicit row types:
+ * the deployed type check overflows on large Promise.all Prisma tuples.
  */
 @Injectable()
 export class AdminService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private featureFlags?: FeatureFlagsService,
+  ) {}
+
+  /** This week = the last 7 days; last week = the 7 days before that. */
+  private weeks(now: number): { thisWeek: Window; lastWeek: Window } {
+    return {
+      thisWeek: { from: new Date(now - 7 * DAY), to: new Date(now) },
+      lastWeek: { from: new Date(now - 14 * DAY), to: new Date(now - 7 * DAY) },
+    };
+  }
+
+  /** Users who signed in or uploaded media in the window. */
+  private async activeUsers(since: Date): Promise<number> {
+    const signedIn = (await this.prisma.user.findMany({ where: { lastLogin: { gte: since } }, select: { id: true } })) as { id: string }[];
+    const uploaded = (await this.prisma.mediaAsset.findMany({
+      where: { createdAt: { gte: since }, userId: { not: null } },
+      select: { userId: true },
+      distinct: ['userId'],
+    })) as { userId: string | null }[];
+    const ids = new Set<string>(signedIn.map((u) => u.id));
+    for (const u of uploaded) if (u.userId) ids.add(u.userId);
+    return ids.size;
+  }
+
+  private async pair(count: (w: Window) => Promise<number>, now: number): Promise<CountPair> {
+    const { thisWeek, lastWeek } = this.weeks(now);
+    const a = await count(thisWeek);
+    const b = await count(lastWeek);
+    return { thisWeek: a, lastWeek: b };
+  }
 
   async getOverview() {
-    const [
-      usersByPlanRows,
-      failedPostsTotal,
-      failedPostsLast7d,
-      publishedLast7d,
-      aiKeyHealthRows,
-      connectionsNeedingReauthCount,
-      totalOrganizations,
-      totalBrands,
-    ] = await Promise.all([
-      this.prisma.subscription.findMany({
-        where: { status: SubscriptionStatus.ACTIVE },
-        select: { plan: true, currency: true },
-      }),
-      this.prisma.post.count({ where: { status: PostStatus.FAILED } }),
-      this.prisma.post.count({
-        where: { status: PostStatus.FAILED, updatedAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
-      }),
-      this.prisma.post.count({
-        where: { status: PostStatus.PUBLISHED, publishedAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
-      }),
-      this.prisma.aiProviderKeyHealth.findMany({
-        select: { provider: true, keyLabel: true, totalRequests: true, totalErrors: true, disabledUntil: true },
-      }),
-      this.prisma.socialAccount.count({ where: { status: ConnectionStatus.EXPIRED } }),
-      this.prisma.organization.count(),
-      this.prisma.brand.count(),
-    ]);
+    const nowMs = Date.now();
+    const now = new Date(nowMs);
+    const { thisWeek } = this.weeks(nowMs);
 
-    // Users by plan: tallied in memory rather than Prisma groupBy (known
-    // TS2615 circular-reference issue against this schema elsewhere in the
-    // app -- same workaround used in brands.service.ts).
-    const usersByPlan: Record<PlanTier, number> = { FREE: 0, PRO: 0, CREATOR: 0, AGENCY: 0 };
-    for (const row of usersByPlanRows) usersByPlan[row.plan] += 1;
+    // ── Users ──
+    const totalUsers = await this.prisma.user.count();
+    const active7 = await this.activeUsers(new Date(nowMs - 7 * DAY));
+    const active30 = await this.activeUsers(new Date(nowMs - 30 * DAY));
+    const newUsers = await this.pair((w) => this.prisma.user.count({ where: { createdAt: { gte: w.from, lt: w.to } } }), nowMs);
+    const suspended = await this.prisma.user.count({ where: { suspendedAt: { not: null } } });
+    const totalOrganizations = await this.prisma.organization.count();
 
-    // MRR estimate: Subscription doesn't store the exact amount actually
-    // billed (new-user discount vs. regular price, provider-side
-    // proration, etc.) -- only the plan tier and currency. So this is
-    // explicitly an ESTIMATE off PLAN_PRICING's list price, not a verified
-    // billed total from the payment provider. Kept per-currency rather
-    // than summed, since adding USD+GBP+NGN together would be meaningless.
-    const mrrEstimateByCurrency: Record<SupportedCurrency, number> = { USD: 0, GBP: 0, NGN: 0 };
-    for (const row of usersByPlanRows) {
-      if (row.plan === PlanTier.FREE) continue;
-      const currency = SUPPORTED_CURRENCIES.includes(row.currency as SupportedCurrency)
-        ? (row.currency as SupportedCurrency)
-        : 'USD';
-      const price = PLAN_PRICING[row.plan][currency].regularMonthly;
-      if (price) mrrEstimateByCurrency[currency] += price;
+    // ── Subscriptions & revenue ──
+    const subs = (await this.prisma.subscription.findMany({
+      select: { plan: true, status: true, provider: true, currency: true, billingInterval: true, currentPeriodEnd: true },
+    })) as unknown as SubscriptionRow[];
+    const revenue = summarizeRevenue(subs, nowMs);
+    const events = (await this.prisma.billingWebhookEvent.findMany({
+      where: { processedAt: { gte: new Date(nowMs - 30 * DAY) } },
+      select: { type: true },
+    })) as { type: string }[];
+    const totalBillingEvents = await this.prisma.billingWebhookEvent.count();
+    let paymentsSucceeded30d = 0;
+    let paymentsFailed30d = 0;
+    for (const e of events) {
+      const c = classifyPaymentEvent(e.type);
+      if (c === 'succeeded') paymentsSucceeded30d += 1;
+      if (c === 'failed') paymentsFailed30d += 1;
     }
 
-    const aiKeysDisabledNow = aiKeyHealthRows.filter((k) => k.disabledUntil && k.disabledUntil > new Date()).length;
-    const aiTotalRequests = aiKeyHealthRows.reduce((n, k) => n + k.totalRequests, 0);
-    const aiTotalErrors = aiKeyHealthRows.reduce((n, k) => n + k.totalErrors, 0);
+    // ── Posts ──
+    const postsCreated = await this.pair((w) => this.prisma.post.count({ where: { createdAt: { gte: w.from, lt: w.to } } }), nowMs);
+    const postsPublished = await this.pair((w) => this.prisma.post.count({ where: { status: 'PUBLISHED', publishedAt: { gte: w.from, lt: w.to } } }), nowMs);
+    const publishFailures = await this.pair((w) => this.prisma.publishingLog.count({ where: { status: 'FAILED', createdAt: { gte: w.from, lt: w.to } } }), nowMs);
+    const postsFailedNow = await this.prisma.post.count({ where: { status: 'FAILED' } });
+    const uploads = await this.pair((w) => this.prisma.mediaAsset.count({ where: { createdAt: { gte: w.from, lt: w.to } } }), nowMs);
+    const uploadsFailed7d = await this.prisma.mediaAsset.count({ where: { status: 'FAILED', updatedAt: { gte: thisWeek.from } } });
+    const uploadsStuck = await this.prisma.mediaAsset.count({ where: { status: 'PROCESSING', updatedAt: { lt: new Date(nowMs - STUCK_PROCESSING_MS) } } });
+
+    // ── AI ──
+    const aiRows = (await this.prisma.aiCallLog.findMany({
+      where: { createdAt: { gte: thisWeek.from } },
+      select: { ok: true, model: true, inputTokens: true, outputTokens: true },
+    })) as AiCallRow[];
+    let aiCost = 0;
+    let unpriced = 0;
+    for (const r of aiRows) {
+      if (!r.ok) continue;
+      const c = r.model ? callCostUsd(r.model, r.inputTokens, r.outputTokens) : null;
+      if (c === null) unpriced += 1;
+      else aiCost += c;
+    }
+    const aiFailures = aiRows.filter((r) => !r.ok).length;
+    const firstAiLog = (await this.prisma.aiCallLog.findFirst({ orderBy: { createdAt: 'asc' }, select: { createdAt: true } })) as { createdAt: Date } | null;
+    const keys = (await this.prisma.aiProviderKeyHealth.findMany({ select: { disabledUntil: true } })) as { disabledUntil: Date | null }[];
+    const keysCoolingDown = keys.filter((k) => k.disabledUntil && k.disabledUntil > now).length;
+
+    // ── Connections & switches ──
+    const connectionsExpired = await this.prisma.socialAccount.count({ where: { status: 'EXPIRED' } });
+    const flags = this.featureFlags ? await this.featureFlags.list() : [];
+    const switchesOff = flags.filter((f) => !f.enabled).map((f) => ({ key: f.key, label: f.label }));
+
+    // ── Health: each reason is a fact an admin can act on ──
+    const reasons: string[] = [];
+    if (switchesOff.length) reasons.push(`${switchesOff.length} switch${switchesOff.length === 1 ? '' : 'es'} off: ${switchesOff.map((s) => s.label).join(', ')}`);
+    if (uploadsStuck) reasons.push(`${uploadsStuck} upload${uploadsStuck === 1 ? '' : 's'} stuck in processing`);
+    if (keys.length && keysCoolingDown === keys.length) reasons.push('Every AI key is cooling down');
+    if (publishFailures.thisWeek > postsPublished.thisWeek && publishFailures.thisWeek > 0) reasons.push('More failed publish attempts than posts published this week');
+    if (aiRows.length >= 10 && aiFailures / aiRows.length > 0.2) reasons.push(`${Math.round((aiFailures / aiRows.length) * 100)}% of AI calls failed this week`);
+    if (revenue.pastDue) reasons.push(`${revenue.pastDue} subscription${revenue.pastDue === 1 ? '' : 's'} past due`);
+    const critical = (keys.length > 0 && keysCoolingDown === keys.length) || switchesOff.some((s) => s.key === 'PUBLISHING');
 
     return {
-      generatedAt: new Date(),
-      accounts: {
-        totalOrganizations,
-        totalBrands,
-        usersByPlan,
+      generatedAt: now,
+      definitions: {
+        week: 'This week is the last 7 days; last week is the 7 days before.',
+        activeUser: 'Signed in or uploaded media in the period.',
+        mrr: 'List price of active subscriptions managed by a payment provider (annual ÷ 12), per currency. Complimentary and trial plans are excluded. Not a collected total.',
+        aiCost: `Estimated from tokens reported by each provider and list prices (${PRICES_AS_OF}).`,
       },
+      users: { total: totalUsers, active7d: active7, active30d: active30, newUsers, suspended, organizations: totalOrganizations },
       revenue: {
-        mrrEstimateByCurrency,
-        note: 'Estimate from plan list price x active subscriptions per currency -- not a verified total from the payment provider.',
+        counts: revenue.counts,
+        byPlan: revenue.byPlan,
+        pastDue: revenue.pastDue,
+        mrrByCurrency: revenue.mrrByCurrency,
+        payments: {
+          succeeded30d: paymentsSucceeded30d,
+          failed30d: paymentsFailed30d,
+          eventsEverReceived: totalBillingEvents,
+        },
       },
-      posts: {
-        failedTotal: failedPostsTotal,
-        failedLast7d: failedPostsLast7d,
-        publishedLast7d,
+      posts: { created: postsCreated, published: postsPublished, failedAttempts: publishFailures, failedNow: postsFailedNow },
+      uploads: { created: uploads, failed7d: uploadsFailed7d, stuck: uploadsStuck },
+      ai: {
+        calls7d: aiRows.length,
+        failures7d: aiFailures,
+        estimatedCostUsd7d: Math.round(aiCost * 10000) / 10000,
+        unpricedCalls7d: unpriced,
+        trackedSince: firstAiLog?.createdAt ?? null,
+        keys: keys.length,
+        keysCoolingDown,
       },
-      apiHealth: {
-        aiProviderRequestsAllTime: aiTotalRequests,
-        aiProviderErrorsAllTime: aiTotalErrors,
-        aiKeysCurrentlyDisabled: aiKeysDisabledNow,
-        connectionsExpired: connectionsNeedingReauthCount,
-        // Honest gap: there's no unified application-error log table today,
-        // so a generic "API errors" count would have to be invented.
-        unavailable: ['unified application error log (4xx/5xx by endpoint)'],
-      },
-      systemHealth: {
-        status: aiKeysDisabledNow > 0 || failedPostsLast7d > publishedLast7d
-          ? 'degraded' as const
-          : 'ok' as const,
-      },
+      connections: { expired: connectionsExpired },
+      switchesOff,
+      health: { status: critical ? ('critical' as const) : reasons.length ? ('attention' as const) : ('ok' as const), reasons },
     };
   }
 }

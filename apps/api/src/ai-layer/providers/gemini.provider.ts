@@ -224,7 +224,11 @@ export class GeminiProvider implements AiProviderAdapter {
     const tokensUsed = typeof response.usageMetadata?.totalTokenCount === 'number'
       ? response.usageMetadata.totalTokenCount
       : undefined;
-    return { text, raw: response, tokensUsed, model };
+    const usage = response.usageMetadata;
+    const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+    const inputTokens = usage ? num(usage.promptTokenCount) : undefined;
+    const outputTokens = usage ? num(usage.candidatesTokenCount) + num((usage as { thoughtsTokenCount?: number }).thoughtsTokenCount) : undefined;
+    return { text, raw: response, tokensUsed, inputTokens, outputTokens, model };
   }
 
   /**

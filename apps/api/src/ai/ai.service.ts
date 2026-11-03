@@ -105,6 +105,7 @@ export class AiService {
   async analyzeImage(imageUrl: string, brandId?: string, userId?: string, signal?: AbortSignal): Promise<string | null> {
     const visionPrompt = 'Describe the main subject of this image in 3-8 words, suitable as a social media post topic. Just the phrase, no punctuation, no preamble.';
     const result = await this.aiGateway.generate({
+      brandId,
       label: 'vision analysis',
       signal,
       maxTokens: 30,
@@ -166,7 +167,7 @@ export class AiService {
     userId: string,
     timeoutMs?: number,
   ): Promise<string | null> {
-    const result = await this.aiGateway.generate({ label, maxTokens, messages, timeoutMs });
+    const result = await this.aiGateway.generate({ brandId, label, maxTokens, messages, timeoutMs });
     if (!result?.text?.trim()) return null;
     const hasImage = messages.some((m) => Array.isArray(m.content) && m.content.some((part) => part.type === 'image_url'));
     const size = messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : m.content.reduce((k, part) => k + (part.type === 'text' ? part.text.length : 0), 0)), 0);
@@ -185,6 +186,7 @@ export class AiService {
     userId: string = 'amai_engine',
   ): Promise<string | null> {
     const result = await this.aiGateway.generate({
+      brandId,
       label,
       maxTokens,
       messages: [{ role: 'user', content: prompt }],
@@ -217,7 +219,7 @@ ${brandContext ? '6. Stay consistent with the business context above — voice, 
 ${platformGuidance}
 CRITICAL OUTPUT FORMAT: Reply with ONLY the finished caption text, exactly as it should be posted. Do not include a title or label like "Caption:" or "Caption for Instagram:". Do not use markdown formatting (no **, no #, no bullet points, no headers). Do not add any commentary, explanation, or visual/production suggestions before or after the caption. The very first character of your reply must be the first character of the caption itself.`;
 
-    const result = await this.aiGateway.generate({ label: 'caption generation', maxTokens: 300, messages: [{ role: 'user', content: prompt }] });
+    const result = await this.aiGateway.generate({ brandId, label: 'caption generation', maxTokens: 300, messages: [{ role: 'user', content: prompt }] });
     let text = result?.text ?? null;
 
     // Defensive cleanup regardless of which provider answered: models
@@ -275,7 +277,7 @@ Avoid: <patterns notably absent from their real writing, e.g. "corporate languag
 
 No commentary, no markdown, just those lines.`;
 
-    const result = await this.aiGateway.generate({ label: 'voice summary', maxTokens: 220, messages: [{ role: 'user', content: prompt }] });
+    const result = await this.aiGateway.generate({ brandId, label: 'voice summary', maxTokens: 220, messages: [{ role: 'user', content: prompt }] });
     if (!result?.text) return null;
 
     this.logUsage(brandId, userId, prompt, result.text, result.tokensUsed);
@@ -311,7 +313,7 @@ Suggest 5 concrete, specific content ideas this business could post about next -
 Return strictly valid JSON, no markdown, no commentary, in this exact shape:
 [{"pillar": "<matching pillar name or null>", "idea": "<one or two sentence concrete idea>", "why": "<one short sentence on why this fits the brand/audience>"}]`;
 
-    const result = await this.aiGateway.generate({ label: 'content idea suggestions', maxTokens: 500, messages: [{ role: 'user', content: prompt }] });
+    const result = await this.aiGateway.generate({ brandId, label: 'content idea suggestions', maxTokens: 500, messages: [{ role: 'user', content: prompt }] });
     if (!result) return [];
 
     this.logUsage(brandId, userId, prompt, result.text, result.tokensUsed);
@@ -366,7 +368,7 @@ highVolume = broad, high-traffic tags. mediumCompetition = moderately specific t
       }
     };
 
-    const result = await this.aiGateway.generate({ label: 'hashtag generation', maxTokens: 300, messages: [{ role: 'user', content: hashtagPrompt }] });
+    const result = await this.aiGateway.generate({ brandId, label: 'hashtag generation', maxTokens: 300, messages: [{ role: 'user', content: hashtagPrompt }] });
     if (result) {
       this.logUsage(brandId, userId, hashtagPrompt, result.text, result.tokensUsed);
     }
