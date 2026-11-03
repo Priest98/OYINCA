@@ -6,11 +6,11 @@ import { RegisterDto, LoginDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmail
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { JwtService } from '@nestjs/jwt';
-import { Role, PlanTier, SubscriptionStatus } from '@prisma/client';
+import { Prisma, Role, PlanTier, SubscriptionStatus } from '@prisma/client';
 import { getAppUrl } from '../common/app-url.util';
 import { EmailDeliveryError, EmailService } from '../email/email.service';
 import { StorageService } from '../storage/storage.service';
-import { passwordResetEmail, verificationEmail, welcomeEmail } from '../email/email.templates';
+import { accountExistsEmail, passwordResetEmail, verificationEmail, welcomeEmail } from '../email/email.templates';
 
 function positiveInt(value: string | undefined, fallback: number): number {
   const n = Number(value);
@@ -274,7 +274,21 @@ export class AuthService {
 
     const existingUser = await this.prisma.user.findUnique({ where: { email: cleanEmail } });
     if (existingUser) {
-      throw new ConflictException('An account with this email address already exists.');
+      // Don't reveal that this email has an account (OWASP A07, account
+      // enumeration). The response matches a normal signup; the owner gets
+      // an email telling them to sign in or reset instead. Same email budget
+      // as verification, so this can't be used to flood an inbox.
+      const existingBudget = await this.reserveAuthEmail(cleanEmail, 'verify');
+      if (existingBudget === 'ok') {
+        const appUrl = getAppUrl();
+        const notice = accountExistsEmail(`${appUrl}/login`, `${appUrl}/forgot-password`);
+        await this.emailService.sendEmail(cleanEmail, notice.subject, notice.html, notice.text).catch((error: any) => {
+          this.logger.warn(`Account-exists notice was not accepted (code=${error?.code || 'unknown'}).`);
+        });
+      }
+      // Same hashing cost as a real signup, so timing doesn't tell them apart either.
+      await bcrypt.hash(dto.password, 10);
+      return this.signupAcceptedResponse(cleanEmail);
     }
 
     const budget = await this.reserveAuthEmail(cleanEmail, 'verify');
@@ -334,13 +348,18 @@ export class AuthService {
       throw error;
     }
 
+    return this.signupAcceptedResponse(cleanEmail);
+  }
+
+  /** The one response a signup gets, whether or not the email already had an account. */
+  private signupAcceptedResponse(email: string) {
     return {
       success: true,
       message: 'Your verification email was accepted for delivery.',
       deliveryStatus: 'accepted',
       accountCreated: false,
       signupPending: true,
-      email: cleanEmail,
+      email,
     };
   }
 
@@ -537,6 +556,8 @@ export class AuthService {
         sessionVersion: { increment: 1 },
       },
     });
+    // A reset proves ownership, so it lifts any sign-in lock on the account.
+    await this.clearFailedLogins(user.email.toLowerCase().trim());
 
     return {
       success: true,
@@ -558,8 +579,83 @@ export class AuthService {
     this.logger.warn(JSON.stringify({ event: 'auth_login_failed', reason, account }));
   }
 
+  /** Failed password sign-ins allowed per account in LOGIN_LOCK_WINDOW_MIN before a lock of the same length. */
+  static readonly LOGIN_FAILURES_BEFORE_LOCK = 10;
+  static readonly LOGIN_LOCK_WINDOW_MIN = 15;
+
+  private loginLockKey(email: string) {
+    return `login-account:${crypto.createHash('sha256').update(email).digest('hex').slice(0, 32)}`;
+  }
+
+  private canUseLockStore() {
+    return typeof (this.prisma as any).$queryRaw === 'function' && typeof (this.prisma as any).$executeRaw === 'function';
+  }
+
+  /**
+   * Per-account brute-force lock (OWASP A07), on top of the per-IP limit:
+   * a distributed attack on one account is stopped after
+   * LOGIN_FAILURES_BEFORE_LOCK failures. Applies to unknown emails too, so
+   * the lock itself doesn't reveal which emails have accounts. Only password
+   * sign-in is locked; password reset and TikTok sign-in still work, so a
+   * real owner is never shut out. Counted in the shared ThrottleCounter
+   * table; if it can't be read, sign-in proceeds (per-IP limits still apply).
+   */
+  private async lockQuery(sql: Prisma.Sql): Promise<{ seconds: number }[]> {
+    try {
+      return await this.prisma.$queryRaw<{ seconds: number }[]>(sql);
+    } catch {
+      return [];
+    }
+  }
+
+  private async lockExec(sql: Prisma.Sql): Promise<void> {
+    try {
+      await this.prisma.$executeRaw(sql);
+    } catch (e: any) {
+      this.logger.warn(`Login lock counter unavailable: ${e?.message || e}`);
+    }
+  }
+
+  private async assertAccountNotLocked(email: string): Promise<void> {
+    if (!this.canUseLockStore()) return;
+    const rows = await this.lockQuery(Prisma.sql`
+      SELECT GREATEST(0, CEIL(EXTRACT(EPOCH FROM ("blockedUntil" - now()))))::int AS seconds
+      FROM "ThrottleCounter" WHERE "key" = ${this.loginLockKey(email)} AND "blockedUntil" > now()`);
+    if (rows.length) {
+      const minutes = Math.max(1, Math.ceil(Number(rows[0].seconds) / 60));
+      throw new HttpException(
+        { statusCode: 429, code: 'ACCOUNT_TEMPORARILY_LOCKED', message: `Too many failed sign-ins for this account. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}, or reset your password.` },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private async recordFailedLogin(email: string): Promise<void> {
+    if (!this.canUseLockStore()) return;
+    const key = this.loginLockKey(email);
+    const windowMin: number = AuthService.LOGIN_LOCK_WINDOW_MIN;
+    const max: number = AuthService.LOGIN_FAILURES_BEFORE_LOCK;
+    await this.lockExec(Prisma.sql`
+      INSERT INTO "ThrottleCounter" ("key", "hits", "expiresAt", "blockedUntil")
+      VALUES (${key}, 1, now() + ${windowMin} * interval '1 minute', NULL)
+      ON CONFLICT ("key") DO UPDATE SET
+        "hits" = CASE WHEN "ThrottleCounter"."expiresAt" <= now() THEN 1 ELSE "ThrottleCounter"."hits" + 1 END,
+        "expiresAt" = CASE WHEN "ThrottleCounter"."expiresAt" <= now() THEN now() + ${windowMin} * interval '1 minute' ELSE "ThrottleCounter"."expiresAt" END,
+        "blockedUntil" = CASE
+          WHEN "ThrottleCounter"."expiresAt" > now() AND "ThrottleCounter"."hits" + 1 >= ${max} THEN now() + ${windowMin} * interval '1 minute'
+          ELSE "ThrottleCounter"."blockedUntil" END`);
+    const locked = await this.lockQuery(Prisma.sql`SELECT 0 AS seconds FROM "ThrottleCounter" WHERE "key" = ${key} AND "blockedUntil" > now()`);
+    if (locked.length) this.logger.warn(JSON.stringify({ event: 'auth_account_locked', account: key.slice(-12), minutes: windowMin }));
+  }
+
+  private async clearFailedLogins(email: string): Promise<void> {
+    if (!this.canUseLockStore()) return;
+    await this.lockExec(Prisma.sql`DELETE FROM "ThrottleCounter" WHERE "key" = ${this.loginLockKey(email)}`);
+  }
+
   async login(dto: LoginDto) {
     const cleanEmail = dto.email.toLowerCase().trim();
+    await this.assertAccountNotLocked(cleanEmail);
 
     let user: any;
     try {
@@ -576,12 +672,14 @@ export class AuthService {
       // whether an account exists for this email.
       await bcrypt.compare(dto.password, AuthService.TIMING_DUMMY_HASH);
       this.logFailedLogin(cleanEmail, 'no_account');
+      await this.recordFailedLogin(cleanEmail);
       throw new UnauthorizedException('Invalid email address or password.');
     }
 
     const isPasswordValid = user.passwordHash ? await bcrypt.compare(dto.password, user.passwordHash) : false;
     if (!isPasswordValid) {
       this.logFailedLogin(cleanEmail, user.passwordHash ? 'bad_password' : 'no_password');
+      await this.recordFailedLogin(cleanEmail);
       throw new UnauthorizedException('Invalid email address or password.');
     }
 
@@ -593,12 +691,33 @@ export class AuthService {
       throw new ForbiddenException('ACCOUNT_SUSPENDED: This account is suspended. Contact support@oyinca.com.');
     }
 
+    await this.clearFailedLogins(cleanEmail);
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLogin: new Date() },
     }).catch(() => {});
 
     return this.generateAuthResponse(user, dto.rememberMe !== false);
+  }
+
+  /**
+   * Signing out ends every session for the account: bumping sessionVersion
+   * makes JwtStrategy refuse all tokens issued before (OWASP A07, session
+   * expiration). Only a valid, current token can do this, and failures are
+   * swallowed so sign-out itself always succeeds.
+   */
+  async revokeSessions(token: string): Promise<boolean> {
+    try {
+      const payload: any = await this.jwtService.verifyAsync(token);
+      if (!payload?.sub) return false;
+      const result = await this.prisma.user.updateMany({
+        where: { id: payload.sub, sessionVersion: payload.sv ?? 0 },
+        data: { sessionVersion: { increment: 1 } },
+      });
+      return result.count > 0;
+    } catch {
+      return false;
+    }
   }
 
   async generateAuthResponse(user: any, rememberMe: boolean = true) {

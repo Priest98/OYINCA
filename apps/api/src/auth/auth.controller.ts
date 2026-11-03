@@ -5,7 +5,7 @@ import { AuthService } from './auth.service';
 import { RegisterDto, LoginDto, ForgotPasswordDto, ResetPasswordDto, VerifyEmailDto, ResendVerificationDto, UpdateOnboardingDto } from './dto';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { SameOriginJsonGuard } from './same-origin-json.guard';
-import { AUTH_COOKIE_NAME } from '../common/cookies.util';
+import { AUTH_COOKIE_NAME, parseCookieHeader } from '../common/cookies.util';
 
 @Controller('auth')
 export class AuthController {
@@ -53,7 +53,12 @@ export class AuthController {
    * for the frontend to actually end a session client-initiated.
    */
   @Post('logout')
-  async logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Req() req: any, @Res({ passthrough: true }) res: Response) {
+    // Revoke the token server-side too, so a copy of it (stolen or left on
+    // another device) stops working now rather than when it expires.
+    const bearer = String(req?.headers?.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1];
+    const token = parseCookieHeader(req?.headers?.cookie)[AUTH_COOKIE_NAME] || bearer;
+    if (token) await this.authService.revokeSessions(token);
     res.clearCookie(AUTH_COOKIE_NAME, { path: '/' });
     return { success: true };
   }

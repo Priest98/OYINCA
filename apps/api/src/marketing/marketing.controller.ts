@@ -1,6 +1,7 @@
 import { Controller, Post, Get, Patch, Body, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
 import { AuditLogService } from '../admin/audit-log.service';
+import { verifyTurnstile } from '../common/turnstile';
 import { Throttle } from '@nestjs/throttler';
 import { MarketingService } from './marketing.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -20,8 +21,11 @@ export class MarketingController {
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('early-access/apply')
-  async applyEarlyAccess(@Body() dto: OperatorApplicationDto) {
-    return this.marketingService.applyEarlyAccess(dto);
+  async applyEarlyAccess(@Body() dto: OperatorApplicationDto, @Req() req: any) {
+    // Bot check before anything is saved: the 15 places can't be filled by a script.
+    await verifyTurnstile(dto.turnstileToken, req?.ip);
+    const { turnstileToken: _token, ...application } = dto;
+    return this.marketingService.applyEarlyAccess(application as OperatorApplicationDto);
   }
 
   @Post('attribution')

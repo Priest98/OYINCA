@@ -18,6 +18,15 @@ export function passwordResetEmail(url: string): EmailTemplate {
   return { subject: 'Reset your Oyinca password', html: shell('Reset your Oyinca password', 'Reset your password', 'We received a request to reset your password.', 'Reset password', url, "This link expires in one hour. If you did not request this, you can ignore this email."), text: `Oyinca\n\nReset your password\n\nWe received a request to reset your password.\n\nReset password: ${url}\n\nThis link expires in one hour. If you did not request this, you can ignore this email.\n\nPowered by Turaab Technology` };
 }
 
+/** Sent instead of a verification email when someone signs up with an address that already has an account. */
+export function accountExistsEmail(signInUrl: string, resetUrl: string): EmailTemplate {
+  return {
+    subject: 'You already have an Oyinca account',
+    html: shell('You already have an Oyinca account', 'You already have an account', 'Someone just tried to sign up to Oyinca with this email address. You already have an account, so sign in instead. If you have forgotten your password, you can reset it from the sign-in page.', 'Sign in', signInUrl, `If this wasn't you, you can ignore this email; your account has not changed. Forgot your password? ${resetUrl}`),
+    text: `Oyinca\n\nYou already have an account\n\nSomeone just tried to sign up to Oyinca with this email address. You already have an account, so sign in instead.\n\nSign in: ${signInUrl}\nReset your password: ${resetUrl}\n\nIf this wasn't you, you can ignore this email; your account has not changed.\n\nPowered by Turaab Technology`,
+  };
+}
+
 export function welcomeEmail(): EmailTemplate {
   const url = `${getAppUrl()}/dashboard`;
   return { subject: 'Welcome to Oyinca', html: shell('Welcome to Oyinca', 'Your social media, handled.', 'Your account is ready. Oyinca can now help you plan, create, schedule and grow.', 'Open Oyinca', url, 'You are receiving this transactional message because your Oyinca account was verified.'), text: `Oyinca\n\nYour social media, handled.\n\nYour account is ready.\n\nOpen Oyinca: ${url}\n\nPowered by Turaab Technology` };

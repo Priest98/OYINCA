@@ -125,6 +125,10 @@ export class OperatorApplicationDto {
 
   @IsOptional() @IsString() @MaxLength(100)
   utmCampaign?: string;
+
+  /** Cloudflare Turnstile token; checked in the controller, never stored. */
+  @IsOptional() @IsString() @MaxLength(2048)
+  turnstileToken?: string;
 }
 
 /** The price each audience is asked about (also shown on the form). */

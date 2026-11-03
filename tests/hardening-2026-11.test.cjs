@@ -117,3 +117,85 @@ test('OWASP A08: CI workflows run with a read-only token', () => {
     assert.match(read(f), /permissions:\s*\n\s*contents: read/, f);
   }
 });
+
+// ── Security decisions (3 Nov): sign-out revocation, account lock, sign-up enumeration, bot check ──
+
+test('signing out revokes every session: sessionVersion is bumped only for a valid current token', async () => {
+  const { AuthService } = require('../apps/api/src/auth/auth.service');
+  const updates = [];
+  const prisma = { user: { updateMany: async (a) => { updates.push(a); return { count: 1 }; } } };
+  const jwt = { verifyAsync: async (t) => { if (t !== 'good') throw new Error('bad'); return { sub: 'u1', sv: 3 }; } };
+  const svc = new AuthService(prisma, jwt, {}, {});
+  assert.equal(await svc.revokeSessions('good'), true);
+  assert.deepEqual(updates[0], { where: { id: 'u1', sessionVersion: 3 }, data: { sessionVersion: { increment: 1 } } });
+  assert.equal(await svc.revokeSessions('forged'), false);
+  assert.equal(updates.length, 1);
+  const ctrl = read('apps/api/src/auth/auth.controller.ts');
+  assert.match(ctrl, /await this\.authService\.revokeSessions\(token\)/);
+});
+
+test('an account is locked after repeated failed sign-ins, the lock is refused with 429, and a correct password or reset clears it', async () => {
+  const { AuthService } = require('../apps/api/src/auth/auth.service');
+  const bcrypt = require('bcryptjs');
+  const sqlCalls = [];
+  let lockedSeconds = 0;
+  const flat = (q) => (q.strings || q.sql || []).join ? (q.strings || [q.sql]).join('?') : String(q.sql);
+  const prisma = {
+    user: { findUnique: async () => null },
+    $queryRaw: async (q) => { const t = flat(q); sqlCalls.push(['q', t]); return lockedSeconds && /blockedUntil" > now\(\)/.test(t) ? [{ seconds: lockedSeconds }] : []; },
+    $executeRaw: async (q) => { sqlCalls.push(['x', flat(q)]); return 1; },
+  };
+  const svc = new AuthService(prisma, {}, {}, {});
+  svc.logger = { warn() {}, log() {}, error() {} };
+  const realCompare = bcrypt.compare;
+  bcrypt.compare = async () => false;
+  try {
+    await assert.rejects(() => svc.login({ email: 'a@b.co', password: 'wrong-pass-1' }), /Invalid email address or password/);
+    assert.ok(sqlCalls.some(([k, t]) => k === 'x' && /INSERT INTO "ThrottleCounter"/.test(t)), 'failure is counted');
+    lockedSeconds = 600;
+    await assert.rejects(() => svc.login({ email: 'a@b.co', password: 'any' }), (e) => e.getStatus() === 429 && /10 minutes/.test(e.getResponse().message));
+  } finally {
+    bcrypt.compare = realCompare;
+  }
+  assert.equal(AuthService.LOGIN_FAILURES_BEFORE_LOCK, 10);
+  const src = read('apps/api/src/auth/auth.service.ts');
+  assert.match(src, /await this\.clearFailedLogins\(cleanEmail\);\s*\n\s*await this\.prisma\.user\.update/);
+  assert.match(src, /await this\.clearFailedLogins\(user\.email/);
+});
+
+test('signing up with an existing email gives the normal response and emails the owner instead of saying it exists', async () => {
+  const { AuthService } = require('../apps/api/src/auth/auth.service');
+  const sent = [];
+  const prisma = {
+    user: { findUnique: async () => ({ id: 'u1', email: 'taken@example.com' }) },
+    authEmailSend: { create: async () => ({}) },
+    $queryRaw: async () => [{ allowed: true }],
+  };
+  const svc = new AuthService(prisma, {}, { sendEmail: async (...a) => { sent.push(a); } }, {});
+  svc.reserveAuthEmail = async () => 'ok';
+  const r = await svc.register({ email: 'Taken@Example.com', password: 'longenough1', fullName: 'X' });
+  assert.equal(r.success, true);
+  assert.equal(r.signupPending, true);
+  assert.equal(r.email, 'taken@example.com');
+  assert.equal(sent.length, 1);
+  assert.match(sent[0][1], /already have an Oyinca account/);
+  assert.doesNotMatch(read('apps/api/src/auth/auth.service.ts'), /An account with this email address already exists/);
+});
+
+test('bot check: skipped without a secret, required and verified with one, and a Cloudflare outage does not block applicants', async () => {
+  const { verifyTurnstile } = require('../apps/api/src/common/turnstile');
+  assert.deepEqual(await verifyTurnstile(undefined, '1.2.3.4', { secret: '' }), { ok: true, skipped: true });
+  await assert.rejects(() => verifyTurnstile(undefined, '1.2.3.4', { secret: 's' }), (e) => e.getResponse().code === 'BOT_CHECK_REQUIRED');
+  let sentBody;
+  const ok = async (_u, init) => { sentBody = String(init.body); return { json: async () => ({ success: true }) }; };
+  assert.deepEqual(await verifyTurnstile('tok', '1.2.3.4', { secret: 's', fetchImpl: ok }), { ok: true });
+  assert.match(sentBody, /response=tok/);
+  assert.match(sentBody, /remoteip=1\.2\.3\.4/);
+  const no = async () => ({ json: async () => ({ success: false, 'error-codes': ['invalid-input-response'] }) });
+  await assert.rejects(() => verifyTurnstile('tok', undefined, { secret: 's', fetchImpl: no }), (e) => e.getResponse().code === 'BOT_CHECK_FAILED');
+  const down = async () => { throw new Error('ETIMEDOUT'); };
+  assert.deepEqual(await verifyTurnstile('tok', undefined, { secret: 's', fetchImpl: down }), { ok: true, degraded: true });
+  const ctrl = read('apps/api/src/marketing/marketing.controller.ts');
+  assert.match(ctrl, /await verifyTurnstile\(dto\.turnstileToken, req\?\.ip\);\s*\n\s*const \{ turnstileToken: _token, \.\.\.application \} = dto;/);
+  assert.match(read('apps/web/src/components/marketing/EarlyAccessApplication.tsx'), /turnstileToken: turnstileToken \|\| undefined/);
+});

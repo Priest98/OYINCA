@@ -4,6 +4,7 @@ import { errorText } from '@/lib/errors';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CornerDownLeft, Loader2 } from 'lucide-react';
+import { useTurnstile } from '@/lib/turnstile';
 
 /**
  * Early access application, one question per screen (Typeform style), in five
@@ -116,6 +117,8 @@ export function EarlyAccessApplication() {
   const [closed, setClosed] = useState(false);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const advanceTimer = useRef<number | null>(null);
+  const botCheckRef = useRef<HTMLDivElement | null>(null);
+  const getBotCheckToken = useTurnstile(botCheckRef);
 
   const questions = useMemo(() => questionsFor(f), [f]);
   const q = index >= 0 ? questions[Math.min(index, questions.length - 1)] : null;
@@ -140,6 +143,7 @@ export function EarlyAccessApplication() {
     setSending(true);
     setError(null);
     try {
+      const turnstileToken = await getBotCheckToken();
       let a: { utmSource?: string; utmMedium?: string; utmCampaign?: string } = {};
       try { a = JSON.parse(localStorage.getItem('oyinca_attribution') || '{}'); } catch { /* storage may be blocked */ }
       const agency = form.describesYou === AGENCY;
@@ -158,6 +162,7 @@ export function EarlyAccessApplication() {
           priceResponse: form.priceResponse, priceComment: form.priceComment.trim() || undefined,
           consentAuthorised: form.consentAuthorised, consentData: form.consentData,
           utmSource: a.utmSource || undefined, utmMedium: a.utmMedium || undefined, utmCampaign: a.utmCampaign || undefined,
+          turnstileToken: turnstileToken || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -172,7 +177,7 @@ export function EarlyAccessApplication() {
     } finally {
       setSending(false);
     }
-  }, []);
+  }, [getBotCheckToken]);
 
   const go = useCallback((to: number) => {
     setDirection(to > index ? 'up' : 'down');
@@ -396,6 +401,8 @@ export function EarlyAccessApplication() {
         <button type="button" onClick={back} aria-label="Previous question" disabled={sending}><ArrowLeft className="w-4 h-4" /></button>
         <button type="button" onClick={() => next()} aria-label="Next question" disabled={sending}><ArrowRight className="w-4 h-4" /></button>
       </nav>}
+      {/* Bot check: invisible unless Cloudflare needs the person to tick a box. */}
+      <div ref={botCheckRef} className="ea-botcheck" />
     </div>
   );
 }

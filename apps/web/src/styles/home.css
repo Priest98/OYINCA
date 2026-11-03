@@ -580,6 +580,8 @@
 .ea-brand { pointer-events: auto; display: inline-flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.08em; font-size: 14px; color: var(--ls-ink); text-decoration: none; }
 .ea-page main { flex: 1; display: flex; }
 .ea-shell { position: relative; flex: 1; display: flex; flex-direction: column; }
+.ea-botcheck { display: flex; justify-content: center; padding: 0 16px 16px; }
+.ea-botcheck:empty { display: none; }
 .ea-progress { position: fixed; top: 0; left: 0; right: 0; height: 4px; background: color-mix(in srgb, var(--ls-navy) 12%, transparent); z-index: 6; }
 .ea-progress span { display: block; height: 100%; background: var(--ls-navy); transition: width 0.35s ease; }
 .ea-screen { flex: 1; display: flex; align-items: center; justify-content: center; padding: 96px var(--ls-gutter) 112px; }
