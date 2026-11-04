@@ -28,22 +28,28 @@ import { PlatformRole } from '@prisma/client';
  * database (`UPDATE "User" SET "platformRole" = 'OWNER' WHERE email = ...`)
  * before anyone, including the founder, can reach /admin. Fails closed.
  *
- * v1 scope: only OWNER/ADMIN get through. SUPPORT/DEVELOPER/READONLY exist
- * in the schema (per spec's request for a tiered permission system) but
- * aren't wired to differentiated access yet -- when that's built, this
- * becomes a per-route decorator (`@RequirePlatformRole(...)`) rather than
- * a single all-or-nothing guard.
+ * Tiers: OWNER and ADMIN can do everything. SUPPORT, DEVELOPER and
+ * READONLY can read every admin page (GET) but change nothing: any other
+ * method (suspend, plan change, switches, prices, retries, incident status)
+ * is refused for them here, before the handler runs.
  */
+/** Roles that can read the admin dashboard but not change anything. */
+const READ_ROLES: PlatformRole[] = [PlatformRole.SUPPORT, PlatformRole.DEVELOPER, PlatformRole.READONLY];
+
 @Injectable()
 export class PlatformAdminGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest();
     const platformRole: PlatformRole | undefined = request.user?.platformRole;
+    const method = String(request.method || 'GET').toUpperCase();
 
-    if (platformRole !== PlatformRole.OWNER && platformRole !== PlatformRole.ADMIN) {
+    if (platformRole === PlatformRole.OWNER || platformRole === PlatformRole.ADMIN) return true;
+    if (!platformRole || !READ_ROLES.includes(platformRole)) {
       throw new ForbiddenException('This area is restricted to Oyinca administrators.');
     }
-
+    if (method !== 'GET' && method !== 'HEAD') {
+      throw new ForbiddenException('Your admin role can view this but not change it. Ask an Oyinca owner or admin.');
+    }
     return true;
   }
 }

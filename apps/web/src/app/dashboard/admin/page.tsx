@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, OctagonAlert } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import RetryPanel from '@/components/ui/RetryPanel';
-import { Empty, money, PageHead, Section, Stat, usd, Versus } from './AdminParts';
+import { Empty, money, PageHead, RefreshButton, Section, Stat, usd, Versus } from './AdminParts';
 
 /**
  * "What is happening inside Oyinca right now?" Every figure is a real query
@@ -28,7 +28,7 @@ interface AdminOverview {
     mrrByCurrency: Record<string, number>;
     payments: { succeeded30d: number; failed30d: number; eventsEverReceived: number };
   };
-  posts: { created: Pair; published: Pair; failedAttempts: Pair; failedNow: number };
+  posts: { created: Pair; published: Pair; failedAttempts: Pair; failedNow: number; failedOlder: number; failedWindowDays: number };
   uploads: { created: Pair; failed7d: number; stuck: number };
   ai: { calls7d: number; failures7d: number; estimatedCostUsd7d: number; unpricedCalls7d: number; trackedSince: string | null; keys: number; keysCoolingDown: number };
   connections: { expired: number };
@@ -88,7 +88,7 @@ export default function AdminOverviewPage() {
 
   return (
     <div className="page-shell space-y-8">
-      <PageHead title="Overview" sub={`Updated ${new Date(data.generatedAt).toLocaleString()}. ${data.definitions.week}`} />
+      <PageHead title="Overview" sub={`Updated ${new Date(data.generatedAt).toLocaleString()}. ${data.definitions.week}`} right={<RefreshButton onRefresh={() => setRetry((v) => v + 1)} />} />
       <HealthBanner health={data.health} />
 
       <Section title="Users" note={`Active: ${data.definitions.activeUser}`}>
@@ -107,7 +107,7 @@ export default function AdminOverviewPage() {
       >
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {mrr.length ? (
-            mrr.map(([cur, v]) => <Stat key={cur} label={`MRR (${cur})`} value={money(v, cur)} sub="list price, provider-billed" />)
+            mrr.map(([cur, v]) => <Stat key={cur} label={`MRR (${cur})`} value={money(v, cur)} sub="charged price, provider-billed" />)
           ) : (
             <Stat label="MRR" value="None yet" sub="No provider-billed subscriptions" />
           )}
@@ -141,7 +141,7 @@ export default function AdminOverviewPage() {
           />
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <Stat label="Posts failed now" value={data.posts.failedNow} tone={data.posts.failedNow ? 'warn' : undefined} />
+          <Stat label={`Posts failed, ${data.posts.failedWindowDays} days`} value={data.posts.failedNow} sub={data.posts.failedOlder ? `${data.posts.failedOlder} older, not listed` : 'listed on Operations'} tone={data.posts.failedNow ? 'warn' : undefined} />
           <Stat label="Uploads failed, 7 days" value={data.uploads.failed7d} tone={data.uploads.failed7d ? 'warn' : undefined} />
           <Stat label="Uploads stuck" value={data.uploads.stuck} sub="processing over 15 min" tone={data.uploads.stuck ? 'error' : undefined} />
           <Stat label="TikTok connections expired" value={data.connections.expired} tone={data.connections.expired ? 'warn' : undefined} />

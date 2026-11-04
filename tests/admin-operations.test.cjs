@@ -46,7 +46,7 @@ test('complimentary and trial plans are never MRR; only provider-billed subscrip
     sub({}), // granted Pro, no provider
     sub({ plan: 'AGENCY', status: 'TRIALING', currentPeriodEnd: new Date(NOW + 86_400_000) }), // early access style grant
     sub({ provider: 'stripe' }), // paying Pro, monthly
-    sub({ provider: 'stripe', billingInterval: 'ANNUAL' }), // paying Pro, annual: 290 / 12
+    sub({ provider: 'stripe', billingInterval: 'ANNUAL' }), // paying Pro, annual: charged 190 / 12
     sub({ provider: 'paystack', status: 'TRIALING' }), // card trial, not yet paid
     sub({ provider: 'stripe', status: 'PAST_DUE' }), // not collecting
     sub({ plan: 'FREE' }),
@@ -54,7 +54,8 @@ test('complimentary and trial plans are never MRR; only provider-billed subscrip
   const r = summarizeRevenue(rows, NOW);
   assert.deepEqual(r.counts, { paid: 3, trial: 1, complimentary: 2, free: 1 });
   assert.equal(r.pastDue, 1);
-  assert.equal(r.mrrByCurrency.USD, Math.round((29 + 290 / 12) * 100) / 100);
+  // MRR is what checkout charges: the new-user price when one is set ($19 / $190), not the $29 "was" price.
+  assert.equal(r.mrrByCurrency.USD, Math.round((19 + 190 / 12) * 100) / 100);
   assert.equal(r.mrrByCurrency.GBP, 0);
 });
 
@@ -198,6 +199,8 @@ function actionsHarness({ subscription, owner }) {
   const state = { subscription: subscription && { ...subscription }, owner: owner && { ...owner } };
   const prisma = {
     organization: { findUnique: async () => ({ ownerId: owner?.id || 'u1' }) },
+    brand: { findMany: async () => [] },
+    post: { updateMany: async () => ({ count: 0 }) },
     user: {
       findUnique: async () => state.owner,
       update: async ({ data }) => { Object.assign(state.owner, data); return state.owner; },

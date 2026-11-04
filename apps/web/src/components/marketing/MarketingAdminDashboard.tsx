@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { apiFetch } from '@/lib/api';
+import { errorText } from '@/lib/errors';
 import { Users, Trophy, TrendingUp, RefreshCw, Search, ExternalLink, ShieldCheck } from 'lucide-react';
 
 type EarlyAccessRow = {
@@ -50,61 +52,59 @@ export function MarketingAdminDashboard() {
   const [creatorStatusFilter, setCreatorStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+
+  const fail = (e: unknown, what: string) => setLoadError(`${what}: ${errorText(e) || 'request failed'}.`);
+
   const fetchStats = async () => {
     try {
-      const res = await fetch('/api/marketing/admin/stats');
-      if (res.ok) {
-        const data = await res.json();
-        setStats(data);
-      }
-    } catch {}
+      setStats(await apiFetch<typeof stats>('/marketing/admin/stats'));
+    } catch (e) { fail(e, 'Stats could not be loaded'); }
   };
 
-  const fetchEarlyAccess = async () => {
+  const fetchEarlyAccess = async (q: string) => {
     try {
-      const res = await fetch(`/api/marketing/admin/early-access?search=${encodeURIComponent(search)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setEarlyAccessList(data.items || []);
-      }
-    } catch {}
+      const data = await apiFetch<{ items?: typeof earlyAccessList }>(`/marketing/admin/early-access?search=${encodeURIComponent(q)}`);
+      setEarlyAccessList(data.items || []);
+    } catch (e) { fail(e, 'Waitlist could not be loaded'); }
   };
 
-  const fetchCreators = async () => {
+  const fetchCreators = async (status: string) => {
     try {
-      const res = await fetch(`/api/marketing/admin/creators?status=${encodeURIComponent(creatorStatusFilter)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setCreatorsList(data.items || []);
-      }
-    } catch {}
+      const data = await apiFetch<{ items?: typeof creatorsList }>(`/marketing/admin/creators?status=${encodeURIComponent(status)}`);
+      setCreatorsList(data.items || []);
+    } catch (e) { fail(e, 'Founding creators could not be loaded'); }
   };
 
   const updateCreatorStatus = async (id: string, newStatus: string, cohortRole?: string) => {
     try {
-      const res = await fetch(`/api/marketing/admin/creators/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus, cohortRole }),
-      });
-      if (res.ok) {
-        fetchCreators();
-        fetchStats();
-      }
-    } catch {}
+      await apiFetch(`/marketing/admin/creators/${id}`, { method: 'PATCH', body: JSON.stringify({ status: newStatus, cohortRole }) });
+      await Promise.all([fetchCreators(creatorStatusFilter), fetchStats()]);
+    } catch (e) { fail(e, 'The status change did not go through'); }
   };
 
+  // Wait for typing to pause before searching.
   useEffect(() => {
-    setLoading(true);
-    Promise.all([fetchStats(), fetchEarlyAccess(), fetchCreators()]).finally(() => setLoading(false));
+    const t = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // One load each: stats once; the lists whenever their filter changes
+  // (these effects also cover the first load, so nothing is fetched twice).
+  useEffect(() => {
+    fetchStats().finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    fetchEarlyAccess();
-  }, [search]);
+    void fetchEarlyAccess(query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   useEffect(() => {
-    fetchCreators();
+    void fetchCreators(creatorStatusFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [creatorStatusFilter]);
 
   if (loading) {
@@ -117,6 +117,11 @@ export function MarketingAdminDashboard() {
 
   return (
     <div className="w-full max-w-7xl mx-auto space-y-8 text-left">
+      {loadError && (
+        <p role="alert" className="text-sm font-semibold" style={{ color: 'var(--accent-error, #b42318)' }}>
+          {loadError} <button type="button" className="underline" onClick={() => { setLoadError(null); void fetchStats(); void fetchEarlyAccess(query); void fetchCreators(creatorStatusFilter); }}>Try again</button>
+        </p>
+      )}
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-6" style={{ borderColor: 'var(--lp-border)' }}>
         <div>

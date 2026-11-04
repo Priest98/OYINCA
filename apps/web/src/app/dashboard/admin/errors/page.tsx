@@ -1,6 +1,7 @@
 "use client";
 
 import { errorText } from '@/lib/errors';
+import { RefreshButton } from '../AdminParts';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -53,10 +54,12 @@ export default function ErrorsPage() {
     const qs = new URLSearchParams({ page: String(page), limit: '25', resolved: String(showResolved) });
     if (subsystem) qs.set('subsystem', subsystem);
     if (source) qs.set('source', source);
+    let active = true;
     apiFetch<ErrorsResponse>(`/admin/errors?${qs.toString()}`)
-      .then(setData)
-      .catch((e: unknown) => setError(errorText(e) || "Couldn't load errors."))
-      .finally(() => setLoading(false));
+      .then((d) => { if (active) setData(d); })
+      .catch((e: unknown) => { if (active) setError(errorText(e) || "Couldn't load errors."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [page, showResolved, subsystem, source, retry]);
 
   return (
@@ -69,6 +72,7 @@ export default function ErrorsPage() {
           </p>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
+          <RefreshButton onRefresh={() => setRetry((v) => v + 1)} />
           <select
             aria-label="Filter by source"
             value={source}

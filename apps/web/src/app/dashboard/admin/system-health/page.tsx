@@ -10,7 +10,7 @@ import RetryPanel from '@/components/ui/RetryPanel';
 
 /**
  * Two data sources, both real:
- *   - GET /admin/overview -- the pre-existing AI/publishing rows this page
+ *   - GET /admin/health/summary -- the AI/publishing rows this page
  *     always showed.
  *   - GET /admin/health -- the Health Engine's per-subsystem cards
  *     (Phase 11), read from HealthCheckResult, the same table the
@@ -19,7 +19,7 @@ import RetryPanel from '@/components/ui/RetryPanel';
  *     observed on its last scheduled run (or "Run now").
  */
 
-interface AdminOverview {
+interface HealthSummary {
   generatedAt: string;
   apiHealth: {
     aiProviderRequestsAllTime: number;
@@ -33,7 +33,6 @@ interface AdminOverview {
     failedLast7d: number;
     publishedLast7d: number;
   };
-  systemHealth: { status: 'ok' | 'degraded' };
 }
 
 interface SubsystemCard {
@@ -96,7 +95,7 @@ function Row({ label, value, tone }: { label: string; value: React.ReactNode; to
 }
 
 export default function SystemHealthPage() {
-  const [data, setData] = useState<AdminOverview | null>(null);
+  const [data, setData] = useState<HealthSummary | null>(null);
   const [health, setHealth] = useState<HealthSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -106,13 +105,17 @@ export default function SystemHealthPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
 
-  const loadHealth = () => apiFetch<HealthSnapshot>('/admin/health').then(setHealth).catch(() => setHealth(null));
+  const [healthError, setHealthError] = useState<string | null>(null);
+  const loadHealth = () =>
+    apiFetch<HealthSnapshot>('/admin/health')
+      .then((h) => { setHealth(h); setHealthError(null); })
+      .catch((e: unknown) => { setHealth(null); setHealthError(errorText(e) || 'The Health Engine results could not be loaded.'); });
 
   useEffect(() => {
     setLoading(true);
     setError(null);
     Promise.all([
-      apiFetch<AdminOverview>('/admin/overview').then(setData),
+      apiFetch<HealthSummary>('/admin/health/summary').then(setData),
       loadHealth(),
     ])
       .catch((e: unknown) => setError(errorText(e) || "Couldn't load system health."))
@@ -155,8 +158,9 @@ export default function SystemHealthPage() {
     );
   }
 
-  const degraded = data.systemHealth.status === 'degraded';
   const overallStatus = health?.overallStatus;
+  // The pill follows the Health Engine; without its results, it says so rather than "Nominal".
+  const degraded = !health || overallStatus !== 'HEALTHY' || data.apiHealth.aiKeysCurrentlyDisabled > 0;
 
   return (
     <div className="page-shell space-y-6">
@@ -196,7 +200,7 @@ export default function SystemHealthPage() {
               <CheckCircle2 className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />
             )}
             <span className="text-caption font-bold" style={{ color: 'var(--text-primary)' }}>
-              {degraded ? 'Degraded' : 'Nominal'}
+              {!health ? 'Unknown' : degraded ? 'Degraded' : 'Nominal'}
             </span>
           </div>
         </div>
@@ -216,7 +220,11 @@ export default function SystemHealthPage() {
             </Badge>
           )}
         </div>
-        {!health || health.subsystems.length === 0 ? (
+        {healthError ? (
+          <p className="text-body-sm" role="alert" style={{ color: 'var(--accent-error)' }}>
+            {healthError} <button type="button" className="underline font-semibold" onClick={() => void loadHealth()}>Try again</button>
+          </p>
+        ) : !health || health.subsystems.length === 0 ? (
           <div className="exec-card card-pad text-body-sm" style={{ color: 'var(--text-muted)' }}>
             No health-check data yet. Runs on schedule via /api/cron/health-check, or click “Run now”.
           </div>

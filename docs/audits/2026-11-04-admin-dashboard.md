@@ -217,3 +217,36 @@ The probes for F1, F2 and D2 are a local test file. They weren't added to the re
   - Make content stats group in linear time and say when it hits its cap (P4).
   - Add indexes when the tables grow (P5).
   - Wire up the existing roles (R8).
+
+## 12. Remediation (same day)
+
+Everything in sections 3–8 has been fixed, apart from what's listed under "Not changed". Each fix has a test in `tests/admin-audit-fixes.test.cjs`, and the full suite passes (486 tests).
+
+**Found while fixing:**
+- **High: the System health page crashed.** It read `systemHealth`, `apiHealth` and `posts.failedTotal` from `/admin/overview`, but that response stopped including them when the overview was rebuilt. The page now has its own endpoint, `GET /admin/health/summary`.
+- **Pricing saved decimals.** A decimal price (19.5) passed validation, then failed the integer column after the live Stripe price had already been created. Prices are now validated as whole numbers before anything is sent.
+
+| Finding | Fix |
+|---|---|
+| F1 | A price must be a whole number above 0 (form and server). The form shows what new customers will be charged. Slipped digits are capped per currency. |
+| F2 | The switch-over only happens if the old price is still the live one, so a save that loses a race is refused and told to reload. A partial unique index allows one active price per plan, currency and interval, and the Stripe call has an idempotency key. |
+| R1 | Changing a price needs the admin's own password (403 when wrong, so it never signs them out). |
+| D1 | The Overview and Operations both use a 14-day window, and show how many older failures there are. |
+| D2, D3 | MRR and the Plans panel use the amount actually charged (new-user price when set), including price changes made on the Pricing page. |
+| D4 | Workspaces without a subscription record count as Free, and the Customers "Free" filter includes them. |
+| F3, F4 | Customer search waits 300 ms after typing, ignores stale responses, and matches owner and member email or name. Plan and status filters are on the page. |
+| R2 | Suspension now holds Publish Now and Retry for every member of the workspace, not only scheduled posts. The suspend dialog lists the members who can still sign in. Other members are not signed out, because they may belong to other workspaces. |
+| R3 | Reactivating sends posts held for more than an hour back to the customer's approval queue. The dialog shows how many beforehand, and the count is recorded in the audit log. |
+| R4 | Stored error URLs keep their parameter names but replace every value. |
+| R8 | Support, Developer and Read-only roles can view every admin page but change nothing (enforced in the guard). |
+| P2 | System health no longer loads the full overview. |
+| P3 | The retired marketing section loads only when opened, makes no duplicate requests, waits for typing before searching, and shows its errors. |
+| P4 | Content stats group in linear time, and the page says when the 10,000-video cap is reached. |
+| P5 | Indexes added for the overview's counts (migration `20261104160000_admin_hardening`). |
+| P6, F6 | Every admin page has a Refresh button that bypasses the 15-second cache. Incidents, Logs and Audit log ignore out-of-order responses. |
+| F5 | The Logs status filter must be an HTTP status code (400 otherwise). |
+| Silent failures | Failures on System health, in the Plans panel and in the legacy marketing section are now shown, with a retry. |
+
+**Not changed:**
+- The Overview still runs its queries one after another (P1). This is deliberate: it avoids the deployed type-check crash. It's sub-second at today's size.
+- The Vercel plan (R7) is an account decision, not code.

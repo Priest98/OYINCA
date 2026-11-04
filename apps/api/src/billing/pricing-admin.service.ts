@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { PlanTier, BillingInterval } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StripeProviderService } from './providers/stripe-provider.service';
@@ -9,6 +9,36 @@ import type { SupportedCurrency, PlanPricing } from './plans.config';
 
 const PAID_TIERS: Exclude<PlanTier, 'FREE'>[] = [PlanTier.PRO, PlanTier.CREATOR, PlanTier.AGENCY];
 const BILLING_INTERVALS: BillingInterval[] = [BillingInterval.MONTHLY, BillingInterval.ANNUAL];
+
+/** Highest believable monthly-or-annual charge per currency, in whole units: catches a slipped digit. */
+export const MAX_CHARGE: Record<SupportedCurrency, number> = { USD: 10_000, GBP: 10_000, NGN: 10_000_000 };
+
+/**
+ * Validates an admin price edit. Amounts are whole currency units (PlanPrice
+ * stores Int). The amount actually charged is newUserAmount when set, else
+ * regularAmount, and it can never be 0: a $0 Stripe Price is valid to Stripe
+ * and would make the plan free for every new checkout.
+ */
+export function validatePriceAmounts(currency: SupportedCurrency, regularAmount: unknown, newUserAmount: unknown): { regular: number; newUser: number | null; charge: number } {
+  const whole = (v: unknown) => typeof v === 'number' && Number.isInteger(v);
+  if (!whole(regularAmount) || (regularAmount as number) <= 0) {
+    throw new BadRequestException('Enter the regular price as a whole number above 0.');
+  }
+  const regular = regularAmount as number;
+  let newUser: number | null = null;
+  if (newUserAmount !== null && newUserAmount !== undefined) {
+    if (!whole(newUserAmount) || (newUserAmount as number) <= 0) {
+      throw new BadRequestException('Enter the new-user price as a whole number above 0, or leave it blank.');
+    }
+    newUser = newUserAmount as number;
+    if (newUser > regular) throw new BadRequestException('The new-user price cannot be higher than the regular price.');
+  }
+  const charge = newUser ?? regular;
+  if (regular > MAX_CHARGE[currency]) {
+    throw new BadRequestException(`That is more than ${MAX_CHARGE[currency].toLocaleString('en-US')} ${currency}. Check for an extra digit.`);
+  }
+  return { regular, newUser, charge };
+}
 
 export interface EffectivePriceRow {
   tier: Exclude<PlanTier, 'FREE'>;
@@ -137,17 +167,11 @@ export class PricingAdminService {
     if (!SUPPORTED_CURRENCIES.includes(params.currency)) {
       throw new BadRequestException(`Unsupported currency: ${params.currency}`);
     }
-    if (!Number.isFinite(params.regularAmount) || params.regularAmount < 0) {
-      throw new BadRequestException('regularAmount must be a non-negative number.');
-    }
-    if (params.newUserAmount != null && (!Number.isFinite(params.newUserAmount) || params.newUserAmount < 0)) {
-      throw new BadRequestException('newUserAmount must be a non-negative number.');
-    }
-    if (params.newUserAmount != null && params.newUserAmount > params.regularAmount) {
-      throw new BadRequestException('newUserAmount cannot be higher than regularAmount.');
-    }
-
-    const chargeAmount = params.newUserAmount ?? params.regularAmount;
+    if (!PAID_TIERS.includes(params.tier)) throw new BadRequestException('Choose a paid plan.');
+    if (!BILLING_INTERVALS.includes(params.billingInterval)) throw new BadRequestException('Choose monthly or annual.');
+    const { regular, newUser, charge } = validatePriceAmounts(params.currency, params.regularAmount, params.newUserAmount);
+    params = { ...params, regularAmount: regular, newUserAmount: newUser };
+    const chargeAmount = charge;
 
     const previous = await this.prisma.planPrice.findFirst({
       where: { tier: params.tier, currency: params.currency, billingInterval: params.billingInterval, active: true },
@@ -156,6 +180,8 @@ export class PricingAdminService {
     // Create the real provider object FIRST, outside any DB transaction --
     // if Stripe/Paystack rejects this (bad API key, misconfigured Product,
     // network failure), nothing here should be recorded as if it succeeded.
+    // The idempotency key makes two identical, simultaneous submissions
+    // (double click, two tabs) get the same Stripe Price back, not two.
     let stripePriceId: string | null = null;
     let paystackPlanCode: string | null = null;
     if (params.currency === 'NGN') {
@@ -170,12 +196,18 @@ export class PricingAdminService {
         currency: params.currency,
         interval: params.billingInterval,
         chargeAmount,
+        idempotencyKey: `oyinca-price:${params.tier}:${params.currency}:${params.billingInterval}:${chargeAmount}:${previous?.id ?? 'static'}`,
       });
     }
 
     const created = await this.prisma.$transaction(async (tx) => {
+      // Only switch over if the price we read is still the live one. A save
+      // that lost a race finds it already replaced and stops here; the
+      // partial unique index (one active row per cell) backs this up when
+      // there was no previous row at all.
       if (previous) {
-        await tx.planPrice.update({ where: { id: previous.id }, data: { active: false } });
+        const switched = await tx.planPrice.updateMany({ where: { id: previous.id, active: true }, data: { active: false } });
+        if (!switched.count) throw new ConflictException('This price was changed by someone else a moment ago. Reload the page to see the current price.');
       }
       return tx.planPrice.create({
         data: {

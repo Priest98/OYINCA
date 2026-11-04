@@ -60,7 +60,7 @@ export class CustomersController {
       limit: parseLimit(limit),
       plan: plan as PlanTier | undefined,
       status: status as SubscriptionStatus | undefined,
-      search,
+      search: search ? search.slice(0, 100) : undefined,
     });
   }
 

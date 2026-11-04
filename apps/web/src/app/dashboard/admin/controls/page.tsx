@@ -8,7 +8,7 @@ import RetryPanel from '@/components/ui/RetryPanel';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
-import { PageHead, ReasonField, when } from '../AdminParts';
+import { PageHead, RefreshButton, ReasonField, when } from '../AdminParts';
 
 /**
  * Server-enforced switches. Each is checked where the feature runs
@@ -58,7 +58,7 @@ export default function ControlsPage() {
 
   return (
     <div className="page-shell space-y-6">
-      <PageHead title="Controls" sub="Switches enforced on the server. A change reaches every server within 30 seconds and is kept in the audit log." />
+      <PageHead title="Controls" sub="Switches enforced on the server. A change reaches every server within 30 seconds and is kept in the audit log." right={<RefreshButton onRefresh={() => setReload((v) => v + 1)} />} />
 
       <div className="space-y-3">
         {switches.map((s) => (

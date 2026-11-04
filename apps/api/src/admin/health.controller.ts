@@ -7,6 +7,7 @@ import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
 import { Throttle } from '@nestjs/throttler';
 import { HealthStatus } from '@prisma/client';
 import { getTikTokProductionStatus } from '../oauth/tiktok-production-status';
+import { PrismaService } from '../prisma/prisma.service';
 
 /**
  * Admin dashboard's "SYSTEM HEALTH" section (Phase 11). Reads
@@ -21,7 +22,38 @@ export class HealthController {
   constructor(
     private readonly healthEngine: HealthEngineService,
     private readonly auditLog: AuditLogService,
+    private readonly prisma: PrismaService,
   ) {}
+
+  /**
+   * The small set of figures the System health page shows next to the
+   * engine's cards. Its own endpoint: the page used to read these from the
+   * admin overview, whose response no longer has them (the page crashed).
+   */
+  @Get('summary')
+  async summary() {
+    const now = Date.now();
+    const since7 = new Date(now - 7 * 86_400_000);
+    const unavailable: string[] = [];
+    const keys = (await this.prisma.aiProviderKeyHealth
+      .findMany({ select: { totalRequests: true, totalErrors: true, disabledUntil: true } })
+      .catch(() => { unavailable.push('AI keys'); return []; })) as { totalRequests: number; totalErrors: number; disabledUntil: Date | null }[];
+    const connectionsExpired = await this.prisma.socialAccount.count({ where: { status: 'EXPIRED' } }).catch(() => { unavailable.push('connections'); return 0; });
+    const failedLast7d = await this.prisma.post.count({ where: { status: 'FAILED', updatedAt: { gte: since7 } } });
+    const failedTotal = await this.prisma.post.count({ where: { status: 'FAILED' } });
+    const publishedLast7d = await this.prisma.post.count({ where: { status: 'PUBLISHED', publishedAt: { gte: since7 } } });
+    return {
+      generatedAt: new Date(now),
+      apiHealth: {
+        aiProviderRequestsAllTime: keys.reduce((n, k) => n + k.totalRequests, 0),
+        aiProviderErrorsAllTime: keys.reduce((n, k) => n + k.totalErrors, 0),
+        aiKeysCurrentlyDisabled: keys.filter((k) => k.disabledUntil && k.disabledUntil.getTime() > now).length,
+        connectionsExpired,
+        unavailable,
+      },
+      posts: { failedTotal, failedLast7d, publishedLast7d },
+    };
+  }
 
   @Get()
   async getSnapshot() {

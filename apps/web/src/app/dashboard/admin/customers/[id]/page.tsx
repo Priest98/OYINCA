@@ -16,6 +16,7 @@ interface CustomerDetail {
   name: string;
   slug: string;
   createdAt: string;
+  held?: { waiting: number; late: number };
   owner: { id: string; email: string; fullName: string | null; lastLogin: string | null; createdAt: string; suspendedAt?: string | null; suspendedReason?: string | null } | null;
   subscription: {
     plan: 'FREE' | 'PRO' | 'CREATOR' | 'AGENCY';
@@ -108,6 +109,7 @@ function AccountActions({ data, onDone }: { data: CustomerDetail; onDone: () => 
   const [minDate] = useState(() => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
   const suspended = !!data.owner?.suspendedAt;
   const billed = !!data.subscription?.provider;
+  const otherMembers = data.members.filter((m) => m.userId !== data.owner?.id);
 
   const open = (k: ActionKind) => { setKind(k); setReason(''); setErr(null); setPlan(data.subscription?.plan || 'FREE'); setUntil(''); };
   const submit = async () => {
@@ -132,7 +134,7 @@ function AccountActions({ data, onDone }: { data: CustomerDetail; onDone: () => 
       <h2 className="text-overline" style={{ color: 'var(--text-muted)' }}>Account actions</h2>
       {suspended && (
         <p className="text-body-sm" role="status" style={{ color: 'var(--accent-warning)' }}>
-          Suspended {new Date(data.owner!.suspendedAt!).toLocaleString()}{data.owner?.suspendedReason ? `: ${data.owner.suspendedReason}` : ''}. Sign-in is refused and scheduled posts are held.
+          Suspended {new Date(data.owner!.suspendedAt!).toLocaleString()}{data.owner?.suspendedReason ? `: ${data.owner.suspendedReason}` : ''}. The owner can&rsquo;t sign in and nothing from this workspace is posted{data.held?.waiting ? ` (${data.held.waiting} scheduled post${data.held.waiting === 1 ? '' : 's'} waiting)` : ''}.
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -185,12 +187,20 @@ function AccountActions({ data, onDone }: { data: CustomerDetail; onDone: () => 
             </>
           )}
           {kind === 'suspend' && (
-            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-              {data.owner?.email} is signed out everywhere and can&rsquo;t sign in. Scheduled posts wait. Nothing is deleted, and reactivating restores everything.
-            </p>
+            <div className="space-y-2 text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+              <p>{data.owner?.email} is signed out everywhere and can&rsquo;t sign in. Nothing from this workspace is posted: scheduled posts wait, and Publish Now is refused for every member. Nothing is deleted.</p>
+              {otherMembers.length > 0 && (
+                <p>
+                  {otherMembers.length} other member{otherMembers.length === 1 ? '' : 's'} ({otherMembers.slice(0, 3).map((m) => m.user.email).join(', ')}{otherMembers.length > 3 ? '…' : ''}) can still sign in, because they may belong to other workspaces too, but can&rsquo;t post from this one.
+                </p>
+              )}
+            </div>
           )}
           {kind === 'reactivate' && (
-            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>They can sign in again, and held posts go out at their next scheduled check.</p>
+            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+              They can sign in again. Held posts that are still on time go out as scheduled.
+              {data.held?.late ? ` ${data.held.late} post${data.held.late === 1 ? ' is' : 's are'} more than an hour late and will go back to their approval queue, so they choose when ${data.held.late === 1 ? 'it posts' : 'they post'}.` : ''}
+            </p>
           )}
           <ReasonField id="action-reason" value={reason} onChange={setReason} />
           {err && <p className="text-body-sm" role="alert" style={{ color: 'var(--accent-error)' }}>{err}</p>}

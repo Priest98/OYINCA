@@ -205,6 +205,14 @@ export class PublishingService {
     return rows.map((r) => r.id);
   }
 
+  private async workspaceSuspended(brandId: string): Promise<boolean> {
+    const brand = (await (this.prisma as any).brand?.findUnique?.({ where: { id: brandId }, select: { organization: { select: { ownerId: true } } } }).catch(() => null)) as { organization: { ownerId: string } } | null | undefined;
+    const ownerId = brand?.organization?.ownerId;
+    if (!ownerId) return false;
+    const owner = (await this.prisma.user.findUnique({ where: { id: ownerId }, select: { suspendedAt: true } }).catch(() => null)) as { suspendedAt: Date | null } | null;
+    return !!owner?.suspendedAt;
+  }
+
   /** The PUBLISHING emergency stop. Off: nothing is sent and nothing is failed. */
   private async publishingOn(): Promise<boolean> {
     return this.featureFlags ? this.featureFlags.isEnabled('PUBLISHING') : true;
@@ -687,6 +695,14 @@ export class PublishingService {
     if (!target) {
       this.logger.warn(`PostTarget ${postTargetId} no longer exists — skipping.`);
       return;
+    }
+
+    // A suspended workspace sends nothing, whichever member asks (Publish Now
+    // and Retry come here directly, not through the due-post sweep that
+    // already skips suspended owners). Nothing is claimed or failed: the post
+    // keeps its state and goes out normally after reactivation.
+    if (await this.workspaceSuspended(target.post.brandId)) {
+      throw new Error('This workspace is suspended, so nothing is posted. Contact support@oyinca.com.');
     }
 
     // ---- Idempotency: atomically CLAIM this target before publishing ----

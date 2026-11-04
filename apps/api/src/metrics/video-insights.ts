@@ -266,7 +266,7 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
   const byMonth = new Map<string, number[]>();
   for (const r of settled) {
     const m = local(r.postedAt!).month;
-    byMonth.set(m, [...(byMonth.get(m) ?? []), r.views]);
+    { const list = byMonth.get(m); if (list) list.push(r.views); else byMonth.set(m, [r.views]); }
   }
   base.trend = [...byMonth.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(-12)
     .map(([month, views]) => ({ month, videos: views.length, medianViews: median(views) }));

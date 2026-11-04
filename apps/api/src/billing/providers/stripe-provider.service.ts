@@ -168,13 +168,18 @@ export class StripeProviderService implements PaymentProvider {
     currency: SupportedCurrency;
     interval: BillingInterval;
     chargeAmount: number;
+    /** Same key within 24 h returns the same Price instead of creating another. */
+    idempotencyKey?: string;
   }): Promise<string> {
-    const price = await this.client().prices.create({
-      product: this.productIdForPlan(params.plan),
-      currency: params.currency.toLowerCase(),
-      unit_amount: Math.round(params.chargeAmount * 100),
-      recurring: { interval: params.interval === BillingInterval.ANNUAL ? 'year' : 'month' },
-    });
+    const price = await this.client().prices.create(
+      {
+        product: this.productIdForPlan(params.plan),
+        currency: params.currency.toLowerCase(),
+        unit_amount: Math.round(params.chargeAmount * 100),
+        recurring: { interval: params.interval === BillingInterval.ANNUAL ? 'year' : 'month' },
+      },
+      params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : undefined,
+    );
     return price.id;
   }
 

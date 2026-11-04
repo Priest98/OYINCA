@@ -1,6 +1,8 @@
 "use client";
 
 import React from 'react';
+import { RefreshCw } from 'lucide-react';
+import { invalidateApiCache } from '@/lib/api';
 
 /** Small shared pieces for the internal admin pages. No generics: the deployed type check is sensitive to them. */
 
@@ -107,5 +109,22 @@ export function ReasonField({ id, value, onChange, placeholder }: { id: string; 
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
+  );
+}
+
+/**
+ * Reloads a page's data from the server. Clears the 15-second read cache
+ * first, so a refresh never shows the figures it already had.
+ */
+export function RefreshButton({ onRefresh, busy }: { onRefresh: () => void; busy?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => { invalidateApiCache(); onRefresh(); }}
+      disabled={busy}
+      className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)] text-caption font-semibold disabled:opacity-60"
+    >
+      <RefreshCw className={`w-4 h-4 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" /> Refresh
+    </button>
   );
 }

@@ -7,6 +7,8 @@ import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
 import { Throttle } from '@nestjs/throttler';
 import { PricingAdminService } from './pricing-admin.service';
 import type { SupportedCurrency } from './plans.config';
+import { PrismaService } from '../prisma/prisma.service';
+import { requireCurrentPassword } from '../admin/step-up';
 
 /**
  * Oyinca's own internal pricing console -- not a customer-facing page, same
@@ -18,7 +20,7 @@ import type { SupportedCurrency } from './plans.config';
 @UseGuards(JwtAuthGuard, PlatformAdminGuard)
 @Controller('admin/pricing')
 export class PricingAdminController {
-  constructor(private readonly pricingAdminService: PricingAdminService) {}
+  constructor(private readonly pricingAdminService: PricingAdminService, private readonly prisma: PrismaService) {}
 
   @Get()
   async list() {
@@ -34,9 +36,11 @@ export class PricingAdminController {
     @Body('billingInterval') billingInterval: BillingInterval,
     @Body('regularAmount') regularAmount: number,
     @Body('newUserAmount') newUserAmount: number | null,
+    @Body('password') password: unknown,
     @Req() req: Request,
   ) {
     const user = (req as any).user;
+    await requireCurrentPassword(this.prisma, user.id, password);
     return this.pricingAdminService.setPrice({
       tier,
       currency,

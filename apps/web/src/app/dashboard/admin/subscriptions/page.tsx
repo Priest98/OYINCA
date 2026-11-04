@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import RetryPanel from '@/components/ui/RetryPanel';
 import Badge from '@/components/ui/Badge';
-import { Empty, money, PageHead, Section, Stat, when } from '../AdminParts';
+import { Empty, money, PageHead, RefreshButton, Section, Stat, when } from '../AdminParts';
 
 /**
  * Subscriptions as they are: who pays (a payment provider manages it), who
@@ -22,6 +22,7 @@ interface Subs {
   subscriptions: { organizationId: string; customer: string | null; ownerEmail: string | null; plan: string; status: string; provider: string | null; interval: string; currency: string; class: RevenueClass; endsAt: string | null; cancelAtPeriodEnd: boolean; updatedAt: string }[];
   payments: { provider: string; type: string; processedAt: string; outcome: 'succeeded' | 'failed' }[];
   billingEventsEverReceived: number;
+  workspacesWithoutRecord: number;
 }
 type Plan = {
   tier: string; displayName: string; maxBrands: number; maxSocialAccountsPerBrand: number; maxTeamMembers: number; maxMonthlyPosts: number;
@@ -34,7 +35,8 @@ const CLASS_VARIANT: Record<RevenueClass, 'success' | 'purple' | 'neutral' | 'wa
 const limit = (n: number) => (n < 0 ? 'Unlimited' : n.toLocaleString());
 const gb = (bytes: number) => (bytes < 0 ? 'Unlimited' : `${Math.round(bytes / 1024 ** 3)} GB`);
 const PLAN_ROWS: { label: string; value: (p: Plan) => string }[] = [
-  { label: 'List price (USD / month)', value: (p) => (p.prices.USD?.regularMonthly ? `$${p.prices.USD.regularMonthly}` : 'Free') },
+  { label: 'Charged (USD / month)', value: (p) => { const v = p.prices.USD?.newUserMonthly ?? p.prices.USD?.regularMonthly; return v ? `$${v}` : 'Free'; } },
+  { label: 'Regular "was" price (USD / month)', value: (p) => (p.prices.USD?.regularMonthly ? `$${p.prices.USD.regularMonthly}` : '—') },
   { label: 'Posts per month', value: (p) => limit(p.maxMonthlyPosts) },
   { label: 'AI generations per month', value: (p) => limit(p.maxMonthlyAiGenerations) },
   { label: 'Brands', value: (p) => limit(p.maxBrands) },
@@ -50,13 +52,15 @@ export default function SubscriptionsPage() {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [plansError, setPlansError] = useState<string | null>(null);
 
   useEffect(() => {
     setError(null);
     apiFetch<Subs>('/admin/subscriptions')
       .then(setData)
       .catch((e: unknown) => setError(errorText(e) || "Couldn't load subscriptions."));
-    apiFetch<{ plans: Plan[] }>('/admin/plans').then((d) => setPlans(d.plans)).catch(() => setPlans([]));
+    setPlansError(null);
+    apiFetch<{ plans: Plan[] }>('/admin/plans').then((d) => setPlans(d.plans)).catch((e: unknown) => { setPlans([]); setPlansError(errorText(e) || 'Plan limits could not be loaded.'); });
   }, [reload]);
 
   if (error) return <RetryPanel message={error} onRetry={() => setReload((v) => v + 1)} label="Retry subscriptions" />;
@@ -67,18 +71,24 @@ export default function SubscriptionsPage() {
 
   return (
     <div className="page-shell space-y-8">
-      <PageHead title="Subscriptions" sub="Paying means a payment provider manages the subscription. Complimentary plans were granted and are never counted as revenue." />
+      <PageHead title="Subscriptions" sub="Paying means a payment provider manages the subscription. Complimentary plans were granted and are never counted as revenue." right={<RefreshButton onRefresh={() => setReload((v) => v + 1)} />} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="Paying" value={c.paid} sub={data.summary.pastDue ? `${data.summary.pastDue} past due` : undefined} tone={data.summary.pastDue ? 'warn' : undefined} />
         <Stat label="Card trials" value={c.trial} />
         <Stat label="Complimentary" value={c.complimentary} />
         {mrr.length ? (
-          mrr.map(([cur, v]) => <Stat key={cur} label={`MRR (${cur})`} value={money(v, cur)} sub="list price" />)
+          mrr.map(([cur, v]) => <Stat key={cur} label={`MRR (${cur})`} value={money(v, cur)} sub="charged price" />)
         ) : (
           <Stat label="MRR" value="None yet" sub="No provider-billed subscriptions" />
         )}
       </div>
+
+      {data.workspacesWithoutRecord > 0 && (
+        <p className="text-caption" style={{ color: 'var(--text-muted)' }}>
+          {data.workspacesWithoutRecord} workspace{data.workspacesWithoutRecord === 1 ? ' has' : 's have'} no subscription record yet and count{data.workspacesWithoutRecord === 1 ? 's' : ''} as Free ({c.free} Free in total). The record is created the first time {data.workspacesWithoutRecord === 1 ? 'it uses' : 'they use'} a limited feature.
+        </p>
+      )}
 
       <Section title="Payments">
         {data.billingEventsEverReceived === 0 ? (
@@ -130,11 +140,11 @@ export default function SubscriptionsPage() {
         )}
       </Section>
 
-      <Section title="Plan limits" note="Read only. These are what entitlements enforce (plans.config). Live checkout prices are set on the Pricing page.">
+      <Section title="Plan limits" note="Read only. Limits are what entitlements enforce (plans.config). Prices include changes made on the Pricing page.">
         {!plans ? (
           <SkeletonListRows count={2} />
         ) : plans.length === 0 ? (
-          <Empty>Plan limits are not available.</Empty>
+          <Empty>{plansError || 'Plan limits are not available.'}</Empty>
         ) : (
           <div className="exec-card card-pad overflow-x-auto">
             <table className="w-full text-body-sm min-w-[640px]">

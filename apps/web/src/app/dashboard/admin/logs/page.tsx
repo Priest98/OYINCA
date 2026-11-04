@@ -1,6 +1,7 @@
 "use client";
 
 import { errorText } from '@/lib/errors';
+import { RefreshButton } from '../AdminParts';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
@@ -36,20 +37,25 @@ export default function LogsPage() {
     setLoading(true);
     setError(null);
     const qs = new URLSearchParams({ page: String(page), limit: '50' });
+    let active = true;
     apiFetch<LogsResponse>(`/admin/logs?${qs.toString()}`)
-      .then(setData)
-      .catch((e: unknown) => setError(errorText(e) || "Couldn't load logs."))
-      .finally(() => setLoading(false));
+      .then((d) => { if (active) setData(d); })
+      .catch((e: unknown) => { if (active) setError(errorText(e) || "Couldn't load logs."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [page, retry]);
 
   return (
     <div className="page-shell space-y-6">
-      <div>
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
         <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Logs</h1>
         <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
           Real captured-exception events, flat and ungrouped. Not a general request log: Oyinca doesn’t
           have a unified application logger beyond this yet, so this is scoped to real errors only.
         </p>
+      </div>
+        <RefreshButton onRefresh={() => setRetry((v) => v + 1)} />
       </div>
 
       {loading ? (

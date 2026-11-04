@@ -1,6 +1,7 @@
 "use client";
 
 import { errorText } from '@/lib/errors';
+import { RefreshButton } from '../AdminParts';
 import { LoadingStatus, SkeletonListRows } from '@/components/ui/Skeleton';
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
@@ -36,19 +37,24 @@ export default function AuditLogPage() {
     setLoading(true);
     setError(null);
     const qs = new URLSearchParams({ page: String(page), limit: '50' });
+    let active = true;
     apiFetch<AuditLogResponse>(`/admin/audit-log?${qs.toString()}`)
-      .then(setData)
-      .catch((e: unknown) => setError(errorText(e) || "Couldn't load the audit log."))
-      .finally(() => setLoading(false));
+      .then((d) => { if (active) setData(d); })
+      .catch((e: unknown) => { if (active) setError(errorText(e) || "Couldn't load the audit log."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [page, retry]);
 
   return (
     <div className="page-shell space-y-6">
-      <div>
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
         <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Audit log</h1>
         <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
           Every privileged action taken through the Admin dashboard: who, what, when, from where.
         </p>
+      </div>
+        <RefreshButton onRefresh={() => setRetry((v) => v + 1)} />
       </div>
 
       {loading ? (

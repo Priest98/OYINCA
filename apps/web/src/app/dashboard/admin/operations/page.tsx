@@ -8,7 +8,7 @@ import { apiFetch } from '@/lib/api';
 import RetryPanel from '@/components/ui/RetryPanel';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import { ago, Empty, PageHead, Section, Stat, usd, when } from '../AdminParts';
+import { ago, Empty, PageHead, RefreshButton, Section, Stat, usd, when } from '../AdminParts';
 
 /**
  * Publishing & AI operations. Read-only except one safe action: re-running
@@ -27,6 +27,9 @@ interface Ops {
     byProvider: Bucket[]; byModel: Bucket[]; byKey: Bucket[]; byOperation: Bucket[]; byBrand: (Bucket & { brand: BrandRef })[];
     errors: { category: string; count: number }[]; trackedSince: string | null; pricesAsOf: string;
   };
+  failedPostsWindowDays: number;
+  failedPostsTotal: number;
+  failedPostsOlder: number;
   failedPosts: { id: string; brand: BrandRef; caption: string; scheduledAt: string | null; failedAt: string; targets: { platform: string; status: string; attempts: number; lastError: string | null }[] }[];
   failedUploads: { id: string; brand: BrandRef; filename: string; error: string | null; attempts: number; nextAutomaticAttemptAt: string | null; updatedAt: string; canRetry: boolean }[];
   stuckUploads: { id: string; brand: BrandRef; filename: string; stage: string; attempts: number; since: string; canRetry: boolean }[];
@@ -114,8 +117,10 @@ export default function OperationsPage() {
     <div className="page-shell space-y-8">
       <PageHead
         title="Publishing & AI operations"
-        sub={`Updated ${new Date(data.generatedAt).toLocaleString()}. Failures list the last 14 days.`}
+        sub={`Updated ${new Date(data.generatedAt).toLocaleString()}. Failures list the last ${data.failedPostsWindowDays} days.`}
         right={
+          <div className="flex gap-1.5 flex-wrap items-center">
+          <RefreshButton onRefresh={() => setReload((v) => v + 1)} />
           <div className="flex gap-1.5" role="radiogroup" aria-label="Period">
             {([7, 30] as const).map((d) => (
               <button
@@ -134,6 +139,7 @@ export default function OperationsPage() {
                 {d} days
               </button>
             ))}
+          </div>
           </div>
         }
       />
@@ -191,7 +197,7 @@ export default function OperationsPage() {
         )}
       </Section>
 
-      <Section title={`Failed posts (${data.failedPosts.length})`} note="Posts are never re-sent from here. The customer retries from their approval queue, which checks whether TikTok already received it.">
+      <Section title={`Failed posts, last ${data.failedPostsWindowDays} days (${data.failedPostsTotal})`} note={`Posts are never re-sent from here. The customer retries from their approval queue, which checks whether TikTok already received it.${data.failedPostsTotal > data.failedPosts.length ? ` Showing the latest ${data.failedPosts.length}.` : ''}${data.failedPostsOlder ? ` ${data.failedPostsOlder} older failed post${data.failedPostsOlder === 1 ? '' : 's'} are on each customer's page.` : ''}`}>
         {data.failedPosts.length === 0 ? (
           <Empty>No failed posts in the last 14 days.</Empty>
         ) : (

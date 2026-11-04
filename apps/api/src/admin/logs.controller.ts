@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlatformAdminGuard } from '../auth/platform-admin.guard';
 import { ErrorsService } from './errors.service';
@@ -25,12 +25,17 @@ export class LogsController {
     @Query('httpStatus') httpStatus?: string,
     @Query('groupId') groupId?: string,
   ) {
+    let status: number | undefined;
+    if (httpStatus !== undefined && httpStatus !== '') {
+      status = Number(httpStatus);
+      if (!Number.isInteger(status) || status < 100 || status > 599) throw new BadRequestException('httpStatus must be an HTTP status code (100-599).');
+    }
     return this.errorsService.listEvents({
       page: parsePage(page),
       limit: parseLimit(limit),
-      service,
-      httpStatus: httpStatus ? parseInt(httpStatus, 10) : undefined,
-      groupId,
+      service: service ? service.slice(0, 100) : undefined,
+      httpStatus: status,
+      groupId: groupId ? groupId.slice(0, 64) : undefined,
     });
   }
 }

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { RefreshButton } from '../AdminParts';
 import { apiFetch } from '@/lib/api';
 import { errorText } from '@/lib/errors';
 import RetryPanel from '@/components/ui/RetryPanel';
@@ -23,7 +24,7 @@ type Bucket = { key: string; label: string; count: number; medianViews: number; 
 type Factor = { key: string; label: string; buckets: Bucket[]; best: Bucket | null; worst: Bucket | null };
 type Data = {
   scope: VideoScope; oyincaEffect: { accountsCompared: number; medianChange: number | null };
-  connectedAccounts: number; lastSyncedAt: string | null;
+  connectedAccounts: number; lastSyncedAt: string | null; capped?: boolean; cap?: number;
   totals: { accounts: number; videos: number; views: number; likes: number; comments: number; shares: number; engagementRate: number; viaOyinca: number };
   oyincaVsOther: { viaOyinca: { videos: number; index: number | null }; other: { videos: number; index: number | null } };
   patterns: { hasEnoughData: boolean; analysedCount: number; minRequired: number; timeZone: string; factors: Factor[]; findings: string[]; trend: { month: string; videos: number; medianViews: number }[] };
@@ -118,10 +119,10 @@ export default function AdminContentPage() {
         <div>
           <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>Content stats across all users</h2>
           <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Every TikTok video Oyinca has pulled from connected accounts, including posts made before Oyinca. Numbers update with the daily sync{data.lastSyncedAt ? `; last update ${new Date(data.lastSyncedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.
+            Every TikTok video Oyinca has pulled from connected accounts, including posts made before Oyinca. Numbers update with the daily sync{data.lastSyncedAt ? `; last update ${new Date(data.lastSyncedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.{data.capped ? ` Based on the newest ${(data.cap ?? 0).toLocaleString('en-US')} videos; older ones aren’t included.` : ''}
           </p>
         </div>
-        <button type="button" onClick={() => void load()} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)]"><RefreshCw className="w-4 h-4" /> Refresh</button>
+        <RefreshButton onRefresh={() => void load()} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3">

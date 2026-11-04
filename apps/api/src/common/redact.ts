@@ -73,3 +73,20 @@ export function redactSecrets(value: unknown, depth = 0): unknown {
     return '[REDACTION_FAILED]';
   }
 }
+
+/**
+ * A request URL safe to store: the path as-is, every query value replaced
+ * (OAuth callbacks carry one-time codes and state in the query string; the
+ * parameter names stay so the endpoint is still recognisable).
+ */
+export function redactUrl(url: string | undefined | null): string | undefined {
+  if (!url) return undefined;
+  const q = url.indexOf('?');
+  if (q < 0) return redactString(url);
+  const path = url.slice(0, q);
+  const params = url.slice(q + 1).split('&').filter(Boolean).map((pair) => {
+    const name = pair.split('=')[0];
+    return `${name}=${REDACTED}`;
+  });
+  return `${redactString(path)}?${params.join('&')}`;
+}

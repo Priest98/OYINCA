@@ -29,9 +29,10 @@ export function accountHandle(metadata: string | null | undefined): string | nul
 export function buildAdminContentInsights(allRows: AdminVideoRow[], timeZone = 'Africa/Lagos', now = Date.now(), scope: VideoScope = 'all') {
   const rows = scopeVideos(allRows, scope);
   const byAccount = new Map<string, AdminVideoRow[]>();
-  for (const r of rows) byAccount.set(r.socialAccountId, [...(byAccount.get(r.socialAccountId) ?? []), r]);
+  // push, not spread: copying the array per row made grouping quadratic.
+  for (const r of rows) { const list = byAccount.get(r.socialAccountId); if (list) list.push(r); else byAccount.set(r.socialAccountId, [r]); }
   const fullByAccount = new Map<string, AdminVideoRow[]>();
-  for (const r of allRows) fullByAccount.set(r.socialAccountId, [...(fullByAccount.get(r.socialAccountId) ?? []), r]);
+  for (const r of allRows) { const list = fullByAccount.get(r.socialAccountId); if (list) list.push(r); else fullByAccount.set(r.socialAccountId, [r]); }
 
   const engagement = (v: { views: number; likes: number; comments: number; shares: number }[]) => {
     const views = v.reduce((s, x) => s + x.views, 0);

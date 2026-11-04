@@ -3,12 +3,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MediaService } from '../media/media.service';
 import { AuditLogService } from '../admin/audit-log.service';
 import { callCostUsd, modelPrices, PRICES_AS_OF } from '../admin/ai-pricing';
-import { STUCK_PROCESSING_MS } from '../admin/admin.service';
-import { classifySubscription, summarizeRevenue, SubscriptionRow, classifyPaymentEvent } from '../admin/revenue';
-import { PLAN_CONFIG, PLAN_PRICING } from '../billing/plans.config';
+import { FAILED_POST_WINDOW_DAYS, STUCK_PROCESSING_MS } from '../admin/admin.service';
+import { classifySubscription, summarizeRevenue, SubscriptionRow, classifyPaymentEvent, mergePriceCatalogue, PriceOverride } from '../admin/revenue';
+import { PLAN_CONFIG } from '../billing/plans.config';
 
 const DAY = 86_400_000;
-const LIST_DAYS = 14;
+const LIST_DAYS = FAILED_POST_WINDOW_DAYS;
 const LIST_LIMIT = 50;
 
 type AiRow = { provider: string; model: string | null; keyLabel: string | null; operation: string; ok: boolean; errorCategory: string | null; inputTokens: number | null; outputTokens: number | null; durationMs: number; brandId: string | null };
@@ -107,6 +107,8 @@ export class OperationsService {
       take: LIST_LIMIT,
       select: { id: true, brandId: true, caption: true, scheduledAt: true, updatedAt: true, targets: { select: { id: true, platform: true, status: true } } },
     })) as unknown as { id: string; brandId: string; caption: string | null; scheduledAt: Date | null; updatedAt: Date; targets: { id: string; platform: string; status: string }[] }[];
+    const failedPostsTotal = await this.prisma.post.count({ where: { status: 'FAILED', updatedAt: { gte: listSince } } });
+    const failedPostsOlder = await this.prisma.post.count({ where: { status: 'FAILED', updatedAt: { lt: listSince } } });
     const targetIds = failedPosts.flatMap((p) => p.targets.map((t) => t.id));
     const logs = targetIds.length
       ? ((await this.prisma.publishingLog.findMany({
@@ -183,6 +185,9 @@ export class OperationsService {
         pricesAsOf: PRICES_AS_OF,
         prices: modelPrices(),
       },
+      failedPostsWindowDays: LIST_DAYS,
+      failedPostsTotal,
+      failedPostsOlder,
       failedPosts: failedPosts.map((p) => ({
         id: p.id,
         brand: brandOf(p.brandId),
@@ -268,7 +273,9 @@ export class OperationsService {
     const subs = (await this.prisma.subscription.findMany({
       select: { organizationId: true, plan: true, status: true, provider: true, currency: true, billingInterval: true, currentPeriodEnd: true, cancelAtPeriodEnd: true, createdAt: true, updatedAt: true },
     })) as unknown as (SubscriptionRow & { organizationId: string; cancelAtPeriodEnd: boolean; createdAt: Date; updatedAt: Date })[];
-    const summary = summarizeRevenue(subs, now);
+    const overrides = await this.priceOverrides();
+    const orgCount = await this.prisma.organization.count();
+    const summary = summarizeRevenue(subs, now, mergePriceCatalogue(overrides), Math.max(0, orgCount - subs.length));
     const nonFree = subs.filter((s) => classifySubscription(s, now) !== 'free' || s.plan !== 'FREE');
     const orgIds = nonFree.map((s) => s.organizationId);
     const orgs = orgIds.length
@@ -315,14 +322,23 @@ export class OperationsService {
         .sort((a, b) => a.class.localeCompare(b.class) || String(a.customer).localeCompare(String(b.customer))),
       payments,
       billingEventsEverReceived: totalEvents,
+      workspacesWithoutRecord: Math.max(0, orgCount - subs.length),
     };
   }
 
-  /** Read-only plan limits and list prices, straight from plans.config (what entitlements enforce). */
-  getPlans() {
+  private async priceOverrides(): Promise<PriceOverride[]> {
+    return (await this.prisma.planPrice.findMany({
+      where: { active: true },
+      select: { tier: true, currency: true, billingInterval: true, regularAmount: true, newUserAmount: true },
+    })) as unknown as PriceOverride[];
+  }
+
+  /** Read-only plan limits (what entitlements enforce) and current prices, including admin price changes. */
+  async getPlans() {
+    const catalogue = mergePriceCatalogue(await this.priceOverrides());
     return (Object.keys(PLAN_CONFIG) as (keyof typeof PLAN_CONFIG)[]).map((tier) => ({
       ...PLAN_CONFIG[tier],
-      prices: PLAN_PRICING[tier],
+      prices: catalogue[tier],
     }));
   }
 }

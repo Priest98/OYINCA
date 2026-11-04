@@ -1,12 +1,14 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
-import { classifyPaymentEvent, SubscriptionRow, summarizeRevenue } from './revenue';
+import { classifyPaymentEvent, mergePriceCatalogue, PriceOverride, SubscriptionRow, summarizeRevenue } from './revenue';
 import { callCostUsd, PRICES_AS_OF } from './ai-pricing';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** An upload in PROCESSING longer than this is stuck (the pipeline's own deadline is far shorter). */
 export const STUCK_PROCESSING_MS = 15 * 60 * 1000;
+/** Failed posts are listed (Operations) and counted (Overview) over the same window. */
+export const FAILED_POST_WINDOW_DAYS = 14;
 
 type Window = { from: Date; to: Date };
 type CountPair = { thisWeek: number; lastWeek: number };
@@ -72,7 +74,11 @@ export class AdminService {
     const subs = (await this.prisma.subscription.findMany({
       select: { plan: true, status: true, provider: true, currency: true, billingInterval: true, currentPeriodEnd: true },
     })) as unknown as SubscriptionRow[];
-    const revenue = summarizeRevenue(subs, nowMs);
+    const overrides = (await this.prisma.planPrice.findMany({
+      where: { active: true },
+      select: { tier: true, currency: true, billingInterval: true, regularAmount: true, newUserAmount: true },
+    })) as unknown as PriceOverride[];
+    const revenue = summarizeRevenue(subs, nowMs, mergePriceCatalogue(overrides), Math.max(0, totalOrganizations - subs.length));
     const events = (await this.prisma.billingWebhookEvent.findMany({
       where: { processedAt: { gte: new Date(nowMs - 30 * DAY) } },
       select: { type: true },
@@ -90,7 +96,9 @@ export class AdminService {
     const postsCreated = await this.pair((w) => this.prisma.post.count({ where: { createdAt: { gte: w.from, lt: w.to } } }), nowMs);
     const postsPublished = await this.pair((w) => this.prisma.post.count({ where: { status: 'PUBLISHED', publishedAt: { gte: w.from, lt: w.to } } }), nowMs);
     const publishFailures = await this.pair((w) => this.prisma.publishingLog.count({ where: { status: 'FAILED', createdAt: { gte: w.from, lt: w.to } } }), nowMs);
-    const postsFailedNow = await this.prisma.post.count({ where: { status: 'FAILED' } });
+    const failedSince = new Date(nowMs - FAILED_POST_WINDOW_DAYS * DAY);
+    const postsFailedNow = await this.prisma.post.count({ where: { status: 'FAILED', updatedAt: { gte: failedSince } } });
+    const postsFailedOlder = await this.prisma.post.count({ where: { status: 'FAILED', updatedAt: { lt: failedSince } } });
     const uploads = await this.pair((w) => this.prisma.mediaAsset.count({ where: { createdAt: { gte: w.from, lt: w.to } } }), nowMs);
     // Upload failures only: an asset whose post was rejected is also marked FAILED but has nothing to fix.
     const uploadsFailed7d = await this.prisma.mediaAsset.count({ where: { status: 'FAILED', linkedPostId: null, updatedAt: { gte: thisWeek.from } } });
@@ -134,7 +142,7 @@ export class AdminService {
       definitions: {
         week: 'This week is the last 7 days; last week is the 7 days before.',
         activeUser: 'Signed in or uploaded media in the period.',
-        mrr: 'List price of active subscriptions managed by a payment provider (annual ÷ 12), per currency. Complimentary and trial plans are excluded. Not a collected total.',
+        mrr: 'Current charged price (new-user price when set, including admin price changes) of active subscriptions managed by a payment provider (annual ÷ 12), per currency. Complimentary and trial plans are excluded. A customer who started on an older price may pay a different amount. Not a collected total.',
         aiCost: `Estimated from tokens reported by each provider and list prices (${PRICES_AS_OF}).`,
       },
       users: { total: totalUsers, active7d: active7, active30d: active30, newUsers, suspended, organizations: totalOrganizations },
@@ -149,7 +157,7 @@ export class AdminService {
           eventsEverReceived: totalBillingEvents,
         },
       },
-      posts: { created: postsCreated, published: postsPublished, failedAttempts: publishFailures, failedNow: postsFailedNow },
+      posts: { created: postsCreated, published: postsPublished, failedAttempts: publishFailures, failedNow: postsFailedNow, failedOlder: postsFailedOlder, failedWindowDays: FAILED_POST_WINDOW_DAYS },
       uploads: { created: uploads, failed7d: uploadsFailed7d, stuck: uploadsStuck },
       ai: {
         calls7d: aiRows.length,

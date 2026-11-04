@@ -27,19 +27,35 @@ export class CustomersService {
   async list(params: { page: number; limit: number; plan?: PlanTier; status?: SubscriptionStatus; search?: string }) {
     const { page, limit, plan, status, search } = params;
 
-    const where = {
-      ...(search
-        ? { OR: [{ name: { contains: search, mode: 'insensitive' as const } }, { slug: { contains: search, mode: 'insensitive' as const } }] }
-        : {}),
-      ...(plan || status
-        ? {
-            subscription: {
-              ...(plan ? { plan } : {}),
-              ...(status ? { status } : {}),
-            },
-          }
-        : {}),
-    };
+    // Search matches the workspace name or slug, or the email or name of
+    // its owner or any member (admins usually start from an email).
+    const term = search?.trim();
+    let matchingUserIds: string[] = [];
+    if (term) {
+      const users = (await this.prisma.user.findMany({
+        where: { OR: [{ email: { contains: term, mode: 'insensitive' } }, { fullName: { contains: term, mode: 'insensitive' } }] },
+        select: { id: true },
+        take: 200,
+      })) as { id: string }[];
+      matchingUserIds = users.map((u) => u.id);
+    }
+    const and: Prisma.OrganizationWhereInput[] = [];
+    if (term) {
+      and.push({
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { slug: { contains: term, mode: 'insensitive' } },
+          ...(matchingUserIds.length ? [{ ownerId: { in: matchingUserIds } }, { members: { some: { userId: { in: matchingUserIds } } } }] : []),
+        ],
+      });
+    }
+    if (plan || status) {
+      const filter: Prisma.OrganizationWhereInput = { subscription: { is: { ...(plan ? { plan } : {}), ...(status ? { status } : {}) } } };
+      // A workspace with no subscription record yet is on Free (Active).
+      const includesMissing = (!plan || plan === PlanTier.FREE) && (!status || status === SubscriptionStatus.ACTIVE);
+      and.push(includesMissing ? { OR: [filter, { subscription: { is: null } }] } : filter);
+    }
+    const where: Prisma.OrganizationWhereInput = and.length ? { AND: and } : {};
 
     const [total, organizations] = await Promise.all([
       this.prisma.organization.count({ where }),
@@ -141,11 +157,23 @@ export class CustomersService {
         ])
       : [0, 0, 0, null];
 
+    // While suspended: scheduled posts waiting, and how many are already over
+    // an hour late (those go back to the approval queue on reactivation).
+    let held = { waiting: 0, late: 0 };
+    if (owner?.suspendedAt && brandIds.length) {
+      const now = Date.now();
+      held = {
+        waiting: await this.prisma.post.count({ where: { brandId: { in: brandIds }, status: PostStatus.SCHEDULED } }),
+        late: await this.prisma.post.count({ where: { brandId: { in: brandIds }, status: PostStatus.SCHEDULED, scheduledAt: { lt: new Date(now - 60 * 60 * 1000) } } }),
+      };
+    }
+
     return {
       id: org.id,
       name: org.name,
       slug: org.slug,
       createdAt: org.createdAt,
+      held,
       owner,
       subscription: org.subscription,
       brands: org.brands,

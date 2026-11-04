@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { redactSecrets } from './redact';
+import { redactSecrets, redactUrl } from './redact';
 import { ErrorSeverity, IncidentStatus } from '@prisma/client';
 import { TelegramService } from './telegram.service';
 import { getAppUrl } from './app-url.util';
@@ -50,7 +50,7 @@ export class ErrorCaptureService {
     const request = context.request;
     const rawStatus = (exception as any)?.status ?? (exception as any)?.getStatus?.();
     const httpStatus = typeof rawStatus === 'number' ? rawStatus : undefined;
-    const endpoint: string | undefined = request?.originalUrl || request?.url;
+    const endpoint: string | undefined = redactUrl(request?.originalUrl || request?.url);
     const userId: string | undefined = request?.user?.id;
     const requestId: string | undefined = request?.headers?.['x-request-id'];
     const environment = process.env.VERCEL_ENV || process.env.NODE_ENV || 'development';

@@ -36,8 +36,8 @@ export class AdminOpsController {
   }
 
   @Get('plans')
-  plans() {
-    return { plans: this.operations.getPlans() };
+  async plans() {
+    return { plans: await this.operations.getPlans() };
   }
 }
 

@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import Badge from '@/components/ui/Badge';
 import RetryPanel from '@/components/ui/RetryPanel';
+import { RefreshButton } from '../AdminParts';
 
 interface CustomerRow {
   id: string;
@@ -41,37 +42,72 @@ export default function CustomersPage() {
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [plan, setPlan] = useState('');
+  const [status, setStatus] = useState('');
   const [retry, setRetry] = useState(0);
 
+  // Wait until typing pauses, so each keystroke isn't its own request.
   useEffect(() => {
+    const t = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    // Only the latest request may update the list: a slower response for an
+    // earlier search must not replace newer results.
+    let active = true;
     setLoading(true);
     setError(null);
-    const qs = new URLSearchParams({ page: String(page), limit: '25', ...(search ? { search } : {}) });
+    const qs = new URLSearchParams({ page: String(page), limit: '25', ...(query ? { search: query } : {}), ...(plan ? { plan } : {}), ...(status ? { status } : {}) });
     apiFetch<CustomersResponse>(`/admin/customers?${qs.toString()}`)
-      .then(setData)
-      .catch((e: unknown) => setError(errorText(e) || "Couldn't load customers."))
-      .finally(() => setLoading(false));
-  }, [page, search, retry]);
+      .then((d) => { if (active) setData(d); })
+      .catch((e: unknown) => { if (active) setError(errorText(e) || "Couldn't load customers."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [page, query, plan, status, retry]);
 
   return (
     <div className="page-shell space-y-6">
-      <div>
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
         <h1 className="text-h1" style={{ color: 'var(--text-primary)' }}>Customers</h1>
         <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>Every organization on the platform.</p>
       </div>
+        <RefreshButton onRefresh={() => setRetry((v) => v + 1)} />
+      </div>
 
-      <input
-        aria-label="Search customers"
-        type="text"
-        placeholder="Search by name or slug…"
-        value={search}
-        onChange={(e) => {
-          setPage(1);
-          setSearch(e.target.value);
-        }}
-        className="w-full max-w-sm rounded-[var(--radius-md)] border px-3 py-2 text-body-sm"
-        style={{ borderColor: 'var(--glass-card-border)', backgroundColor: 'var(--glass-card-bg)', color: 'var(--text-primary)' }}
-      />
+      <div className="flex flex-wrap gap-2">
+        <input
+          aria-label="Search customers"
+          type="search"
+          placeholder="Search by email, name or workspace…"
+          value={search}
+          maxLength={100}
+          onChange={(e) => {
+            setPage(1);
+            setSearch(e.target.value);
+          }}
+          className="w-full max-w-sm rounded-[var(--radius-md)] border px-3 py-2 text-body-sm"
+          style={{ borderColor: 'var(--glass-card-border)', backgroundColor: 'var(--glass-card-bg)', color: 'var(--text-primary)' }}
+        />
+        <select aria-label="Filter by plan" value={plan} onChange={(e) => { setPage(1); setPlan(e.target.value); }} className="rounded-[var(--radius-md)] border px-3 py-2 text-body-sm" style={{ borderColor: 'var(--glass-card-border)', backgroundColor: 'var(--glass-card-bg)', color: 'var(--text-primary)' }}>
+          <option value="">All plans</option>
+          <option value="FREE">Free</option>
+          <option value="PRO">Pro</option>
+          <option value="CREATOR">Creator</option>
+          <option value="AGENCY">Agency</option>
+        </select>
+        <select aria-label="Filter by subscription status" value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }} className="rounded-[var(--radius-md)] border px-3 py-2 text-body-sm" style={{ borderColor: 'var(--glass-card-border)', backgroundColor: 'var(--glass-card-bg)', color: 'var(--text-primary)' }}>
+          <option value="">Any status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="TRIALING">Trial / time-limited</option>
+          <option value="PAST_DUE">Past due</option>
+          <option value="CANCELLED">Cancelled</option>
+          <option value="EXPIRED">Expired</option>
+        </select>
+      </div>
+      {data && !loading && <p className="text-caption" style={{ color: 'var(--text-muted)' }}>{data.total} customer{data.total === 1 ? '' : 's'}</p>}
 
       {loading ? (
         <LoadingStatus label="Loading…" className="p-5"><SkeletonListRows count={5} /></LoadingStatus>

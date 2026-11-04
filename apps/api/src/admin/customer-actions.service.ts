@@ -1,11 +1,13 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { PlanTier, SubscriptionStatus } from '@prisma/client';
+import { PlanTier, PostStatus, SubscriptionStatus, TargetStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditLogService } from './audit-log.service';
 
 export type AdminActor = { id: string; ip?: string; userAgent?: string };
 
 const MAX_GRANT_DAYS = 730;
+/** A held post later than this when its account is reactivated goes back to the approval queue. */
+export const LATE_HOLD_MS = 60 * 60 * 1000;
 const PLAN_VALUES = Object.values(PlanTier) as string[];
 
 type SubSnapshot = { plan: PlanTier; status: SubscriptionStatus; provider: string | null; currentPeriodEnd: Date | null };
@@ -120,16 +122,28 @@ export class CustomerActionsService {
     if (!owner.suspendedAt) throw new BadRequestException('This account is not suspended.');
 
     await this.prisma.user.update({ where: { id: owner.id }, data: { suspendedAt: null, suspendedReason: null } });
+
+    // Posts held while suspended would otherwise all go out at the next check,
+    // possibly days late. Anything more than LATE_HOLD_MS past its time goes
+    // back to the customer's approval queue so they choose when it posts.
+    const brands = (await this.prisma.brand.findMany({ where: { organizationId }, select: { id: true } })) as { id: string }[];
+    const late = brands.length
+      ? await this.prisma.post.updateMany({
+          where: { brandId: { in: brands.map((b) => b.id) }, status: PostStatus.SCHEDULED, scheduledAt: { lt: new Date(Date.now() - LATE_HOLD_MS) }, targets: { none: { status: { in: [TargetStatus.PUBLISHED, TargetStatus.PUBLISHING] } } } },
+          data: { status: PostStatus.NEEDS_APPROVAL },
+        })
+      : { count: 0 };
+
     await this.auditLog.record({
       adminUserId: actor.id,
       action: 'customer.reactivate',
       resourceType: 'User',
       resourceId: owner.id,
       previousState: { suspendedAt: owner.suspendedAt, suspendedReason: owner.suspendedReason, organizationId },
-      newState: { suspendedAt: null, reason, organizationId },
+      newState: { suspendedAt: null, reason, organizationId, latePostsReturnedToQueue: late.count },
       ipAddress: actor.ip,
       userAgent: actor.userAgent,
     });
-    return { suspendedAt: null };
+    return { suspendedAt: null, latePostsReturnedToQueue: late.count };
   }
 }

@@ -154,18 +154,31 @@ function EditPriceModal({ row, onClose, onSaved }: { row: PriceRow; onClose: () 
   const [regularAmount, setRegularAmount] = useState(row.regularAmount != null ? String(row.regularAmount) : '');
   const [newUserAmount, setNewUserAmount] = useState(row.newUserAmount != null ? String(row.newUserAmount) : '');
   const [confirmed, setConfirmed] = useState(false);
+  const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Whole currency units only (PlanPrice stores integers). A blank field is
+  // not 0: Number('') is 0, and a 0 charge would make the plan free.
+  const parse = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v.trim()) : null);
+  const regularParsed = parse(regularAmount);
+  const newUserParsed = newUserAmount.trim() === '' ? null : parse(newUserAmount);
+  const charge = newUserAmount.trim() === '' ? regularParsed : newUserParsed;
+  const amountsValid = regularParsed !== null && regularParsed > 0 && (newUserAmount.trim() === '' || (newUserParsed !== null && newUserParsed > 0 && newUserParsed <= regularParsed));
+
   const submit = async () => {
-    const regular = Number(regularAmount);
-    const newUser = newUserAmount.trim() === '' ? null : Number(newUserAmount);
-    if (!Number.isFinite(regular) || regular < 0) {
-      setError('Enter a valid regular price.');
+    const regular = regularParsed;
+    const newUser = newUserAmount.trim() === '' ? null : newUserParsed;
+    if (regular === null || regular <= 0) {
+      setError('Enter the regular price as a whole number above 0.');
       return;
     }
-    if (newUser != null && (!Number.isFinite(newUser) || newUser < 0)) {
-      setError('Enter a valid new-user price, or leave it blank.');
+    if (newUserAmount.trim() !== '' && (newUser === null || newUser <= 0)) {
+      setError('Enter the new-user price as a whole number above 0, or leave it blank.');
+      return;
+    }
+    if (newUser !== null && newUser > regular) {
+      setError('The new-user price cannot be higher than the regular price.');
       return;
     }
     setSaving(true);
@@ -179,6 +192,7 @@ function EditPriceModal({ row, onClose, onSaved }: { row: PriceRow; onClose: () 
           billingInterval: row.billingInterval,
           regularAmount: regular,
           newUserAmount: newUser,
+          password,
         }),
       });
       onSaved();
@@ -202,7 +216,9 @@ function EditPriceModal({ row, onClose, onSaved }: { row: PriceRow; onClose: () 
           <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Regular price (display “was” price)</span>
           <input aria-label="Regular price"
             type="number"
-            min={0}
+            min={1}
+            step={1}
+            inputMode="numeric"
             value={regularAmount}
             onChange={(e) => setRegularAmount(e.target.value)}
             className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-body-sm"
@@ -214,9 +230,29 @@ function EditPriceModal({ row, onClose, onSaved }: { row: PriceRow; onClose: () 
           <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>New-user price (leave blank for no promo; this is the amount actually charged)</span>
           <input aria-label="New-user price"
             type="number"
-            min={0}
+            min={1}
+            step={1}
+            inputMode="numeric"
             value={newUserAmount}
             onChange={(e) => setNewUserAmount(e.target.value)}
+            className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-body-sm"
+            style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)', color: 'var(--text-primary)' }}
+          />
+        </label>
+
+        <p className="text-body-sm font-semibold" role="status" style={{ color: 'var(--text-primary)' }}>
+          {amountsValid && charge !== null
+            ? `New customers will be charged ${charge.toLocaleString('en-US')} ${row.currency} per ${row.billingInterval === 'MONTHLY' ? 'month' : 'year'}.`
+            : 'Enter whole numbers above 0. The new-user price can’t be higher than the regular price.'}
+        </p>
+
+        <label className="block">
+          <span className="text-caption font-bold" style={{ color: 'var(--text-muted)' }}>Your password (required for price changes)</span>
+          <input aria-label="Your password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             className="mt-1 w-full rounded-[var(--radius-md)] border px-3 py-2 text-body-sm"
             style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)', color: 'var(--text-primary)' }}
           />
@@ -238,7 +274,7 @@ function EditPriceModal({ row, onClose, onSaved }: { row: PriceRow; onClose: () 
           <button
             type="button"
             onClick={submit}
-            disabled={!confirmed || saving}
+            disabled={!confirmed || saving || !amountsValid || !password}
             className="btn-primary-gradient px-4 py-2 rounded-[var(--radius-md)] text-xs font-bold touch-target disabled:opacity-60"
           >
             {saving ? 'Saving…' : 'Save price'}
