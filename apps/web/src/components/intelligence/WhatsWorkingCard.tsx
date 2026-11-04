@@ -66,7 +66,7 @@ export function WhatsWorkingCard() {
   }
 
   const findings = data.findings ?? [];
-  const working = findings.filter((t) => t.includes('more views')).slice(0, 3);
+  const working = findings.filter((t) => !t.includes('fewer')).slice(0, 3);
   const notWorking = findings.filter((t) => t.includes('fewer views')).slice(0, 3);
 
   return (

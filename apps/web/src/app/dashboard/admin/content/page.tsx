@@ -160,7 +160,7 @@ export default function AdminContentPage() {
               <ul className="mt-3 space-y-2">
                 {data.patterns.findings.map((f) => (
                   <li key={f} className="text-body-sm flex gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <span aria-hidden="true" style={{ color: f.includes('more views') ? 'var(--accent-success)' : 'var(--accent-error)' }}>{f.includes('more views') ? '▲' : '▼'}</span>{f}
+                    <span aria-hidden="true" style={{ color: !f.includes('fewer') ? 'var(--accent-success)' : 'var(--accent-error)' }}>{!f.includes('fewer') ? '▲' : '▼'}</span>{f}
                   </li>
                 ))}
               </ul>

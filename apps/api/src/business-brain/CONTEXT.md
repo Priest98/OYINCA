@@ -32,3 +32,11 @@ Logical resource identifiers such as `oyinca://brand/identity` describe knowledg
 ## Validation
 
 Run `tests/oyinca-brain.test.cjs`, `tests/oyinca-skills.test.cjs`, capability tests, API typecheck, and build. See `docs/architecture/context-engine.md` and `docs/architecture/oyinca-brain.md`.
+
+## Content traits (step 1 of content-level learning, Nov 2026)
+
+- The one vision call per video upload (`OyincaBrainService.analyzeVideo`) now ends with a `TRAITS:` JSON line: format, angle (value / entertainment / emotion / promotion), opening, on-screen text, framing, talking to the viewer, inviting a response (`content-traits.ts`). `splitDescriptionAndTraits` keeps the JSON out of `visionTopic`. Traits are stored on `MediaAsset.contentTraits` with `contentTraitsSource` set to `vision`. Missing traits never fail an upload.
+- Uploads analysed before this get traits inferred from their stored description (`backfillTraits`): one small text call, at most 5 per brand per daily pass, source `description`. A description that yields nothing is marked `unavailable` so it isn't retried.
+- `metrics/traits-loader.ts` joins published TikTok videos to their upload's traits. `analyzeVideoHistory` adds content factors (`kind: 'content'`) with the same evidence gates as before, plus `bestForShares` / `bestForComments` (1.5× the account's per-view rate). One approach can win views while another gets shared or commented on, so they are never folded into one winner.
+- `LearningService` writes `history_content_<trait>` memory entries. The caption writer reads them through the learned summary.
+- Not recorded on purpose: follower count, a virality score, hard-coded length or attention rules.

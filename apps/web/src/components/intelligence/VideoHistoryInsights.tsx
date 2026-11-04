@@ -16,7 +16,7 @@ import { BeforeSinceCard, ScopeToggle, type Comparison, type VideoScope } from '
  * (apps/api/src/metrics/video-insights.ts); "Import" runs POST /insights/refresh.
  */
 type Bucket = { key: string; label: string; count: number; medianViews: number; engagementRate: number; lift: number };
-type Factor = { key: string; label: string; buckets: Bucket[]; best: Bucket | null; worst: Bucket | null };
+type Factor = { key: string; label: string; kind?: 'packaging' | 'content'; buckets: Bucket[]; best: Bucket | null; worst: Bucket | null; bestForShares?: Bucket | null; bestForComments?: Bucket | null };
 type VideoCard = { id: string; caption: string; views: number; engagementRate: number; postedAt: string | null };
 type Sync = { connectedAccounts: number; historyComplete: boolean };
 type History =
@@ -26,11 +26,45 @@ type History =
       firstPostedAt: string | null; lastPostedAt: string | null; medianViews: number; engagementRate: number;
       trend: { month: string; videos: number; medianViews: number }[]; factors: Factor[]; findings: string[];
       top: VideoCard[]; bottom: VideoCard[]; sync: Sync; comparison?: Comparison;
+      contentCoverage?: { withTraits: number; settled: number };
     };
 
 const fmt = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(Math.round(n)));
 const pct = (r: number) => `${(r * 100).toFixed(r < 0.1 ? 1 : 0)}%`;
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+
+/** Below this many published videos with known content, patterns aren't worth showing. */
+const CONTENT_MIN = 6;
+
+/**
+ * What's in the videos: format, angle, opening, on-screen text, framing,
+ * talking to the viewer, asking for a response. Recorded for videos published
+ * through Oyinca, so this fills in as the creator posts.
+ */
+function ContentPatterns({ factors, coverage, chartFor }: { factors: Factor[]; coverage?: { withTraits: number; settled: number }; chartFor: (f: Factor | undefined) => React.ReactNode }) {
+  const known = coverage?.withTraits ?? 0;
+  if (known < CONTENT_MIN || !factors.length) {
+    return (
+      <section className="exec-card card-pad">
+        <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>What’s in your videos</h3>
+        <p className="mt-2 text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+          Oyinca notes what each video you publish through it contains: the format, how it opens, whether it teaches, entertains or tells a story, on-screen text and more. Once about {CONTENT_MIN} have had two days to settle, you’ll see which kinds of video your audience watches, shares and comments on most. {known > 0 ? `${known} so far.` : ''}
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section className="space-y-3">
+      <div>
+        <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>What’s in your videos</h3>
+        <p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>From {known} videos published through Oyinca. Median views; shares and comments are in the findings above.</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {factors.map((f) => <ChartCard key={f.key} title={f.label} subtitle="Median views">{chartFor(f)}</ChartCard>)}
+      </div>
+    </section>
+  );
+}
 
 export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.ReactNode }) {
   const [data, setData] = useState<History | null>(null);
@@ -167,7 +201,7 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
         {data.findings.length ? (
           <ul className="mt-3 space-y-2.5">
             {data.findings.map((t) => {
-              const up = t.includes('more views');
+              const up = !t.includes('fewer');
               const Icon = up ? ArrowUpRight : ArrowDownRight;
               return (
                 <li key={t} className="flex gap-2.5 text-body-sm" style={{ color: 'var(--text-primary)' }}>
@@ -198,6 +232,8 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
         <ChartCard title="Caption length" subtitle="Median views">{chartFor(factor('caption'))}</ChartCard>
         <ChartCard title="Hashtags" subtitle="Median views">{chartFor(factor('hashtags'))}</ChartCard>
       </div>
+      <ContentPatterns factors={data.factors.filter((f) => f.kind === 'content' && f.buckets.length >= 2)} coverage={data.contentCoverage} chartFor={chartFor} />
+
       <p className="text-caption" style={{ color: 'var(--text-muted)' }}>
         Green beats your typical views by 20% or more, red falls 20% or more below, each with at least 3 videos. The number in brackets is how many videos are in that group.
       </p>

@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { MetricsService } from './metrics.service';
 import { LearningService } from './learning.service';
 import { analyzeVideoHistory, beforeAfter, parseScope, scopeVideos } from './video-insights';
+import { withTraits } from './traits-loader';
 
 /**
  * What has worked on a brand's connected accounts, from every video they have
@@ -54,7 +55,7 @@ export class InsightsController {
       orderBy: { postedAt: 'desc' },
       take: 2000,
     });
-    const all = videos.map(({ socialAccount, ...v }) => ({ ...v, connectedAt: socialAccount.createdAt }));
+    const all = await withTraits(this.prisma, videos.map(({ socialAccount, ...v }) => ({ ...v, connectedAt: socialAccount.createdAt })));
     const accounts = await this.prisma.socialAccount.findMany({
       where: { brandId, platform: 'TIKTOK', status: 'CONNECTED', grantedScopes: { has: 'video.list' } },
       select: { historyImportedAt: true },

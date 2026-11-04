@@ -13,6 +13,8 @@
  * rather than guessed.
  */
 
+import { TRAIT_FACTORS, type ContentTraits } from '../business-brain/content-traits';
+
 export type HistoryVideoRow = {
   platformVideoId: string;
   caption: string | null;
@@ -22,15 +24,26 @@ export type HistoryVideoRow = {
   likes: number;
   comments: number;
   shares: number;
+  /** What was in the video (Oyinca-published videos only; see metrics/traits-loader.ts). */
+  traits?: ContentTraits | null;
 };
 
-export type InsightBucket = { key: string; label: string; count: number; medianViews: number; engagementRate: number; lift: number };
+export type InsightBucket = {
+  key: string; label: string; count: number; medianViews: number; engagementRate: number; lift: number;
+  /** Shares ÷ views and comments ÷ views for the bucket: "useful enough to pass on" and "starts a conversation". */
+  shareRate: number; commentRate: number;
+};
 export type InsightFactor = {
   key: string;
   label: string;
+  /** packaging = caption, time, length, hashtags; content = what is in the video. */
+  kind: 'packaging' | 'content';
   buckets: InsightBucket[];
   best: InsightBucket | null;
   worst: InsightBucket | null;
+  /** Content factors only: the approach that gets shared or commented on most, when clearly ahead. */
+  bestForShares: InsightBucket | null;
+  bestForComments: InsightBucket | null;
 };
 export type VideoHistoryInsights = {
   videoCount: number;
@@ -45,8 +58,10 @@ export type VideoHistoryInsights = {
   trend: { month: string; videos: number; medianViews: number }[];
   factors: InsightFactor[];
   findings: string[];
-  /** The same findings grouped by factor key (time, day, length, hook, caption, hashtags). */
+  /** The same findings grouped by factor key (time, day, length, hook, caption, hashtags, and the content traits). */
   findingsByFactor: Record<string, string[]>;
+  /** Content patterns come only from videos with known content (published through Oyinca). */
+  contentCoverage: { withTraits: number; settled: number };
   top: { id: string; caption: string; views: number; engagementRate: number; postedAt: string | null }[];
   bottom: { id: string; caption: string; views: number; engagementRate: number; postedAt: string | null }[];
 };
@@ -54,6 +69,8 @@ export type VideoHistoryInsights = {
 export const MIN_VIDEOS = 8;
 const MIN_PER_BUCKET = 3;
 const LIFT = 1.2;
+/** Share and comment rates are noisier than views, so they need a bigger gap to count. */
+const RATE_LIFT = 1.5;
 const SETTLE_MS = 48 * 60 * 60 * 1000;
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const WINDOWS = [
@@ -64,6 +81,8 @@ export const WINDOWS = [
   { key: 'evening', label: '18:00–21:00', from: 18, to: 21 },
   { key: 'late', label: '21:00–24:00', from: 21, to: 24 },
 ];
+
+const lower = (label: string) => label.charAt(0).toLowerCase() + label.slice(1);
 
 export function median(values: number[]): number {
   if (!values.length) return 0;
@@ -79,6 +98,10 @@ function safeTimeZone(tz: string | null | undefined): string {
 const rate = (v: { views: number; likes: number; comments: number; shares: number }[]) => {
   const views = v.reduce((s, x) => s + x.views, 0);
   return views > 0 ? v.reduce((s, x) => s + x.likes + x.comments + x.shares, 0) / views : 0;
+};
+const perView = (v: { views: number }[], pick: (x: any) => number) => {
+  const views = v.reduce((s, x) => s + x.views, 0);
+  return views > 0 ? v.reduce((s, x) => s + pick(x), 0) / views : 0;
 };
 
 /** How the caption opens: question, number/list, direct "you", or a plain statement. */
@@ -135,6 +158,7 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
     factors: [],
     findings: [],
     findingsByFactor: {},
+    contentCoverage: { withTraits: settled.filter((r) => r.traits).length, settled: settled.length },
     top: [],
     bottom: [],
   };
@@ -148,7 +172,7 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
   };
 
   type Keyed = { key: string; label: string } | null;
-  const factorDefs: { key: string; label: string; order: string[]; of: (r: HistoryVideoRow) => Keyed }[] = [
+  const factorDefs: { key: string; label: string; kind?: 'content'; order: string[]; of: (r: HistoryVideoRow) => Keyed }[] = [
     { key: 'time', label: 'Posting time', order: WINDOWS.map((w) => w.key), of: (r) => {
       const h = local(r.postedAt!).hour;
       const w = WINDOWS.find((x) => h >= x.from && h < x.to)!;
@@ -159,7 +183,12 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
     { key: 'hook', label: 'How the caption opens', order: ['question', 'number', 'you', 'statement', 'none'], of: (r) => hookStyle(r.caption || '') },
     { key: 'caption', label: 'Caption length', order: ['none', 'short', 'medium', 'long'], of: (r) => captionBucket(r.caption || '') },
     { key: 'hashtags', label: 'Hashtags', order: ['0', '1-3', '4-6', '7+'], of: (r) => hashtagBucket(r.caption || '') },
+    // What is in the video. Only videos with known traits take part, judged
+    // against the account's usual views like every other factor.
+    ...TRAIT_FACTORS.map((t) => ({ key: t.key, label: t.label, kind: 'content' as const, order: t.order, of: (r: HistoryVideoRow) => (r.traits ? t.of(r.traits) : null) })),
   ];
+  const overallShare = perView(settled, (x) => x.shares);
+  const overallComment = perView(settled, (x) => x.comments);
 
   const factors: InsightFactor[] = [];
   for (const def of factorDefs) {
@@ -174,7 +203,7 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
     const buckets: InsightBucket[] = [...groups.entries()]
       .map(([key, g]) => {
         const med = median(g.rows.map((r) => r.views));
-        return { key, label: g.label, count: g.rows.length, medianViews: med, engagementRate: rate(g.rows), lift: overall > 0 ? med / overall : 0 };
+        return { key, label: g.label, count: g.rows.length, medianViews: med, engagementRate: rate(g.rows), lift: overall > 0 ? med / overall : 0, shareRate: perView(g.rows, (x) => x.shares), commentRate: perView(g.rows, (x) => x.comments) };
       })
       .sort((a, b) => def.order.indexOf(a.key) - def.order.indexOf(b.key));
     const eligible = buckets.filter((b) => b.count >= MIN_PER_BUCKET);
@@ -182,7 +211,18 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
     const best = eligible.length >= 2 && ranked[0].lift >= LIFT ? ranked[0] : null;
     const worstCandidate = ranked[ranked.length - 1];
     const worst = eligible.length >= 2 && worstCandidate && worstCandidate !== best && worstCandidate.lift <= 1 / LIFT ? worstCandidate : null;
-    if (buckets.length) factors.push({ key: def.key, label: def.label, buckets, best, worst });
+    const leaderBy = (value: (b: InsightBucket) => number, baseline: number) => {
+      if (def.kind !== 'content' || eligible.length < 2 || baseline <= 0) return null;
+      const top = [...eligible].sort((a, b) => value(b) - value(a))[0];
+      return value(top) / baseline >= RATE_LIFT ? top : null;
+    };
+    if (buckets.length) {
+      factors.push({
+        key: def.key, label: def.label, kind: def.kind ?? 'packaging', buckets, best, worst,
+        bestForShares: leaderBy((b) => b.shareRate, overallShare),
+        bestForComments: leaderBy((b) => b.commentRate, overallComment),
+      });
+    }
   }
   base.factors = factors;
 
@@ -195,13 +235,32 @@ export function analyzeVideoHistory(rows: HistoryVideoRow[], timeZone: string, n
     hook: (b) => `whose caption ${b.label.charAt(0).toLowerCase()}${b.label.slice(1)}`,
     caption: (b) => `with ${b.label.charAt(0).toLowerCase()}${b.label.slice(1)} captions`,
     hashtags: (b) => `with ${b.label.charAt(0).toLowerCase()}${b.label.slice(1)}`,
+    format: (b) => `in the “${b.label}” format`,
+    angle: (b) => `that ${lower(b.label)}`,
+    opening: (b) => `that ${lower(b.label)}`,
+    onScreenText: (b) => lower(b.label),
+    framing: (b) => `filmed as a ${lower(b.label)}`,
+    speaksToCamera: (b) => `that ${lower(b.label)}`,
+    invitesResponse: (b) => `that ${lower(b.label)}`,
   };
+  const times = (r: number) => (r >= 1.95 ? `${(Math.round(r * 10) / 10).toString().replace(/\.0$/, '')}×` : `${Math.round((r - 1) * 100)}%`);
   const findings: { text: string; weight: number; factor: string }[] = [];
   for (const f of factors) {
     if (f.best) findings.push({ factor: f.key, weight: f.best.lift, text: `Videos ${describe[f.key](f.best)} got ${pct(f.best.lift)} more views than usual (median ${fmt(f.best.medianViews)} vs ${fmt(overall)}, ${f.best.count} videos).` });
     if (f.worst) findings.push({ factor: f.key, weight: 1 / Math.max(f.worst.lift, 0.01), text: `Videos ${describe[f.key](f.worst)} got ${pct(f.worst.lift)} fewer views than usual (median ${fmt(f.worst.medianViews)}, ${f.worst.count} videos).` });
+    // Different approaches do different jobs: one can win views while another
+    // gets shared (useful) or commented on (connection). Reported separately,
+    // never folded into one "winner".
+    if (f.bestForShares) {
+      const r = f.bestForShares.shareRate / overallShare;
+      findings.push({ factor: f.key, weight: r * 0.9, text: `Videos ${describe[f.key](f.bestForShares)} were shared ${times(r)} more than usual per view (${f.bestForShares.count} videos).` });
+    }
+    if (f.bestForComments) {
+      const r = f.bestForComments.commentRate / overallComment;
+      findings.push({ factor: f.key, weight: r * 0.9, text: `Videos ${describe[f.key](f.bestForComments)} got ${times(r)} more comments than usual per view (${f.bestForComments.count} videos).` });
+    }
   }
-  base.findings = [...findings].sort((a, b) => b.weight - a.weight).slice(0, 6).map((x) => x.text);
+  base.findings = [...findings].sort((a, b) => b.weight - a.weight).slice(0, 8).map((x) => x.text);
   for (const f of findings) (base.findingsByFactor[f.factor] ??= []).push(f.text);
 
   const byMonth = new Map<string, number[]>();

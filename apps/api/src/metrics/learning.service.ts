@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemoryEntryType } from '@prisma/client';
 import { analyzeVideoHistory } from './video-insights';
+import { withTraits } from './traits-loader';
+import { TRAIT_FACTORS } from '../business-brain/content-traits';
 
 // How often a brand's insights get recomputed: daily, straight after the
 // metrics sync in the same cron (20 h so a run that starts a little earlier
@@ -230,15 +232,16 @@ export class LearningService {
         where: { brandId, platform: 'TIKTOK', postedAt: { not: null } },
         orderBy: { postedAt: 'desc' },
         take: HISTORY_MAX_VIDEOS,
-        select: { platformVideoId: true, caption: true, durationSec: true, postedAt: true, views: true, likes: true, comments: true, shares: true },
+        select: { platformVideoId: true, caption: true, durationSec: true, postedAt: true, views: true, likes: true, comments: true, shares: true, postTargetId: true },
       }),
     ]);
+    const videosWithTraits = await withTraits(this.prisma, videos);
     const tz = brand?.amaiEngineConfig?.timeZone && brand.amaiEngineConfig.timeZone !== 'UTC' ? brand.amaiEngineConfig.timeZone : brand?.timezone || 'UTC';
     const summary = summarizeVideoHistory(videos, tz);
     // Length, caption opening, caption length and hashtags: the same
     // evidence-gated findings the Intelligence page shows, phrased for the
     // caption writer (it reads these via buildPromptContext).
-    const analysis = analyzeVideoHistory(videos, tz);
+    const analysis = analyzeVideoHistory(videosWithTraits, tz);
     const asGuidance = (key: string) => {
       const lines = analysis.findingsByFactor[key];
       return lines?.length ? `On this TikTok account: ${lines.join(' ')}` : undefined;
@@ -251,6 +254,10 @@ export class LearningService {
       ['history_hook', asGuidance('hook')],
       ['history_caption', asGuidance('caption')],
       ['history_hashtags', asGuidance('hashtags')],
+      // What is in the video: format, angle, opening, on-screen text, framing,
+      // talking to the viewer, asking for a response. The caption writer uses
+      // these to lead with what this audience responds to.
+      ...TRAIT_FACTORS.map((t): [string, string | undefined] => [`history_content_${t.key}`, asGuidance(t.key)]),
     ];
     let written = 0;
     for (const [key, value] of findings) {
@@ -274,8 +281,8 @@ export class LearningService {
     const active = await this.prisma.memoryEntry.findMany({
       where: { brainId, active: true, type: MemoryEntryType.PERFORMANCE_INSIGHT },
       orderBy: { createdAt: 'desc' },
-      // Pillar findings (up to 2) plus history findings (up to 7).
-      take: 9,
+      // Pillar findings (up to 2), packaging findings (up to 7) and content findings (up to 7).
+      take: 16,
     });
     if (!active.length) return;
 

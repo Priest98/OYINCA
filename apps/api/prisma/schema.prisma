@@ -827,6 +827,10 @@ model MediaAsset {
   /// filename or upload date.
   visionTopic      String?
   visionAnalyzedAt DateTime?
+  /// Content traits for learning (opening, format, angle, on-screen text, framing, camera, invite). See business-brain/content-traits.ts.
+  contentTraits    Json?
+  /// "vision" (from the video itself) or "description" (inferred from visionTopic text).
+  contentTraitsSource String?
   processingIntent String @default("SINGLE")
   processingStage String @default("QUEUED")
   processingAttempts Int @default(0)
