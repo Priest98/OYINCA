@@ -241,7 +241,7 @@ export function EarlyAccessApplication() {
         <div className="ea-body">
           <p className="ea-eyebrow">Early access</p>
           <h1 className="ea-title ea-title-xl">The form is closed.</h1>
-          <p className="ea-help">All {places?.places ?? 15} places are taken. Check back later, we’ll open more soon.</p>
+          <p className="ea-help">All {places?.places ?? 100} places are taken. Check back later, we’ll open more soon.</p>
           <Link className="ls-btn ls-btn-quiet" href="/">Back to Oyinca</Link>
         </div>
       </div>
@@ -253,7 +253,7 @@ export function EarlyAccessApplication() {
       <div className="ea-screen ea-enter-up" role="status">
         <div className="ea-body">
           <span className="ea-done-mark" aria-hidden="true"><Check className="w-6 h-6" /></span>
-          {!done.existing && done.placeNumber && <p className="ea-eyebrow">You’re number {done.placeNumber} of {places?.places ?? 15}</p>}
+          {!done.existing && done.placeNumber && <p className="ea-eyebrow">You’re number {done.placeNumber} of {places?.places ?? 100}</p>}
           <h1 className="ea-title">{done.existing ? 'We already have your application.' : 'Application received.'}</h1>
           <p className="ea-help">We pick members by hand and reply on WhatsApp within a few days. If you’re chosen, sign up with <strong>{f.email.trim()}</strong> and Pro is switched on for you.</p>
           <Link className="ls-btn ls-btn-quiet" href="/">Back to Oyinca</Link>
