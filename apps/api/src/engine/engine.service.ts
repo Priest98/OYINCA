@@ -1,5 +1,7 @@
 import { ConflictException, Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException, Optional } from '@nestjs/common';
 import { FeatureFlagsService } from '../feature-flags/feature-flags.service';
+import { normalizeTraits } from '../business-brain/content-traits';
+import { noteForUpload } from '../business-brain/experiments';
 import { OnEvent, EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
@@ -747,6 +749,19 @@ export class EngineService {
     // rather than the old single ad-hoc "next best time" heuristic.
     const mediaKind: 'video' | 'image' = isVideo ? 'video' : 'image';
     const contentCategory = this.schedulingService.classifyContentCategory(topic, caption);
+    // Experiment engine: what's in this upload (recorded by the vision call)
+    // against the creator's running experiments. Best-effort: none of this
+    // can fail or delay the post beyond two small reads.
+    let contentFormat: string | null = null;
+    let experimentNote: string | null = null;
+    try {
+      const traitsRow = (await this.prisma.mediaAsset.findUnique({ where: { id: asset.id }, select: { contentTraits: true } })) as { contentTraits: unknown } | null;
+      const uploadTraits = normalizeTraits(traitsRow?.contentTraits ?? null);
+      contentFormat = uploadTraits?.format ?? null;
+      if (uploadTraits) experimentNote = noteForUpload(await this.schedulingService.experimentState(brandId), uploadTraits);
+    } catch (e: any) {
+      this.logger.warn(`[${asset.id}] Experiment note skipped: ${e?.message || e}`);
+    }
     const schedulingCfg = {
       postsPerDay: config.postsPerDay,
       scheduleStartFrom: config.scheduleStartFrom,
@@ -769,7 +784,7 @@ export class EngineService {
     const [engineEntitlements, brain, firstSlot] = await Promise.all([
       this.entitlementsService.getEntitlementsForBrand(brandId),
       this.businessBrainService.getOrCreate(brandId),
-      this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind, contentCategory }),
+      this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind, contentCategory, contentFormat }),
       this.prisma.mediaAsset.updateMany({ where: { id: asset.id, status: MediaStatus.PROCESSING, processingAttempts: run.attempt }, data: { processingStage: 'PREPARING_POST' } }),
     ]);
     markStage('schedulingAndEntitlements');
@@ -817,7 +832,7 @@ export class EngineService {
     for (let attempt = 1; attempt <= MAX_SLOT_RETRIES; attempt++) {
       ({ scheduledAt, priorityUsed, reason: scheduleReason = null } = attempt === 1
         ? firstSlot
-        : await this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind, contentCategory }));
+        : await this.schedulingService.assignNextSlot(brandId, schedulingCfg, { mediaKind, contentCategory, contentFormat }));
       // 1=primary table slot -> 95, 2/3=secondary/tertiary -> a bit lower,
       // 99=generated fallback time (table exhausted for the day) -> lower still.
       optimalScore = priorityUsed === 1 ? 95 : priorityUsed === 99 ? 70 : Math.max(80, 95 - priorityUsed * 5);
@@ -841,6 +856,8 @@ export class EngineService {
             scheduleReason,
             optimalScore,
             contentCategory,
+            contentFormat,
+            experimentNote,
             contentPillar,
             peakTimeDetected: true,
             media: { create: [{ assetId: asset.id }] },

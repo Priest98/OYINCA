@@ -1,7 +1,7 @@
 import { ArrayMaxSize, ArrayMinSize, Equals, IsArray, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 /**
- * Early access application (15 places, 2 months of Pro): creators, business
+ * Early access application (100 places, 2 months of Pro): creators, business
  * owners, personal brands and social media managers on TikTok. Collects what
  * selection needs (content ready, posting habit, commitment) and what Oyinca
  * needs to start writing in the brand's voice (niche, brand, audience,

@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemoryEntryType } from '@prisma/client';
-import { analyzeVideoHistory } from './video-insights';
+import { analyzeVideoHistory, type HistoryVideoRow } from './video-insights';
 import { withTraits } from './traits-loader';
 import { TRAIT_FACTORS } from '../business-brain/content-traits';
+import { evaluateExperiments, experimentGuidance, isCreatorGoal, type CreatorGoal } from '../business-brain/experiments';
 
 // How often a brand's insights get recomputed: daily, straight after the
 // metrics sync in the same cron (20 h so a run that starts a little earlier
@@ -258,6 +259,9 @@ export class LearningService {
       // talking to the viewer, asking for a response. The caption writer uses
       // these to lead with what this audience responds to.
       ...TRAIT_FACTORS.map((t): [string, string | undefined] => [`history_content_${t.key}`, asGuidance(t.key)]),
+      // Experiment engine: which approaches to keep, test or drop for this
+      // creator's goal, so captions lead with what is working.
+      ['experiments', await this.experimentLine(brandId, videosWithTraits)],
     ];
     let written = 0;
     for (const [key, value] of findings) {
@@ -265,6 +269,13 @@ export class LearningService {
       else await this.prisma.memoryEntry.updateMany({ where: { brainId, key, active: true }, data: { active: false } });
     }
     return written;
+  }
+
+  private async experimentLine(brandId: string, videos: HistoryVideoRow[]): Promise<string | undefined> {
+    const brain = (await this.prisma.businessBrain.findUnique({ where: { brandId }, select: { primaryGoal: true } }).catch(() => null)) as { primaryGoal: string | null } | null;
+    const goal = isCreatorGoal(brain?.primaryGoal) ? brain!.primaryGoal : 'reach';
+    const goalKey: CreatorGoal = isCreatorGoal(goal) ? goal : 'reach';
+    return experimentGuidance(evaluateExperiments(videos, goalKey)) ?? undefined;
   }
 
   /** Supersedes any prior insight under the same key rather than piling up duplicates every week. */

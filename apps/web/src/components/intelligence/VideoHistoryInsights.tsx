@@ -17,6 +17,12 @@ import { BeforeSinceCard, ScopeToggle, type Comparison, type VideoScope } from '
  */
 type Bucket = { key: string; label: string; count: number; medianViews: number; engagementRate: number; lift: number };
 type Factor = { key: string; label: string; kind?: 'packaging' | 'content'; buckets: Bucket[]; best: Bucket | null; worst: Bucket | null; bestForShares?: Bucket | null; bestForComments?: Bucket | null };
+type ApproachStatus = 'testing' | 'scale' | 'steady' | 'improve' | 'retire';
+type Approach = { factor: string; factorLabel: string; key: string; label: string; count: number; lift: number | null; status: ApproachStatus };
+type Experiments = {
+  goal: string; goalLabel: string; measure: string; proxy: string | null; videosWithContent: number;
+  approaches: Approach[]; testWindow: number; goals: { key: string; label: string }[];
+};
 type VideoCard = { id: string; caption: string; views: number; engagementRate: number; postedAt: string | null };
 type Sync = { connectedAccounts: number; historyComplete: boolean };
 type History =
@@ -27,11 +33,99 @@ type History =
       trend: { month: string; videos: number; medianViews: number }[]; factors: Factor[]; findings: string[];
       top: VideoCard[]; bottom: VideoCard[]; sync: Sync; comparison?: Comparison;
       contentCoverage?: { withTraits: number; settled: number };
+      experiments?: Experiments;
     };
 
 const fmt = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(Math.round(n)));
 const pct = (r: number) => `${(r * 100).toFixed(r < 0.1 ? 1 : 0)}%`;
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+
+const STATUS: Record<ApproachStatus, { label: string; color: string; note: (a: Approach, window: number) => string }> = {
+  scale: { label: 'Working', color: 'var(--accent-success)', note: (a) => `${a.lift ? `${Math.round((a.lift - 1) * 100)}% above usual` : ''} · ${a.count} posts` },
+  steady: { label: 'Steady', color: 'var(--text-muted)', note: (a) => `About your usual · ${a.count} posts` },
+  improve: { label: 'Below usual', color: 'var(--accent-warning)', note: (a) => `${a.lift ? `${Math.round((1 - a.lift) * 100)}% below usual` : ''} · ${a.count} posts, not enough to drop` },
+  retire: { label: 'Not working', color: 'var(--accent-error)', note: (a) => `${a.lift ? `${Math.round((1 - a.lift) * 100)}% below usual` : ''} · ${a.count} posts` },
+  testing: { label: 'Testing', color: 'var(--accent-primary)', note: (a, w) => `${Math.min(a.count, w)} of ${w} posts for a fair read` },
+};
+
+/**
+ * The experiment engine (apps/api/src/business-brain/experiments.ts): every
+ * approach the creator uses is judged against their usual result, on the goal
+ * they choose. Changing the goal saves to the Business Brain.
+ */
+function ExperimentsCard({ experiments, onGoalSaved }: { experiments: Experiments; onGoalSaved: () => void }) {
+  const [saving, setSaving] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const setGoal = async (goal: string) => {
+    if (goal === experiments.goal) return;
+    setSaving(goal);
+    setErr(null);
+    try {
+      await brandFetch('/business-brain', { method: 'PATCH', body: JSON.stringify({ primaryGoal: goal }) });
+      onGoalSaved();
+    } catch (e: unknown) {
+      setErr(errorText(e) || 'Couldn’t save your goal.');
+    } finally {
+      setSaving(null);
+    }
+  };
+  const list = experiments.approaches.filter((a) => a.factor === 'format' || a.status !== 'steady').slice(0, 8);
+  return (
+    <section className="exec-card card-pad space-y-4">
+      <div>
+        <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Experiments</h3>
+        <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
+          Oyinca treats each kind of video as a test, judged on your goal against your usual {experiments.measure}. It keeps what works and tells you what to drop. No single video decides anything.
+        </p>
+      </div>
+      <div className="space-y-1.5">
+        <p className="text-overline">Your goal</p>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Your goal">
+          {experiments.goals.map((g) => (
+            <button
+              key={g.key}
+              type="button"
+              role="radio"
+              aria-checked={experiments.goal === g.key}
+              disabled={saving !== null}
+              onClick={() => void setGoal(g.key)}
+              className="min-h-[44px] px-4 rounded-full text-caption font-semibold border"
+              style={{
+                borderColor: experiments.goal === g.key ? 'var(--accent-primary)' : 'var(--card-border)',
+                background: experiments.goal === g.key ? 'var(--accent-primary)' : 'transparent',
+                color: experiments.goal === g.key ? 'var(--text-on-accent)' : 'var(--text-secondary)',
+              }}
+            >
+              {saving === g.key ? 'Saving…' : g.label}
+            </button>
+          ))}
+        </div>
+        {experiments.proxy && <p className="text-caption" style={{ color: 'var(--text-muted)' }}>{experiments.proxy}</p>}
+        {err && <p className="text-caption" role="alert" style={{ color: 'var(--accent-error)' }}>{err}</p>}
+      </div>
+      {list.length === 0 ? (
+        <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+          Experiments start with the videos you publish through Oyinca. After a few, each approach shows here as testing, working or not working.
+        </p>
+      ) : (
+        <ul className="divide-y" style={{ borderColor: 'var(--card-border)' }}>
+          {list.map((a) => {
+            const st = STATUS[a.status];
+            return (
+              <li key={`${a.factor}-${a.key}`} className="py-2.5 flex items-start justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <p className="text-body-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{a.label}</p>
+                  <p className="text-caption" style={{ color: 'var(--text-muted)' }}>{a.factorLabel} · {st.note(a, experiments.testWindow)}</p>
+                </div>
+                <span className="text-caption font-semibold px-2.5 py-1 rounded-full border" style={{ color: st.color, borderColor: st.color }}>{st.label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 /** Below this many published videos with known content, patterns aren't worth showing. */
 const CONTENT_MIN = 6;
@@ -232,6 +326,8 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
         <ChartCard title="Caption length" subtitle="Median views">{chartFor(factor('caption'))}</ChartCard>
         <ChartCard title="Hashtags" subtitle="Median views">{chartFor(factor('hashtags'))}</ChartCard>
       </div>
+      {data.experiments && <ExperimentsCard experiments={data.experiments} onGoalSaved={() => void load()} />}
+
       <ContentPatterns factors={data.factors.filter((f) => f.kind === 'content' && f.buckets.length >= 2)} coverage={data.contentCoverage} chartFor={chartFor} />
 
       <p className="text-caption" style={{ color: 'var(--text-muted)' }}>

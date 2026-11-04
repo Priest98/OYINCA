@@ -40,3 +40,15 @@ Run `tests/oyinca-brain.test.cjs`, `tests/oyinca-skills.test.cjs`, capability te
 - `metrics/traits-loader.ts` joins published TikTok videos to their upload's traits. `analyzeVideoHistory` adds content factors (`kind: 'content'`) with the same evidence gates as before, plus `bestForShares` / `bestForComments` (1.5× the account's per-view rate). One approach can win views while another gets shared or commented on, so they are never folded into one winner.
 - `LearningService` writes `history_content_<trait>` memory entries. The caption writer reads them through the learned summary.
 - Not recorded on purpose: follower count, a virality score, hard-coded length or attention rules.
+
+## Experiment engine (step 2, Nov 2026)
+
+- `experiments.ts` judges each approach a creator uses (video format, angle, opening) against their usual result on their goal (`BusinessBrain.primaryGoal`):
+  - reach is judged on median views;
+  - engagement on likes, comments and shares per view;
+  - followers on shares per view (proxy: TikTok doesn't report follows per video);
+  - sales on comments per view (proxy).
+- Status: `testing` under 3 settled posts, `scale` at ≥1.2× usual, `retire` at ≤0.8× after ≥6 posts, `improve` below usual, otherwise `steady`. The median means one viral video decides nothing.
+- `SchedulingService.experimentState` caches the state per brand for 3 h; a goal change clears the cache (`forgetExperimentState`). New posts store `contentFormat`, which the scheduler's back-to-back nudge uses to spread formats, and `experimentNote`, one line shown in the approval queue. All of this is best-effort and can't block a post.
+- `LearningService` writes an `experiments` memory entry for the caption writer. `GET /insights/history` returns `experiments`; the Intelligence page shows them with a goal picker.
+- `BusinessBrainService.update` now writes only whitelisted fields (`pickEditableBrainFields`). The DTO is an interface, so the ValidationPipe never filtered it.

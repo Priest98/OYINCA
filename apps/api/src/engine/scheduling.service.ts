@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Platform, PostStatus, ScheduleStartOption, SchedulingPlatform } from '@prisma/client';
 import { accountPreference, applyPreference, oyincaPreference, preferenceReason, type TimePreference } from './time-preference';
+import { evaluateExperiments, experimentCache, isCreatorGoal, type ExperimentState } from '../business-brain/experiments';
+import { withTraits } from '../metrics/traits-loader';
 
 interface PostingSlot {
   priority: number;
@@ -20,6 +22,8 @@ export interface SchedulingConfig {
 export interface ContentSignature {
   mediaKind: 'video' | 'image';
   contentCategory: string;
+  /** The upload's video format (content traits), when known: spread across the queue. */
+  contentFormat?: string | null;
 }
 
 export interface SlotAssignment {
@@ -33,6 +37,8 @@ export interface SlotAssignment {
 // The cross-account pattern changes slowly; recompute at most every 6 hours
 // per time zone instead of on every upload.
 const OYINCA_PATTERN_TTL_MS = 6 * 60 * 60 * 1000;
+/** Experiments move as videos settle (48 h) and metrics sync (daily), so a few hours is fresh enough. */
+const EXPERIMENT_TTL_MS = 3 * 60 * 60 * 1000;
 const oyincaPatternCache = new Map<string, { at: number; pref: TimePreference | null }>();
 
 const MAX_DAYS_TO_SEARCH = 120;
@@ -112,21 +118,22 @@ export class SchedulingService {
       tablePlatformPromise.then((platform) => this.getSlotsByDayOfWeek(platform)),
       this.prisma.post.findMany({
         where: { brandId, scheduledAt: { gte: windowStart, lt: windowEnd }, status: { not: PostStatus.REJECTED } },
-        select: { scheduledAt: true, contentCategory: true },
+        select: { scheduledAt: true, contentCategory: true, contentFormat: true },
         orderBy: { scheduledAt: 'asc' },
       }),
       this.prisma.post.findFirst({
         where: { brandId, scheduledAt: { lt: windowStart, not: null }, status: { not: PostStatus.REJECTED } },
         orderBy: { scheduledAt: 'desc' },
-        select: { scheduledAt: true, contentCategory: true },
+        select: { scheduledAt: true, contentCategory: true, contentFormat: true },
       }),
     ]);
-    const scheduled = calendar
-      .filter((post): post is { scheduledAt: Date; contentCategory: string | null } => post.scheduledAt != null)
-      .map((post) => ({ at: post.scheduledAt.getTime(), contentCategory: post.contentCategory }));
+    type CalendarPost = { scheduledAt: Date | null; contentCategory: string | null; contentFormat?: string | null };
+    const scheduled = (calendar as CalendarPost[])
+      .filter((post): post is CalendarPost & { scheduledAt: Date } => post.scheduledAt != null)
+      .map((post) => ({ at: post.scheduledAt.getTime(), contentCategory: post.contentCategory, contentFormat: post.contentFormat ?? null }));
     const takenInstants = new Set(scheduled.map((post) => post.at));
-    const predecessorOf = (instant: number): { contentCategory: string | null } | null => {
-      let found: { contentCategory: string | null } | null = beforeWindow ?? null;
+    const predecessorOf = (instant: number): { contentCategory: string | null; contentFormat?: string | null } | null => {
+      let found: { contentCategory: string | null; contentFormat?: string | null } | null = (beforeWindow as CalendarPost | null) ?? null;
       for (const post of scheduled) {
         if (post.at >= instant) break;
         found = post;
@@ -163,8 +170,12 @@ export class SchedulingService {
         // Light content-diversity nudge: avoid placing this post directly
         // after another of the same category/media kind if we can help it.
         const predecessor = predecessorOf(candidateUtc.getTime());
+        // Experiment engine: the same video format back to back makes it
+        // harder to tell approaches apart (and to the viewer, samey), so a
+        // matching format triggers the same single nudge.
         const isBackToBackSameContent =
-          predecessor?.contentCategory && predecessor.contentCategory === content.contentCategory;
+          (predecessor?.contentCategory && predecessor.contentCategory === content.contentCategory) ||
+          (content.contentFormat && predecessor?.contentFormat && predecessor.contentFormat === content.contentFormat);
         if (isBackToBackSameContent && !diversitySkipUsed) {
           diversitySkipUsed = true;
           continue; // try the next candidate time/day for this asset instead
@@ -214,6 +225,39 @@ export class SchedulingService {
       this.logger.warn(`Time preference unavailable for brand ${brandId}: ${e?.message || e}`);
       return null;
     }
+  }
+
+  /**
+   * The creator's running experiments (business-brain/experiments.ts), from
+   * their settled TikTok videos with known content and their goal. Cached per
+   * brand for EXPERIMENT_TTL_MS; never throws, because publishing must not
+   * fail over analytics.
+   */
+  async experimentState(brandId: string): Promise<ExperimentState | null> {
+    const hit = experimentCache.get(brandId);
+    if (hit && Date.now() - hit.at < EXPERIMENT_TTL_MS) return hit.state;
+    try {
+      const videos = (await this.prisma.platformVideo.findMany({
+        where: { brandId, platform: Platform.TIKTOK, postedAt: { not: null } },
+        orderBy: { postedAt: 'desc' },
+        take: 500,
+        select: { platformVideoId: true, caption: true, postedAt: true, durationSec: true, views: true, likes: true, comments: true, shares: true, postTargetId: true },
+      })) as { platformVideoId: string; caption: string | null; postedAt: Date | null; durationSec: number | null; views: number; likes: number; comments: number; shares: number; postTargetId: string | null }[];
+      const brain = (await this.prisma.businessBrain.findUnique({ where: { brandId }, select: { primaryGoal: true } })) as { primaryGoal: string | null } | null;
+      const goal = isCreatorGoal(brain?.primaryGoal) ? brain!.primaryGoal : 'reach';
+      const state = evaluateExperiments(await withTraits(this.prisma, videos), goal as any);
+      experimentCache.set(brandId, { at: Date.now(), state });
+      if (experimentCache.size > 2000) experimentCache.clear();
+      return state;
+    } catch (e: any) {
+      this.logger.warn(`Experiment state unavailable for brand ${brandId}: ${e?.message || e}`);
+      return null;
+    }
+  }
+
+  /** Called when a creator changes their goal, so the next upload sees it. */
+  forgetExperimentState(brandId: string) {
+    experimentCache.delete(brandId);
   }
 
   /** Heuristic content-type tag used for the back-to-back diversity check. */

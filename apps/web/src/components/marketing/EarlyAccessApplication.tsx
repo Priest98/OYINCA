@@ -271,9 +271,9 @@ export function EarlyAccessApplication() {
       {!q ? (
         <div className="ea-screen ea-enter-up" key="intro">
           <div className="ea-body">
-            <p className="ea-eyebrow">Early access · {places ? `${places.remaining} of ${places.places} places left` : '15 places'}</p>
+            <p className="ea-eyebrow">Early access · {places ? `${places.remaining} of ${places.places} places left` : '100 places'}</p>
             <h1 className="ea-title ea-title-xl">Your content deserves more than your camera roll.</h1>
-            <p className="ea-lede">15 places. 2 months of Oyinca Pro. Free.</p>
+            <p className="ea-lede">100 places. 2 months of Oyinca Pro. Free.</p>
             <p className="ea-help">You already have the ideas and the videos. Oyinca writes your captions and hashtags, picks a good time and publishes to TikTok once you approve.</p>
             <ul className="ea-benefits">
               {BENEFITS.map((b) => (

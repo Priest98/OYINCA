@@ -9,7 +9,7 @@ import { ACCOUNT_BANDS, AGENCY, CHALLENGES, CONTENT_READINESS, CONTENT_TYPES, DE
 import { AttributionEventDto } from './dto/attribution-event.dto';
 import * as crypto from 'crypto';
 
-export const EARLY_ACCESS_PLACES = 15;
+export const EARLY_ACCESS_PLACES = 100;
 
 @Injectable()
 export class MarketingService {

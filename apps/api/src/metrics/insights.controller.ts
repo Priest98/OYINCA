@@ -8,6 +8,7 @@ import { MetricsService } from './metrics.service';
 import { LearningService } from './learning.service';
 import { analyzeVideoHistory, beforeAfter, parseScope, scopeVideos } from './video-insights';
 import { withTraits } from './traits-loader';
+import { evaluateExperiments, GOAL_INFO, isCreatorGoal, TEST_WINDOW } from '../business-brain/experiments';
 
 /**
  * What has worked on a brand's connected accounts, from every video they have
@@ -45,27 +46,34 @@ export class InsightsController {
   }
 
   @Get('history')
-  async history(@Param('brandId') brandId: string, @Query('scope') scopeParam?: string) {
+  // Explicit types throughout: inferring this method's return through the
+  // Prisma calls overflowed the type checker.
+  async history(@Param('brandId') brandId: string, @Query('scope') scopeParam?: string): Promise<Record<string, unknown>> {
     const scope = parseScope(scopeParam);
     const entitlements = await this.entitlements.getEntitlementsForBrand(brandId);
-    const brand = await this.prisma.brand.findUniqueOrThrow({ where: { id: brandId }, select: { timezone: true } });
-    const videos = await this.prisma.platformVideo.findMany({
+    const brand = (await this.prisma.brand.findUniqueOrThrow({ where: { id: brandId }, select: { timezone: true } })) as { timezone: string };
+    type VideoRow = { platformVideoId: string; caption: string | null; postedAt: Date | null; durationSec: number | null; views: number; likes: number; comments: number; shares: number; postTargetId: string | null; socialAccount: { createdAt: Date } };
+    const videos = (await this.prisma.platformVideo.findMany({
       where: { brandId },
       select: { platformVideoId: true, caption: true, postedAt: true, durationSec: true, views: true, likes: true, comments: true, shares: true, postTargetId: true, socialAccount: { select: { createdAt: true } } },
       orderBy: { postedAt: 'desc' },
       take: 2000,
-    });
+    })) as unknown as VideoRow[];
     const all = await withTraits(this.prisma, videos.map(({ socialAccount, ...v }) => ({ ...v, connectedAt: socialAccount.createdAt })));
-    const accounts = await this.prisma.socialAccount.findMany({
+    const accounts = (await this.prisma.socialAccount.findMany({
       where: { brandId, platform: 'TIKTOK', status: 'CONNECTED', grantedScopes: { has: 'video.list' } },
       select: { historyImportedAt: true },
-    });
+    })) as { historyImportedAt: Date | null }[];
     const analysis = analyzeVideoHistory(scopeVideos(all, scope), brand.timezone);
     const sync = { connectedAccounts: accounts.length, historyComplete: accounts.length > 0 && accounts.every((a) => a.historyImportedAt) };
     if (entitlements.analyticsLevel !== 'advanced') {
       // Free plans see that their history is there, not the analysis.
       return { locked: true as const, requiredPlan: 'PRO' as const, videoCount: all.length, sync };
     }
-    return { locked: false as const, scope, ...analysis, comparison: beforeAfter(all), sync };
+    const brain = (await this.prisma.businessBrain.findUnique({ where: { brandId }, select: { primaryGoal: true } })) as { primaryGoal: string | null } | null;
+    const goal = isCreatorGoal(brain?.primaryGoal) ? brain!.primaryGoal : 'reach';
+    // Experiments always use the whole history: the baseline is "your usual".
+    const experiments = { ...evaluateExperiments(all, goal as any), testWindow: TEST_WINDOW, goals: Object.entries(GOAL_INFO).map(([key, v]) => ({ key, label: v.label })) };
+    return { locked: false as const, scope, ...analysis, comparison: beforeAfter(all), sync, experiments };
   }
 }

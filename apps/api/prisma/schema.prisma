@@ -647,6 +647,7 @@ model BusinessBrain {
   voiceSummaryUpdatedAt DateTime? @db.Timestamptz(6)
   contentPillars       String[] @default([]) // recurring themes AMAI should draw content ideas from
   goals                String[] @default([]) // e.g. "Grow followers", "Drive website traffic"
+  primaryGoal          String?  // reach | engagement | followers | sales: what the experiment engine optimises for (null = reach)
   competitiveContext   String? // free-text: who else is in their space / how to differentiate
   competitorHandles    String[] @default([]) // structured competitor names/@handles, distinct from the competitiveContext paragraph above
   avoidTopics          String[] @default([]) // hard "never post about / never say" subjects
@@ -930,6 +931,10 @@ model Post {
   // back-to-back. Nullable: posts created outside that pipeline (manual,
   // legacy) simply don't have one.
   contentCategory  String?
+  /// Upload's video format (content traits), for spreading formats across the queue.
+  contentFormat    String?
+  /// Where this post sits in the creator's experiments (business-brain/experiments.ts), shown in the approval queue.
+  experimentNote   String?
   // Which BusinessBrain.contentPillars entry (if any) this post was matched
   // to by AI Content Intelligence. Nullable: only set once that feature
   // runs; free string rather than a relation so a pillar being renamed or

@@ -1,4 +1,5 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { CREATOR_GOALS, forgetExperimentState, isCreatorGoal } from './experiments';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemoryEntryType } from '@prisma/client';
 import { AiService } from '../ai/ai.service';
@@ -22,6 +23,30 @@ export interface UpdateBusinessBrainDto {
   hashtagCount?: number;
   useEmojis?: boolean;
   ctaStyle?: string | null;
+  /** reach | engagement | followers | sales (business-brain/experiments.ts). */
+  primaryGoal?: string | null;
+}
+
+/**
+ * The only fields a client may set. The DTO is an interface, so the global
+ * ValidationPipe cannot whitelist it; without this list any BusinessBrain
+ * column (brandId, learnedInsights, ...) could be written from the request
+ * body (OWASP A08, mass assignment).
+ */
+const EDITABLE_FIELDS: (keyof UpdateBusinessBrainDto)[] = [
+  'businessDescription', 'targetAudience', 'audienceAgeRange', 'audienceLocation', 'brandVoice', 'brandPersonality',
+  'writingSamples', 'contentPillars', 'goals', 'competitiveContext', 'competitorHandles', 'avoidTopics', 'bannedPhrases',
+  'websiteUrl', 'hashtagCount', 'useEmojis', 'ctaStyle', 'primaryGoal',
+];
+
+export function pickEditableBrainFields(body: unknown): UpdateBusinessBrainDto {
+  const src = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  const out: Record<string, unknown> = {};
+  for (const key of EDITABLE_FIELDS) if (key in src) out[key] = src[key];
+  if ('primaryGoal' in out && out.primaryGoal !== null && !isCreatorGoal(out.primaryGoal)) {
+    throw new BadRequestException(`primaryGoal must be one of: ${CREATOR_GOALS.join(', ')}.`);
+  }
+  return out as UpdateBusinessBrainDto;
 }
 
 /**
@@ -81,7 +106,7 @@ export class BusinessBrainService {
   async update(brandId: string, dto: UpdateBusinessBrainDto) {
     const before = await this.getOrCreate(brandId);
     const entitlements = await this.entitlementsService.getEntitlementsForBrand(brandId);
-    const effectiveDto = { ...dto };
+    const effectiveDto = pickEditableBrainFields(dto);
     if (entitlements.businessBrainLevel !== 'advanced') {
       for (const field of BusinessBrainService.ADVANCED_ONLY_FIELDS) {
         delete effectiveDto[field];
@@ -91,6 +116,7 @@ export class BusinessBrainService {
       where: { brandId },
       data: effectiveDto,
     });
+    if ('primaryGoal' in effectiveDto) forgetExperimentState(brandId);
 
     // Only re-summarize when writingSamples actually changed content --
     // comparing arrays by JSON string is a cheap, order-sensitive-but-fine

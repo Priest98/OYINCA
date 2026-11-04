@@ -32,6 +32,7 @@ import {
   ListChecks,
   X,
   TrendingUp,
+  FlaskConical,
 } from 'lucide-react';
 
 interface QueuePost {
@@ -44,6 +45,8 @@ interface QueuePost {
   scheduledAt?: string | null;
   /** Why Oyinca picked this time, from measured results (null when the general table decided). */
   scheduleReason?: string | null;
+  /** Where this post sits in the creator's experiments (Oyinca Brain). */
+  experimentNote?: string | null;
   targets?: { platform: string; socialAccountId?: string }[];
   media?: { order?: number; asset: { blobUrl: string | null; mimeType: string } }[];
   postType?: 'SINGLE' | 'CAROUSEL';
@@ -669,6 +672,12 @@ export default function ApprovalQueuePage() {
                     <p className="text-xs flex items-start gap-1.5 -mt-1" style={{ color: 'var(--text-secondary)' }}>
                       <TrendingUp className="h-3.5 w-3.5 shrink-0 mt-px" style={{ color: 'var(--accent-success)' }} aria-hidden />
                       <span>{post.scheduleReason}</span>
+                    </p>
+                  )}
+                  {post.experimentNote && !isEditing && (
+                    <p className="text-xs flex items-start gap-1.5 -mt-1" style={{ color: 'var(--text-secondary)' }}>
+                      <FlaskConical className="h-3.5 w-3.5 shrink-0 mt-px" style={{ color: 'var(--accent-primary)' }} aria-hidden />
+                      <span>{post.experimentNote}</span>
                     </p>
                   )}
 

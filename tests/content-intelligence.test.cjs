@@ -123,3 +123,77 @@ test('the daily learning hands content findings to the caption writer', () => {
   const sql = fs.readFileSync(path.join(__dirname, '../apps/api/prisma/migrations/20261104100000_content_traits/migration.sql'), 'utf8');
   assert.match(sql, /ADD COLUMN "contentTraits" JSONB/);
 });
+
+// ── Step 2: the experiment engine ──
+const { evaluateExperiments, noteForUpload, experimentGuidance, statusFor, forgetExperimentState, experimentCache } = require(api('business-brain/experiments'));
+
+test('approach status is adaptive: testing until 3 posts, scaled early when clearly ahead, retired only after 6', () => {
+  assert.equal(statusFor(2, 3.0), 'testing');
+  assert.equal(statusFor(3, 1.25), 'scale');
+  assert.equal(statusFor(4, 0.5), 'improve'); // clearly behind, but too few posts to drop
+  assert.equal(statusFor(6, 0.7), 'retire');
+  assert.equal(statusFor(8, 1.0), 'steady');
+  assert.equal(statusFor(8, null), 'testing');
+});
+
+function experimentRows() {
+  const rows = [];
+  for (let i = 0; i < 6; i++) rows.push(video(i, 1000, null, { shares: 2, comments: 5 }));
+  for (let i = 6; i < 10; i++) rows.push(video(i, 2500, T('demonstration', 'entertainment', true), { shares: 3, comments: 6 }));
+  for (let i = 10; i < 17; i++) rows.push(video(i, 600, { ...T('talking_head', 'value', false), opening: 'slow_intro' }, { shares: 20, comments: 4 }));
+  rows.push(video(17, 900, T('story', 'emotion', false)));
+  return rows;
+}
+
+test('the goal decides what "better" means: views for reach, shares per view for followers', () => {
+  const reach = evaluateExperiments(experimentRows(), 'reach', NOW);
+  const byKey = (s, f, k) => s.approaches.find((a) => a.factor === f && a.key === k);
+  assert.equal(byKey(reach, 'format', 'demonstration').status, 'scale');
+  assert.equal(byKey(reach, 'format', 'talking_head').status, 'retire');
+  assert.equal(byKey(reach, 'opening', 'slow_intro').status, 'retire');
+  assert.equal(byKey(reach, 'format', 'story').status, 'testing');
+  const followers = evaluateExperiments(experimentRows(), 'followers', NOW);
+  assert.equal(byKey(followers, 'format', 'talking_head').status, 'scale'); // shared far more per view
+  assert.match(followers.proxy, /doesn’t report follows/);
+  assert.equal(reach.approaches[0].status, 'scale'); // most useful first
+});
+
+test('each new upload gets one honest line for the approval queue', () => {
+  const state = evaluateExperiments(experimentRows(), 'reach', NOW);
+  assert.match(noteForUpload(state, T('demonstration', 'entertainment', true)), /Demonstration: \d+% above your usual views over 4 posts/);
+  assert.match(noteForUpload(state, { ...T('talking_head', 'value', false), opening: 'slow_intro' }), /below your usual views over 7 posts\. Worth trying a different approach\./);
+  assert.match(noteForUpload(state, { ...T('story', 'emotion', false), opening: 'story' }), /^Testing story \/ experience: post 2 of 6/);
+  // A retiring angle outranks everything, then scaling; a first-time format comes last.
+  assert.match(noteForUpload(state, T('tutorial', 'value', true)), /^Teaches something: \d+% below your usual views over 7 posts/);
+  assert.match(noteForUpload(state, T('tutorial', 'entertainment', true)), /^Entertains: \d+% above/);
+  assert.match(noteForUpload(state, { ...T('tutorial', 'promotion', true), opening: 'other' }), /^First tutorial \/ how-to post/);
+  assert.equal(noteForUpload(null, T('story', 'emotion', false)), null);
+  assert.equal(noteForUpload(state, null), null);
+});
+
+test('the caption writer is told what is working, what is not, and what is still being tested', () => {
+  const g = experimentGuidance(evaluateExperiments(experimentRows(), 'reach', NOW));
+  assert.match(g, /Creator goal: reach more people \(judged on views\)/);
+  assert.match(g, /Working: .*demonstration/);
+  assert.match(g, /Not working: .*talking to camera/);
+  assert.match(g, /Still testing: .*story/);
+  assert.equal(experimentGuidance(evaluateExperiments([], 'reach', NOW)), null);
+});
+
+test('the scheduler spreads video formats instead of stacking one kind back to back', () => {
+  const src = fs.readFileSync(api('engine/scheduling.service.ts'), 'utf8');
+  assert.match(src, /content\.contentFormat && predecessor\?\.contentFormat && predecessor\.contentFormat === content\.contentFormat/);
+  const engine = fs.readFileSync(api('engine/engine.service.ts'), 'utf8');
+  assert.match(engine, /contentFormat,\s*\n\s*experimentNote,/);
+  assert.match(engine, /Experiment note skipped/); // best-effort, never blocks a post
+});
+
+test('the goal is validated, only editable Brain fields can be written, and a goal change takes effect at once', () => {
+  const { pickEditableBrainFields } = require(api('business-brain/business-brain.service'));
+  assert.deepEqual(pickEditableBrainFields({ primaryGoal: 'sales', brandVoice: 'Calm', brandId: 'someone-else', learnedInsights: { x: 1 } }), { primaryGoal: 'sales', brandVoice: 'Calm' });
+  assert.throws(() => pickEditableBrainFields({ primaryGoal: 'go viral' }), /primaryGoal must be one of/);
+  assert.deepEqual(pickEditableBrainFields({ primaryGoal: null }), { primaryGoal: null });
+  experimentCache.set('b1', { at: Date.now(), state: null });
+  forgetExperimentState('b1');
+  assert.equal(experimentCache.has('b1'), false);
+});

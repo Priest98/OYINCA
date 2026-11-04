@@ -164,16 +164,16 @@ test('a complimentary trial lapses to Free at its end; paid trials and plans are
   assert.equal(svc.effectivePlan({ plan: 'PRO', status: 'ACTIVE', provider: null, currentPeriodEnd: past }, now), 'PRO');
 });
 
-test('early access closes at 15 places: the 15th gets in, the 16th is turned away', async () => {
-  const fourteen = serviceWith(null, 14);
-  const r = await fourteen.service.applyEarlyAccess(operator());
-  assert.equal(r.placeNumber, 15);
-  assert.match(fourteen.calls.notes[0].body, /#15 of 15/);
-  const full = serviceWith(null, 15);
+test('early access closes at 100 places: the 100th gets in, the 101st is turned away', async () => {
+  const almost = serviceWith(null, 99);
+  const r = await almost.service.applyEarlyAccess(operator());
+  assert.equal(r.placeNumber, 100);
+  assert.match(almost.calls.notes[0].body, /#100 of 100/);
+  const full = serviceWith(null, 100);
   await assert.rejects(full.service.applyEarlyAccess(operator()), /Early access is full/);
   assert.equal(full.calls.created, null);
-  assert.deepEqual(await full.service.getEarlyAccessAvailability(), { places: 15, taken: 15, remaining: 0, open: false });
-  assert.deepEqual(await serviceWith(null, 4).service.getEarlyAccessAvailability(), { places: 15, taken: 4, remaining: 11, open: true });
+  assert.deepEqual(await full.service.getEarlyAccessAvailability(), { places: 100, taken: 100, remaining: 0, open: false });
+  assert.deepEqual(await serviceWith(null, 4).service.getEarlyAccessAvailability(), { places: 100, taken: 4, remaining: 96, open: true });
 });
 
 const { seedBrainFromApplication } = require('../apps/api/src/billing/early-access-grant');

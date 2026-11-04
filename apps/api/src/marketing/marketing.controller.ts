@@ -22,7 +22,7 @@ export class MarketingController {
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('early-access/apply')
   async applyEarlyAccess(@Body() dto: OperatorApplicationDto, @Req() req: any) {
-    // Bot check before anything is saved: the 15 places can't be filled by a script.
+    // Bot check before anything is saved: the places can't be filled by a script.
     await verifyTurnstile(dto.turnstileToken, req?.ip);
     const { turnstileToken: _token, ...application } = dto;
     return this.marketingService.applyEarlyAccess(application as OperatorApplicationDto);
