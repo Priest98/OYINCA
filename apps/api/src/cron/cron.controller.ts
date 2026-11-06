@@ -9,6 +9,8 @@ import { HealthEngineService } from '../health/health-engine.service';
 import { MetricsService } from '../metrics/metrics.service';
 import { LearningService } from '../metrics/learning.service';
 import { OyincaBrainService } from '../business-brain/oyinca-brain.service';
+import { MediaAgeOutService } from '../admin/media-ageout.service';
+import { StorageUsageService } from '../admin/storage-usage.service';
 
 /**
  * Endpoints that trigger publishing/Drive-sync on a schedule. These replace
@@ -56,6 +58,8 @@ export class CronController {
     private readonly learningService: LearningService,
     private readonly oyincaBrain: OyincaBrainService,
     private readonly kayo: KayoService,
+    private readonly mediaAgeOut: MediaAgeOutService,
+    private readonly storageUsage: StorageUsageService,
   ) {}
 
   private assertAuthorized(authHeader?: string) {
@@ -199,6 +203,13 @@ export class CronController {
     // Kayo screenshots past their 30-day retention.
     const cleanup = await this.kayo.deleteExpiredAttachments().catch((error: any) => { this.logger.warn(`kayo attachment cleanup failed: ${error?.message || error}`); return null; });
     if (cleanup) this.logger.log(`kayo-attachments-expired: deleted ${cleanup.deleted}`);
+    // Delete uploads older than 30 days that never made it to a live post.
+    // Phase 0 of the R2 migration: stops failed/orphaned files piling up
+    // and warns before Vercel Blob's Hobby cap locks us out for 30 days.
+    const ageOut = await this.mediaAgeOut.run(false).catch((error: any) => { this.logger.warn(`media age-out failed: ${error?.message || error}`); return null; });
+    if (ageOut) this.logger.log(`media-ageout: ${JSON.stringify(ageOut)}`);
+    const storage = await this.storageUsage.checkAndAlert().catch((error: any) => { this.logger.warn(`storage usage check failed: ${error?.message || error}`); return null; });
+    if (storage) this.logger.log(`storage-usage: ${JSON.stringify(storage)}`);
     return { success: true };
   }
 

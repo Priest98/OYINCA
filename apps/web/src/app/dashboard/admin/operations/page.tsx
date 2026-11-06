@@ -83,6 +83,7 @@ export default function OperationsPage() {
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [storage, setStorage] = useState<{ storedBytes: number; storedFiles: number; storageGB: number; hobbyRatio: number; warn: boolean } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -90,6 +91,7 @@ export default function OperationsPage() {
     apiFetch<Ops>(`/admin/operations?days=${days}`)
       .then((d) => { if (active) setData(d); })
       .catch((e: unknown) => { if (active) setError(errorText(e) || "Couldn't load operations."); });
+    apiFetch<typeof storage>(`/admin/storage/usage`).then((s) => { if (active) setStorage(s); }).catch(() => { if (active) setStorage(null); });
     return () => { active = false; };
   }, [days, reload]);
 
@@ -274,6 +276,24 @@ export default function OperationsPage() {
           <Stat label="Conversations" value={data.support.conversations} />
           <Stat label="Escalated" value={data.support.escalated} tone={data.support.escalated ? 'warn' : undefined} />
         </div>
+      </Section>
+
+      <Section
+        title="Storage"
+        note={
+          <>
+            From Oyinca&rsquo;s own records. Vercel Blob&rsquo;s own transfer and operation counters live only in the <Link href="https://vercel.com/storage/blob" target="_blank" rel="noreferrer" className="underline">Vercel dashboard</Link>. Phase 0: an abandoned upload is deleted after 30 days.
+          </>
+        }
+      >
+        {storage ? (
+          <div className="grid grid-cols-2 gap-3">
+            <Stat label="Stored" value={`${storage.storageGB.toFixed(2)} GB`} tone={storage.warn ? 'warn' : undefined} sub={`${storage.storedFiles.toLocaleString('en-US')} files`} />
+            <Stat label="of Hobby cap (1 GB)" value={`${(storage.hobbyRatio * 100).toFixed(0)}%`} tone={storage.warn ? 'warn' : undefined} sub={storage.warn ? 'Approaching Blob lockout. Upgrade to Pro or run age-out.' : 'Within limit.'} />
+          </div>
+        ) : (
+          <Empty>Storage usage is not available.</Empty>
+        )}
       </Section>
     </div>
   );

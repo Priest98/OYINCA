@@ -14,18 +14,20 @@ import { CustomersController } from './customers.controller';
 import { CustomersService } from './customers.service';
 import { HealthController } from './health.controller';
 import { MediaCleanupService } from './media-cleanup.service';
+import { MediaAgeOutService } from './media-ageout.service';
+import { StorageUsageService } from './storage-usage.service';
 import { CustomerActionsService } from './customer-actions.service';
 
 @Module({
   imports: [TelegramModule, HealthModule],
   controllers: [AdminController, ContentInsightsController, ErrorsController, LogsController, AuditLogController, CustomersController, HealthController],
-  providers: [AdminService, ErrorsService, AuditLogService, ErrorCaptureService, CustomersService, MediaCleanupService, CustomerActionsService],
+  providers: [AdminService, ErrorsService, AuditLogService, ErrorCaptureService, CustomersService, MediaCleanupService, MediaAgeOutService, StorageUsageService, CustomerActionsService],
   // ErrorCaptureService is retrieved via app.get() in main.ts to build the
   // global exception filter, which runs outside Nest's normal DI-resolved
   // controller/provider graph (see SentryExceptionFilter's constructor).
   // AuditLogService is also consumed by BillingModule's PricingAdminService
   // (admin pricing dashboard changes are exactly the kind of privileged,
   // consequential action this audit trail exists for).
-  exports: [ErrorCaptureService, AuditLogService],
+  exports: [ErrorCaptureService, AuditLogService, MediaAgeOutService, StorageUsageService],
 })
 export class AdminModule {}

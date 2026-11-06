@@ -4,6 +4,8 @@ import { PlatformAdminGuard } from '../auth/platform-admin.guard';
 import { SameOriginJsonGuard } from '../auth/same-origin-json.guard';
 import { AdminService } from './admin.service';
 import { MediaCleanupService } from './media-cleanup.service';
+import { MediaAgeOutService } from './media-ageout.service';
+import { StorageUsageService } from './storage-usage.service';
 import { AuditLogService } from './audit-log.service';
 import { Throttle } from '@nestjs/throttler';
 
@@ -19,6 +21,8 @@ export class AdminController {
   constructor(
     private readonly adminService: AdminService,
     private readonly mediaCleanup: MediaCleanupService,
+    private readonly mediaAgeOut: MediaAgeOutService,
+    private readonly storageUsage: StorageUsageService,
     private readonly auditLog: AuditLogService,
   ) {}
 
@@ -48,6 +52,39 @@ export class AdminController {
       await this.auditLog.record({
         adminUserId: req.user.id,
         action: 'media.cleanup_published',
+        resourceType: 'MediaAsset',
+        newState: report,
+      });
+    }
+    return report;
+  }
+
+  /**
+   * How much of Vercel Blob's Hobby storage limit Oyinca is using, from our
+   * own records. See StorageUsageService: Vercel's own transfer and
+   * operation counters live only in the Vercel dashboard.
+   */
+  @Get('storage/usage')
+  async storageSnapshot() {
+    return this.storageUsage.snapshot();
+  }
+
+  /**
+   * Age-out of uploads sitting unused for 30 days (failed, cancelled,
+   * draft, orphaned). Dry run unless `?confirm=delete`. The daily cron
+   * runs this automatically; this endpoint is for cleaning up ahead of
+   * schedule or inspecting what would go.
+   */
+  @Post('media/age-out')
+  @UseGuards(SameOriginJsonGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async ageOutMedia(@Req() req: any, @Query('confirm') confirm?: string) {
+    const dryRun = confirm !== 'delete';
+    const report = await this.mediaAgeOut.run(dryRun);
+    if (!dryRun) {
+      await this.auditLog.record({
+        adminUserId: req.user.id,
+        action: 'media.age_out',
         resourceType: 'MediaAsset',
         newState: report,
       });
