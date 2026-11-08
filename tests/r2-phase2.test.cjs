@@ -74,6 +74,8 @@ test('multipart: parts are signed offline, completed in order, and unsafe keys r
   assert.match(signed, /partNumber=2/);
   assert.match(signed, /uploadId=UP1/);
   assert.match(signed, /X-Amz-Expires=3600/);
+  // A browser PUT cannot supply a checksum the signature expects.
+  assert.doesNotMatch(signed, /x-amz-checksum|x-amz-sdk-checksum-algorithm/i);
   await p.completeMultipart(key, 'UP1', [{ partNumber: 2, etag: '"b"' }, { partNumber: 1, etag: '"a"' }]);
   assert.deepEqual(sent.at(-1).input.MultipartUpload.Parts.map((x) => x.PartNumber), [1, 2]);
   await assert.rejects(() => p.createMultipart('../x', 'video/mp4'), /Unsafe/);
@@ -191,4 +193,20 @@ test('registration, policy, Gemini and the web uploader are wired for R2 without
 
 test('the 64 MB video cap is untouched until TikTok chunked upload exists', () => {
   assert.match(read('apps/api/src/media/analysis-limits.ts'), /MAX_VIDEO_ANALYSIS_BYTES = 64_000_000/);
+});
+
+test('the S3 SDK is pinned to the version these tests run against', () => {
+  const pkg = JSON.parse(read('apps/api/package.json')).dependencies;
+  const lock = JSON.parse(read('package-lock.json')).packages;
+  for (const name of ['@aws-sdk/client-s3', '@aws-sdk/s3-request-presigner']) {
+    assert.match(pkg[name], /^\d+\.\d+\.\d+$/, `${name} must not float`);
+    assert.equal(lock[`node_modules/${name}`].version, pkg[name]);
+    assert.equal(require(`${name}/package.json`).version, pkg[name], 'installed version matches');
+  }
+});
+
+test('the dashboard may render R2 media and the file route is not rate limited', () => {
+  assert.match(read('apps/web/next.config.ts'), /hostname: "oyinca\.com",\s*pathname: "\/api\/media\/r2\/\*\*"/);
+  assert.match(read('apps/api/src/media/media-r2-file.controller.ts'), /@SkipThrottle\(\)/);
+  assert.match(read('apps/api/src/storage/r2-provider.ts'), /new URL\(process\.env\.R2_ENDPOINT[^)]*\)\.origin/);
 });

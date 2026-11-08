@@ -1,4 +1,5 @@
 import { Controller, Get, NotFoundException, Req, Res } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { StorageService } from '../storage/storage.service';
 import { R2_ROUTE, isSafeR2Key } from '../storage/r2-urls';
@@ -14,6 +15,8 @@ const RANGE = /^bytes=\d*-\d*$/;
  * providers fetch from here. Keys carry a random suffix, so the URL is as
  * unguessable as the public Blob URLs it replaces.
  */
+// Public, cacheable file route: a library of thumbnails must not trip the per-IP rate limit.
+@SkipThrottle()
 @Controller('media')
 export class MediaR2FileController {
   constructor(private readonly storage: StorageService) {}

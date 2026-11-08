@@ -54,7 +54,8 @@ export class R2StorageProvider implements StorageProvider {
     if (!this.cached) {
       this.cached = new S3Client({
         region: 'auto',
-        endpoint: process.env.R2_ENDPOINT,
+        // Origin only: an endpoint copied with a trailing /<bucket> would double the bucket in every key.
+        endpoint: new URL(process.env.R2_ENDPOINT || 'https://invalid.invalid').origin,
         credentials: {
           accessKeyId: process.env.R2_ACCESS_KEY_ID || '',
           secretAccessKey: process.env.R2_SECRET_ACCESS_KEY || '',

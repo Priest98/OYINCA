@@ -162,6 +162,12 @@ const nextConfig: NextConfig = {
         hostname: "*.public.blob.vercel-storage.com",
       },
       {
+        // Cloudflare R2 media, served through our own domain (see apps/api/src/storage/r2-urls.ts).
+        protocol: "https",
+        hostname: "oyinca.com",
+        pathname: "/api/media/r2/**",
+      },
+      {
         // Higgsfield-generated cinematic landing-page background assets.
         protocol: "https",
         hostname: "d8j0ntlcm91z4.cloudfront.net",
