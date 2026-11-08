@@ -115,7 +115,7 @@ export async function uploadToR2(
 
     const pending: number[] = [];
     for (let n = 1; n <= current.partCount; n++) if (!done[n]) pending.push(n);
-    let urls: Record<number, string> = {};
+    const urls: Record<number, string> = {};
     if (current.urls) current.urls.forEach((u, i) => { urls[i + 1] = u; });
     const missing = pending.filter((n) => !urls[n]);
     if (missing.length) {
