@@ -206,6 +206,6 @@ test('F9 upgrades: the patched versions are pinned and the blob 1.0 overwrite ch
   assert.ok(gte(at('node_modules/nodemailer'), '8.0.9'));
   assert.ok(gte(at('node_modules/sharp'), '0.35.5'));
   for (const k of ['node_modules/@vercel/blob/node_modules/undici', 'apps/web/node_modules/undici']) if (lock[k]) assert.ok(gte(lock[k].version, '6.23.0'), `${k} is a patched undici`);
-  const storage = read('apps/api/src/storage/storage.service.ts');
-  assert.match(storage, /addRandomSuffix: false,[\s\S]*?allowOverwrite: true/, 'exact-path upload can still replace its file');
+  const storage = read('apps/api/src/storage/blob-provider.ts');
+  assert.match(storage, /addRandomSuffix: !options\?\.exact,[\s\S]*?allowOverwrite: true/, 'exact-path upload can still replace its file');
 });

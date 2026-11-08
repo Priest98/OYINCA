@@ -1,51 +1,41 @@
 /// <reference types="multer" />
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
-import { put, del, head } from '@vercel/blob';
+import { BlobStorageProvider } from './blob-provider';
+import type { StorageProvider } from './storage-provider';
+
+const NOT_CONFIGURED =
+  'Media storage is not configured. Ask an admin to add BLOB_READ_WRITE_TOKEN to the API environment variables.';
 
 /**
- * Real media storage backed by Vercel Blob.
- *
- * Requires a BLOB_READ_WRITE_TOKEN environment variable (create a Blob store
- * in your Vercel project -> Storage -> Blob, then copy the token into
- * apps/api/.env and your deployment's environment variables).
+ * Media storage. Callers use this class only; the backend behind it is a
+ * StorageProvider (Vercel Blob today, Cloudflare R2 in a later phase), so
+ * moving files between backends never touches the callers.
  */
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
+  private readonly provider: StorageProvider = new BlobStorageProvider();
 
-  private get token(): string | undefined {
-    return process.env.BLOB_READ_WRITE_TOKEN;
+  /** True when the URL points at a file held by this backend. */
+  owns(url: string): boolean {
+    return this.provider.owns(url);
   }
 
   async inspectUpload(url: string) {
-    if (!this.token) throw new InternalServerErrorException('Media storage is not configured.');
-    // Authenticated store metadata, rather than client-supplied size/type.
-    return head(url, { token: this.token });
+    if (!this.provider.isConfigured()) throw new InternalServerErrorException('Media storage is not configured.');
+    // Authoritative store metadata, rather than client-supplied size/type.
+    return this.provider.head(url);
   }
 
   async uploadFile(file: Express.Multer.File, brandId: string): Promise<{ url: string; size: number; mimeType: string }> {
-    if (!this.token) {
-      throw new InternalServerErrorException(
-        'Media storage is not configured. Ask an admin to add BLOB_READ_WRITE_TOKEN to the API environment variables.',
-      );
-    }
+    if (!this.provider.isConfigured()) throw new InternalServerErrorException(NOT_CONFIGURED);
 
     const safeName = (file.originalname || 'upload').replace(/[^a-zA-Z0-9.\-_]/g, '_');
     const pathname = `${brandId}/${Date.now()}-${safeName}`;
 
     try {
-      const blob = await put(pathname, file.buffer, {
-        access: 'public',
-        contentType: file.mimetype,
-        token: this.token,
-        addRandomSuffix: true,
-      });
-
-      return {
-        url: blob.url,
-        size: file.size,
-        mimeType: file.mimetype,
-      };
+      const stored = await this.provider.put(pathname, file.buffer, file.mimetype);
+      return { url: stored.url, size: file.size, mimeType: file.mimetype };
     } catch (error: any) {
       this.logger.error(`Storage upload error: ${error?.message || error}`);
       throw new InternalServerErrorException(
@@ -56,24 +46,14 @@ export class StorageService {
 
   /** Used by non-multer upload sources, e.g. files pulled in from Google Drive. */
   async uploadBuffer(buffer: Buffer, filename: string, mimeType: string, brandId: string): Promise<{ url: string; size: number; mimeType: string }> {
-    if (!this.token) {
-      throw new InternalServerErrorException(
-        'Media storage is not configured. Ask an admin to add BLOB_READ_WRITE_TOKEN to the API environment variables.',
-      );
-    }
+    if (!this.provider.isConfigured()) throw new InternalServerErrorException(NOT_CONFIGURED);
 
     const safeName = (filename || 'drive-file').replace(/[^a-zA-Z0-9.\-_]/g, '_');
     const pathname = `${brandId}/${Date.now()}-${safeName}`;
 
     try {
-      const blob = await put(pathname, buffer, {
-        access: 'public',
-        contentType: mimeType,
-        token: this.token,
-        addRandomSuffix: true,
-      });
-
-      return { url: blob.url, size: buffer.byteLength, mimeType };
+      const stored = await this.provider.put(pathname, buffer, mimeType);
+      return { url: stored.url, size: buffer.byteLength, mimeType };
     } catch (error: any) {
       this.logger.error(`Storage upload (buffer) error: ${error?.message || error}`);
       throw new InternalServerErrorException('We could not save that file to storage.');
@@ -86,30 +66,19 @@ export class StorageService {
    * externally-dictated filenames -- e.g. a TikTok domain-ownership
    * verification file, which must live at the literal path TikTok's portal
    * specifies for `pull_by_url` (photo posting) to be verifiable at all.
-   * Every other upload path in this file deliberately keeps
-   * addRandomSuffix: true to avoid collisions; this is the one legitimate
-   * exception.
+   * Every other upload path deliberately gets a random suffix to avoid
+   * collisions; this is the one legitimate exception.
    */
   async uploadExact(pathname: string, content: string, contentType: string): Promise<{ url: string }> {
-    if (!this.token) {
-      throw new InternalServerErrorException('Media storage is not configured.');
-    }
-    const blob = await put(pathname, content, {
-      access: 'public',
-      contentType,
-      token: this.token,
-      addRandomSuffix: false,
-      // @vercel/blob 1.0+ refuses to replace an existing path unless asked;
-      // re-uploading the verification file must keep working as before.
-      allowOverwrite: true,
-    });
-    return { url: blob.url };
+    if (!this.provider.isConfigured()) throw new InternalServerErrorException('Media storage is not configured.');
+    const stored = await this.provider.put(pathname, content, contentType, { exact: true });
+    return { url: stored.url };
   }
 
   async deleteFile(fileUrl: string): Promise<void> {
-    if (!fileUrl || !this.token) return;
+    if (!fileUrl || !this.provider.isConfigured()) return;
     try {
-      await del(fileUrl, { token: this.token });
+      await this.provider.delete(fileUrl);
     } catch (error: any) {
       // Deletion failures shouldn't block the caller's primary action (e.g.
       // marking a post published) — log and move on.

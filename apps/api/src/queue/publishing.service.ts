@@ -30,6 +30,7 @@ import {
   TikTokCreatorInfo,
 } from '../oauth/tiktok-post-settings';
 import { describeTikTokFailReason, probeVideo, tiktokVideoProblems } from '../media-optimization/video-probe';
+import { ownBlobPathname } from '../storage/blob-hosts';
 
 const MAX_PUBLISH_ATTEMPTS = 3;
 
@@ -2095,9 +2096,8 @@ export class PublishingService {
     // the problem entirely without needing TikTok's portal to ever see the
     // Blob domain at all.
     const proxiedImageUrls = imageUrls.map((url) => {
-      const blobHost = 'nngbo9dlq90oakni.public.blob.vercel-storage.com';
-      if (!url.includes(blobHost)) return url; // not our Blob store -- leave as-is
-      const pathname = url.split(blobHost)[1]?.replace(/^\//, '') ?? '';
+      const pathname = ownBlobPathname(url);
+      if (pathname === null) return url; // not our Blob store -- leave as-is
       return `${getAppUrl()}/api/media/proxy/${pathname}`;
     });
 

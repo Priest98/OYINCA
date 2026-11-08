@@ -1,6 +1,7 @@
 import { Controller, Get, NotFoundException, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Readable } from 'stream';
+import { blobPublicOrigin } from '../storage/blob-hosts';
 
 /**
  * Streams Oyinca's Vercel Blob storage content through the app's own
@@ -45,7 +46,6 @@ import { Readable } from 'stream';
  * (the one thing TikTok pulls through it) and rejects path tricks, so the
  * domain can't be used to host arbitrary files such as HTML or scripts.
  */
-const BLOB_STORAGE_ORIGIN = 'https://nngbo9dlq90oakni.public.blob.vercel-storage.com';
 const ROUTE_PREFIX = '/api/media/proxy/';
 /** Only raster images TikTok photo posts accept; never SVG/HTML/scripts. */
 const PROXYABLE_CONTENT_TYPE = /^image\/(jpeg|jpg|png|webp)(;|$)/;
@@ -67,7 +67,7 @@ export class MediaProxyController {
       throw new NotFoundException();
     }
 
-    const upstream = await fetch(`${BLOB_STORAGE_ORIGIN}/${suffix}`);
+    const upstream = await fetch(`${blobPublicOrigin()}/${suffix}`);
     if (!upstream.ok || !upstream.body) {
       res.status(upstream.status || 404).end();
       return;

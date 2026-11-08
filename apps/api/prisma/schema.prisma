@@ -809,6 +809,9 @@ model MediaAsset {
   mimeType         String
   sizeBytes        Int         @default(0)
   blobUrl          String?
+  /// Which storage backend holds the file (BLOB today, R2 later) and its key there.
+  storageProvider  String      @default("BLOB")
+  storageKey       String?
   source           ContentSource @default(DIRECT_UPLOAD)
   status           MediaStatus @default(PENDING)
   linkedPostId     String?
@@ -871,6 +874,8 @@ model OptimizedMediaAsset {
   platform       String     // matches a media-optimization platform-rules config key, e.g. "INSTAGRAM", "TIKTOK" -- intentionally a free string, not the Platform enum, so the optimization layer stays decoupled from the publishing layer's platform list
   kind           String     // "image" | "video"
   blobUrl        String
+  storageProvider String    @default("BLOB")
+  storageKey     String?
   width          Int?
   height         Int?
   durationSeconds Float?

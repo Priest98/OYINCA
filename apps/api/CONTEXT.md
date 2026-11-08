@@ -15,7 +15,7 @@
 - `engine`, `queue`, `posts`: content workflow, scheduling, approval, and publishing.
 - `oauth`, `webhooks`: external account lifecycle and callbacks.
 - `billing`: plans, subscriptions, usage, and entitlements.
-- `media`, `storage`, `media-optimization`: upload ownership and derived assets.
+- `media`, `storage`, `media-optimization`: upload ownership and derived assets. Files go through `StorageService`, which delegates to a `StorageProvider` (`storage/storage-provider.ts`; Vercel Blob today, R2 planned). Blob URL rules live only in `storage/blob-hosts.ts`.
 - `metrics`, `growth`: outcome collection, learning, and replies.
 - `dashboard`: read-only startup orchestration. It resolves organization and
   entitlement context once, then loads the small engine, post-stat, and

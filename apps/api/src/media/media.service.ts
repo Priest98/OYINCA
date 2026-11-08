@@ -9,6 +9,7 @@ import { claimedMimeTypeMatchesBytes } from './magic-bytes.util';
 import { dispatchMediaProcessing } from '../engine/media-dispatch';
 import { deleteStoredFiles, storedFileUrls } from './stored-files';
 import { assertSupportedVideoSize, MAX_VIDEO_ANALYSIS_BYTES } from './analysis-limits';
+import { isBlobUrl } from '../storage/blob-hosts';
 
 // Kept in sync with apps/web/src/app/api/media-upload-token/route.ts's
 // ALLOWED_CONTENT_TYPES (that route gates what the browser is even allowed
@@ -114,7 +115,7 @@ export class MediaService {
     userId?: string,
   ) {
     if (!dto?.url) throw new BadRequestException('No file URL provided.');
-    if (!/^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//.test(dto.url)) {
+    if (!isBlobUrl(dto.url)) {
       throw new BadRequestException('Invalid upload URL.');
     }
     assertAllowedMimeType(dto.mimeType);
