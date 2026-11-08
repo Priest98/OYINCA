@@ -3,6 +3,7 @@
 import { errorText } from '@/lib/errors';
 import { useCallback, useEffect, useRef, useState } from "react";
 import { upload } from "@vercel/blob/client";
+import { uploadToR2 } from "@/lib/r2-upload";
 import {
   UploadCloud, FolderUp, FileUp, CheckCircle, AlertCircle, Loader2, RotateCcw, X,
 } from "lucide-react";
@@ -90,20 +91,27 @@ async function uploadAndRegister(
   const check = checkFile(file, policyBody as UploadPolicy);
   if (!check.ok) throw new Error(check.reason);
 
-  // The path's extension always matches the file's real type; the token
-  // route picks the image or video limit from it.
-  const pathname = uploadPathname(brandId, file);
+  // Brands on R2 upload in signed parts straight to R2; everyone else uploads to Blob.
+  let fileUrl: string;
+  if ((policyBody as { storage?: string } | null)?.storage === "R2") {
+    fileUrl = await uploadToR2(brandId, file, contentTypeOf(file) || "application/octet-stream", onProgress, signal);
+  } else {
+    // The path's extension always matches the file's real type; the token
+    // route picks the image or video limit from it.
+    const pathname = uploadPathname(brandId, file);
 
-  const blob = await upload(pathname, file, {
-    access: "public",
-    contentType: contentTypeOf(file),
-    multipart: file.size > MULTIPART_THRESHOLD_BYTES,
-    handleUploadUrl: "/api/media-upload-token",
-    abortSignal: signal,
-    onUploadProgress: (progressEvent) => {
-      onProgress(Math.round(progressEvent.percentage));
-    },
-  });
+    const blob = await upload(pathname, file, {
+      access: "public",
+      contentType: contentTypeOf(file),
+      multipart: file.size > MULTIPART_THRESHOLD_BYTES,
+      handleUploadUrl: "/api/media-upload-token",
+      abortSignal: signal,
+      onUploadProgress: (progressEvent) => {
+        onProgress(Math.round(progressEvent.percentage));
+      },
+    });
+    fileUrl = blob.url;
+  }
 
   const res = await fetch(`${API_BASE}/brands/${brandId}/media/register`, {
     method: "POST",
@@ -113,7 +121,7 @@ async function uploadAndRegister(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      url: blob.url,
+      url: fileUrl,
       size: file.size,
       mimeType: contentTypeOf(file) || "application/octet-stream",
       filename: file.name,

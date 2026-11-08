@@ -11,6 +11,7 @@ import {
 import { withRequestDeadline } from '../util/request-deadline';
 import { INLINE_MEDIA_BYTES, MAX_VIDEO_ANALYSIS_BYTES } from '../../media/analysis-limits';
 import { isBlobUrl } from '../../storage/blob-hosts';
+import { isR2FileUrl } from '../../storage/r2-urls';
 
 // Overridable without a code change (e.g. GEMINI_MODEL=gemini-flash-lite-latest
 // for lower cost) once the chosen model is verified against this API key.
@@ -252,8 +253,8 @@ export class GeminiProvider implements AiProviderAdapter {
         parts.push({ text: part.text });
       } else if (part.type === 'video_url') {
         const url = new URL(part.video_url.url);
-        if (!isBlobUrl(url.href)) {
-          throw new Error('Video analysis requires a registered Blob asset.');
+        if (!isBlobUrl(url.href) && !isR2FileUrl(url.href)) {
+          throw new Error('Video analysis requires a registered media asset.');
         }
         const response = await fetch(url, { redirect: 'error', signal });
         if (!response.ok || !response.body) throw new Error('Video could not be loaded for analysis.');

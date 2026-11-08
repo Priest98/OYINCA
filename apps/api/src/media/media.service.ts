@@ -10,6 +10,7 @@ import { dispatchMediaProcessing } from '../engine/media-dispatch';
 import { deleteStoredFiles, storedFileUrls } from './stored-files';
 import { assertSupportedVideoSize, MAX_VIDEO_ANALYSIS_BYTES } from './analysis-limits';
 import { isBlobUrl } from '../storage/blob-hosts';
+import { r2KeyFromUrl } from '../storage/r2-urls';
 
 // Kept in sync with apps/web/src/app/api/media-upload-token/route.ts's
 // ALLOWED_CONTENT_TYPES (that route gates what the browser is even allowed
@@ -29,7 +30,7 @@ const ALLOWED_MIME_TYPES = new Set([
   // MKV is not accepted: the video AI provider and TikTok cannot use it.
 ]);
 
-function assertAllowedMimeType(mimeType: string | undefined | null): void {
+export function assertAllowedMimeType(mimeType: string | undefined | null): void {
   if (!mimeType || !ALLOWED_MIME_TYPES.has(mimeType.toLowerCase())) {
     throw new BadRequestException(
       `Unsupported file type${mimeType ? ` (${mimeType})` : ''}. Allowed: JPG, PNG, GIF, WEBP images and MP4, MOV, WebM, MKV videos.`,
@@ -115,12 +116,16 @@ export class MediaService {
     userId?: string,
   ) {
     if (!dto?.url) throw new BadRequestException('No file URL provided.');
-    if (!isBlobUrl(dto.url)) {
+    const r2Key = r2KeyFromUrl(dto.url);
+    if (!r2Key && !isBlobUrl(dto.url)) {
+      throw new BadRequestException('Invalid upload URL.');
+    }
+    if (r2Key && !this.storage.r2EnabledFor(brandId)) {
       throw new BadRequestException('Invalid upload URL.');
     }
     assertAllowedMimeType(dto.mimeType);
 
-    const pathname = decodeURIComponent(new URL(dto.url).pathname);
+    const pathname = r2Key ? `/${r2Key}` : decodeURIComponent(new URL(dto.url).pathname);
     if (!pathname.startsWith(`/${brandId}/`) || pathname.split('/').some((part) => part === '..' || part === '.')) {
       throw new BadRequestException('This upload does not belong to this brand.');
     }
@@ -220,6 +225,8 @@ export class MediaService {
         folderId: dto.folderId || null,
         filename: dto.filename || 'uploaded_media',
         blobUrl: dto.url,
+        storageProvider: r2KeyFromUrl(dto.url) ? 'R2' : 'BLOB',
+        storageKey: r2KeyFromUrl(dto.url),
         sizeBytes: dto.size || 0,
         mimeType: dto.mimeType,
         source: ContentSource.DIRECT_UPLOAD,
@@ -248,7 +255,12 @@ export class MediaService {
     const { used, limit } = await this.entitlementsService.checkStorageUsage(organizationId);
     const maximumSizeInBytes = Math.min(500 * 1024 * 1024, limit === -1 ? Infinity : Math.max(0, limit - used));
     if (maximumSizeInBytes <= 0) throw new BadRequestException('Your storage is full. Delete media or upgrade your plan.');
-    return { maximumSizeInBytes, maximumVideoSizeInBytes: Math.min(maximumSizeInBytes, MAX_VIDEO_ANALYSIS_BYTES) };
+    return {
+      maximumSizeInBytes,
+      maximumVideoSizeInBytes: Math.min(maximumSizeInBytes, MAX_VIDEO_ANALYSIS_BYTES),
+      // Which backend the browser should upload to for this brand.
+      storage: this.storage?.r2EnabledFor?.(brandId) ? 'R2' : 'BLOB',
+    };
   }
 
   /**

@@ -15,7 +15,7 @@
 - `engine`, `queue`, `posts`: content workflow, scheduling, approval, and publishing.
 - `oauth`, `webhooks`: external account lifecycle and callbacks.
 - `billing`: plans, subscriptions, usage, and entitlements.
-- `media`, `storage`, `media-optimization`: upload ownership and derived assets. Files go through `StorageService`, which delegates to a `StorageProvider` (`storage/storage-provider.ts`; Vercel Blob today, R2 planned). Blob URL rules live only in `storage/blob-hosts.ts`.
+- `media`, `storage`, `media-optimization`: upload ownership and derived assets. Files go through `StorageService`, which delegates to a `StorageProvider` (`storage/storage-provider.ts`; Vercel Blob for server-written files, Cloudflare R2 for browser uploads of brands listed in `R2_ENABLED_BRANDS`). Blob URL rules live only in `storage/blob-hosts.ts`; R2 file URLs (`/api/media/r2/<brandId>/<file>`, served by `MediaR2FileController` with Range support) only in `storage/r2-urls.ts`. R2 browser uploads are signed multipart (`MediaR2UploadService`: start/sign/complete/abort, the server never sees the bytes) and still end at `/media/register`, which re-checks the stored object.
 - `metrics`, `growth`: outcome collection, learning, and replies.
 - `dashboard`: read-only startup orchestration. It resolves organization and
   entitlement context once, then loads the small engine, post-stat, and

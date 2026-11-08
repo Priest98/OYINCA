@@ -1,6 +1,7 @@
 /// <reference types="multer" />
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { BlobStorageProvider } from './blob-provider';
+import { R2StorageProvider } from './r2-provider';
 import type { StorageProvider } from './storage-provider';
 
 const NOT_CONFIGURED =
@@ -14,17 +15,36 @@ const NOT_CONFIGURED =
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
+  /** Backend for files the server writes itself (still Blob until Phase 4). */
   private readonly provider: StorageProvider = new BlobStorageProvider();
+  /** R2 holds browser-uploaded files for brands it is enabled for. */
+  readonly r2 = new R2StorageProvider();
 
-  /** True when the URL points at a file held by this backend. */
+  /** The backend that holds the file at this URL. */
+  private providerFor(url: string): StorageProvider {
+    return this.r2.owns(url) ? this.r2 : this.provider;
+  }
+
+  /**
+   * R2 browser uploads are opt-in per brand through R2_ENABLED_BRANDS
+   * (comma-separated brand ids, or `*`). Off for everyone by default.
+   */
+  r2EnabledFor(brandId: string): boolean {
+    if (!this.r2.isConfigured()) return false;
+    const list = (process.env.R2_ENABLED_BRANDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+    return list.includes('*') || list.includes(brandId);
+  }
+
+  /** True when the URL points at a file held by one of our backends. */
   owns(url: string): boolean {
-    return this.provider.owns(url);
+    return this.provider.owns(url) || this.r2.owns(url);
   }
 
   async inspectUpload(url: string) {
-    if (!this.provider.isConfigured()) throw new InternalServerErrorException('Media storage is not configured.');
+    const backend = this.providerFor(url);
+    if (!backend.isConfigured()) throw new InternalServerErrorException('Media storage is not configured.');
     // Authoritative store metadata, rather than client-supplied size/type.
-    return this.provider.head(url);
+    return backend.head(url);
   }
 
   async uploadFile(file: Express.Multer.File, brandId: string): Promise<{ url: string; size: number; mimeType: string }> {
@@ -76,9 +96,10 @@ export class StorageService {
   }
 
   async deleteFile(fileUrl: string): Promise<void> {
-    if (!fileUrl || !this.provider.isConfigured()) return;
+    const backend = fileUrl ? this.providerFor(fileUrl) : this.provider;
+    if (!fileUrl || !backend.isConfigured()) return;
     try {
-      await this.provider.delete(fileUrl);
+      await backend.delete(fileUrl);
     } catch (error: any) {
       // Deletion failures shouldn't block the caller's primary action (e.g.
       // marking a post published) — log and move on.
