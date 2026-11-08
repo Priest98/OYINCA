@@ -3,6 +3,8 @@ import { grantEarlyAccessPro } from '../billing/early-access-grant';
 import { buildMemberOutcome, type MemberOutcome, type OutcomePost, type OutcomeVideo } from './early-access-outcomes';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../capabilities/notifications/notification.service';
+import { EmailService } from '../email/email.service';
+import { earlyAccessAcceptedEmail } from '../email/email.templates';
 import { EarlyAccessSignupDto } from './dto/early-access-signup.dto';
 import { CreatorApplicationDto } from './dto/creator-application.dto';
 import { ACCOUNT_BANDS, AGENCY, CHALLENGES, CONTENT_READINESS, CONTENT_TYPES, DESCRIBES_YOU, GOALS, NICHES, OperatorApplicationDto, POSTS_PER_WEEK, PRICE_ANSWERS, TONES, VIDEOS_READY, YES_MAYBE_NO } from './dto/operator-application.dto';
@@ -16,6 +18,7 @@ export class MarketingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationService,
+    private readonly email: EmailService,
   ) {}
 
   /**
@@ -749,6 +752,30 @@ export class MarketingService {
     // Accepting someone who already has an account upgrades them now; anyone
     // else is upgraded when they sign up with this email (AuthService).
     const grant = status === 'ACCEPTED' ? await grantEarlyAccessPro(this.prisma as any, updated.email) : null;
-    return { ...updated, proGrant: grant };
+    const emailed = status === 'ACCEPTED' ? await this.sendAcceptanceEmailOnce(updated) : null;
+    return { ...updated, proGrant: grant, acceptanceEmail: emailed };
+  }
+
+  /**
+   * The congratulations email goes out once per applicant: the send is
+   * stamped on the application (acceptanceEmailSentAt) only after the mail
+   * provider accepts it, so accepting again never repeats it, and a failed
+   * send is retried by accepting again. A mail failure never undoes the
+   * acceptance.
+   */
+  private async sendAcceptanceEmailOnce(app: { id: string; email: string; fullName: string; operatorProfile: unknown }): Promise<{ sent: boolean; reason: string }> {
+    const profile = (app.operatorProfile && typeof app.operatorProfile === 'object' ? app.operatorProfile : {}) as Record<string, unknown>;
+    if (profile.acceptanceEmailSentAt) return { sent: false, reason: 'already-sent' };
+    try {
+      const mail = earlyAccessAcceptedEmail(app.fullName);
+      await this.email.sendEmail(app.email, mail.subject, mail.html, mail.text);
+    } catch (err: any) {
+      return { sent: false, reason: err?.code || 'EMAIL_FAILED' };
+    }
+    await this.prisma.foundingCreatorApplication.update({
+      where: { id: app.id },
+      data: { operatorProfile: { ...profile, acceptanceEmailSentAt: new Date().toISOString() } as any },
+    });
+    return { sent: true, reason: 'sent' };
   }
 }
