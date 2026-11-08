@@ -27,6 +27,10 @@ export default function Footer({ onHome = true }: { onHome?: boolean } = {}) {
               <li><Link href="/tiktok-caption-generator">Caption generator</Link></li>
               <li><Link href="/ai-social-media-manager">AI social media manager</Link></li>
               <li><Link href="/tiktok-marketing-nigeria">For Nigerian businesses</Link></li>
+              <li><Link href="/how-to-schedule-tiktok-posts">How to schedule TikTok posts</Link></li>
+              <li><Link href="/tiktok-hashtag-generator">TikTok hashtag generator</Link></li>
+              <li><Link href="/tiktok-content-calendar">TikTok content calendar and planner</Link></li>
+              <li><Link href="/tiktok-scheduler-nigeria">TikTok scheduler for Nigeria</Link></li>
             </ul>
           </div>
           <div>

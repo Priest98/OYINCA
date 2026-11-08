@@ -174,6 +174,114 @@ export const SEO_PAGES: SeoPage[] = [
       { q: 'Can an agency manage it for me?', a: 'Yes. The Agency plan has separate workspaces for each client brand.' },
     ],
   },
+  {
+    slug: 'how-to-schedule-tiktok-posts',
+    title: 'How to schedule TikTok posts',
+    description: 'Step-by-step: how to schedule TikTok posts from your phone or computer, with AI captions, hashtags and a posting time chosen for you. Free plan, no card.',
+    h1: 'How to schedule TikTok posts.',
+    lede: 'Scheduling means choosing a time for a video to go live without being there. Here is the quick way to do it, and how Oyinca does the writing for you.',
+    sections: [
+      {
+        heading: 'The short version',
+        body: ['Pick a scheduler that connects to TikTok through its official permission screen, upload your video, check the caption and hashtags, choose a time and approve. The post then goes live by itself.', 'With Oyinca the caption, hashtags and time are suggested for you, so scheduling takes a few taps instead of a few minutes.'],
+      },
+      {
+        heading: 'What to check before you approve',
+        body: ['Each post carries TikTok’s own settings. Oyinca shows them before posting so nothing is a surprise.'],
+        points: [{ title: 'Who can view it', text: 'Choose the audience for each post.' }, { title: 'Comments, duets and stitches', text: 'Turn each on or off per post.' }, { title: 'Promotional content', text: 'Disclose it when the post promotes a product or brand.' }],
+      },
+      {
+        heading: 'If a scheduled post fails',
+        body: ['TikTok sometimes refuses a post. Oyinca lists it under “Didn’t publish” with the reason in plain words, and you can retry once it is fixed.'],
+      },
+    ],
+    faq: [
+      { q: 'Is scheduling TikTok posts allowed?', a: 'Yes, when a tool posts through TikTok’s official Content Posting API, as Oyinca does.' },
+      { q: 'Can I schedule from my phone?', a: 'Yes. Oyinca works in your phone’s browser.' },
+      { q: 'How many posts can I schedule for free?', a: 'The Free plan includes 20 posts a month for one TikTok account.' },
+    ],
+  },
+  {
+    slug: 'tiktok-hashtag-generator',
+    title: 'TikTok hashtag generator',
+    description: 'Oyinca picks 3 to 8 TikTok hashtags that match your video’s topic instead of repeating the same tags. Free plan, and you approve every post.',
+    h1: 'Hashtags picked from what your video shows.',
+    lede: 'Upload a video or photo and Oyinca chooses 3 to 8 hashtags that fit its topic, then posts to TikTok after you approve.',
+    sections: [
+      {
+        heading: 'Matched to the content',
+        body: ['Oyinca reads the upload itself, so the hashtags follow what is shown and said, not a fixed list. A cooking video and a fashion video get different tags.'],
+      },
+      {
+        heading: 'Few, not a wall of tags',
+        body: ['Each post gets between 3 and 8 hashtags. You can remove or add any before you approve.'],
+        points: [{ title: 'Topic first', text: 'Tags reflect the subject of this post.' }, { title: 'Your rules', text: 'Set words Oyinca should never use and it avoids them.' }, { title: 'Learns from edits', text: 'If you keep removing certain tags, later drafts stop using them.' }],
+      },
+      {
+        heading: 'From hashtags to posted',
+        body: ['The hashtags come with the caption and a suggested posting time, so one upload becomes a ready post waiting for your approval.'],
+      },
+    ],
+    faq: [
+      { q: 'How many hashtags does Oyinca add?', a: 'Between 3 and 8 per post.' },
+      { q: 'Can I change the hashtags?', a: 'Yes. Every post is a draft until you approve it.' },
+      { q: 'Is the hashtag generator free?', a: 'Yes. The Free plan includes 30 AI generations a month, with no card needed.' },
+    ],
+  },
+  {
+    slug: 'tiktok-content-calendar',
+    title: 'TikTok content calendar and planner',
+    description: 'See every planned, live and failed TikTok post in one calendar. Oyinca suggests the times, writes the captions and posts after you approve. Free plan.',
+    h1: 'A TikTok content calendar that fills itself in.',
+    lede: 'Oyinca spreads your posts across the week, shows them in one calendar and keeps a steady rhythm, so you always know what goes live next.',
+    sections: [
+      {
+        heading: 'One calendar for every post',
+        body: ['See what is scheduled, what is live and what did not publish, with the reason, in your own time zone.'],
+      },
+      {
+        heading: 'A steady rhythm',
+        body: ['Oyinca spaces posts across the week so they do not pile up on one day. Consistency is what grows an account, and a calendar makes gaps easy to see.'],
+        points: [{ title: 'Your time zone', text: 'Times are planned where you are.' }, { title: 'Spread across the week', text: 'Posts do not stack on one day.' }, { title: 'Change anything', text: 'Move or edit a post before you approve it.' }],
+      },
+      {
+        heading: 'Planned from results',
+        body: ['After posts go live Oyinca reads views, likes, comments and shares and uses them to plan the next ones.'],
+      },
+    ],
+    faq: [
+      { q: 'Can I see all my scheduled TikTok posts in one place?', a: 'Yes. The calendar shows scheduled, live and failed posts.' },
+      { q: 'Does Oyinca plan the posting times?', a: 'Yes. It suggests times in your own time zone and you can change them.' },
+      { q: 'Does anything post without my approval?', a: 'No. Every TikTok post waits for your approval.' },
+    ],
+  },
+  {
+    slug: 'tiktok-scheduler-nigeria',
+    title: 'TikTok scheduler for Nigeria',
+    description: 'Schedule TikTok posts in Lagos time with AI captions and hashtags. Prices in Naira, Paystack checkout, free plan with no card. You approve every post.',
+    h1: 'Schedule TikTok posts in Lagos time.',
+    lede: 'Upload your videos once. Oyinca writes the captions, plans each post in West Africa Time and posts to TikTok after you approve.',
+    sections: [
+      {
+        heading: 'Planned in Lagos time',
+        body: ['Posting times are planned in your own time zone, so a post set for the evening goes live in the evening where you are.'],
+      },
+      {
+        heading: 'Pay in Naira',
+        body: ['In Nigeria, plans show in Naira and checkout runs through Paystack. The Free plan needs no card.'],
+        points: [{ title: 'Free plan', text: '20 posts a month for one TikTok account.' }, { title: 'Naira prices', text: 'Shown automatically in Nigeria.' }, { title: 'From your phone', text: 'Upload, review and approve in your phone’s browser.' }],
+      },
+      {
+        heading: 'You stay in control',
+        body: ['Nothing goes to TikTok until you approve it, and you can edit the caption, hashtags or time first.'],
+      },
+    ],
+    faq: [
+      { q: 'Does Oyinca work in Nigeria?', a: 'Yes. Times are planned in your time zone, prices show in Naira and checkout runs through Paystack.' },
+      { q: 'Is there a free plan?', a: 'Yes. 20 posts a month for one TikTok account, no card needed.' },
+      { q: 'Can I schedule from my phone?', a: 'Yes. Oyinca works in your phone’s browser.' },
+    ],
+  },
 ];
 
 export function seoPage(slug: string): SeoPage {
