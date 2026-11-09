@@ -1960,12 +1960,24 @@ export class PublishingService {
    * already verified the user can access `brandId`; the account is
    * re-checked against it here so an account id alone is never trusted.
    */
-  async getTikTokCreatorInfoForAccount(accountId: string, brandId: string): Promise<TikTokCreatorInfo> {
+  async getTikTokCreatorInfoForAccount(accountId: string, brandId: string, opts?: { maxAgeMs?: number }): Promise<TikTokCreatorInfo> {
     const account = await this.prisma.socialAccount.findFirst({ where: { id: accountId, brandId, platform: Platform.TIKTOK } });
     if (!account) throw new Error('TikTok account not found for this brand.');
+    // Batch approval validates many posts for one account within seconds;
+    // TikTok rate-limits this endpoint per token, so approval may reuse a
+    // very recent answer. The panel and the pre-publish re-check stay live.
+    const key = `${brandId}:${accountId}`;
+    const maxAge = opts?.maxAgeMs ?? 0;
+    const hit = maxAge > 0 ? this.creatorInfoCache.get(key) : undefined;
+    if (hit && Date.now() - hit.at < maxAge) return hit.info;
     const accessToken = await this.ensureFreshAccessToken(account);
-    return this.fetchTikTokCreatorInfo(accessToken);
+    const info = await this.fetchTikTokCreatorInfo(accessToken);
+    if (this.creatorInfoCache.size > 200) this.creatorInfoCache.clear();
+    this.creatorInfoCache.set(key, { at: Date.now(), info });
+    return info;
   }
+
+  private readonly creatorInfoCache = new Map<string, { at: number; info: TikTokCreatorInfo }>();
 
   /**
    * Video path: uses FILE_UPLOAD instead of PULL_FROM_URL so no media domain

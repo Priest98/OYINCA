@@ -1643,7 +1643,7 @@ export class EngineService {
     const validated = await Promise.all(targets.map(async (target) => {
       let creator;
       try {
-        creator = await this.publishingService.getTikTokCreatorInfoForAccount(target.socialAccountId, brandId);
+        creator = await this.publishingService.getTikTokCreatorInfoForAccount(target.socialAccountId, brandId, { maxAgeMs: 120_000 });
       } catch {
         throw new BadRequestException('TikTok account details couldn’t load. Check your TikTok connection on the Accounts page, then try again.');
       }

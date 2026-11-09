@@ -477,7 +477,15 @@ export default function ApprovalQueuePage() {
     for (const post of batch) {
       const settings = settingsByPost?.[post.id];
       try {
-        await brandFetch(`/posts/${post.id}/approve`, { method: 'POST', body: JSON.stringify(settings ? { tiktokSettings: settings } : {}) });
+        const approve = () => brandFetch(`/posts/${post.id}/approve`, { method: 'POST', body: JSON.stringify(settings ? { tiktokSettings: settings } : {}) });
+        try {
+          await approve();
+        } catch (first: unknown) {
+          // TikTok rate-limits account lookups; one pause and retry clears a brief limit.
+          if (!(first instanceof Error) || !/TikTok account details/i.test(first.message)) throw first;
+          await new Promise((r) => setTimeout(r, 5000));
+          await approve();
+        }
         approved += 1;
         setPosts((prev) => prev.filter((p) => p.id !== post.id));
       } catch (e: unknown) {
