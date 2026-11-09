@@ -29,9 +29,11 @@ const FLOW_CONTROL: Record<MediaJobKind, string> = {
   'optimize-media': 'parallelism=2,rate=30,period=1m',
   // Re-encoding is the heaviest job; one at a time.
   'fix-tiktok-video': 'parallelism=1,rate=10,period=1m',
+  // Reads a large video once and writes a small copy for the AI; also heavy.
+  'make-video-preview': 'parallelism=1,rate=10,period=1m',
 };
 
-export type MediaJobKind = 'process-media' | 'optimize-media' | 'fix-tiktok-video';
+export type MediaJobKind = 'process-media' | 'optimize-media' | 'fix-tiktok-video' | 'make-video-preview';
 
 /** Dispatch is awaited; the MediaAsset row is the durable recovery record. */
 export async function dispatchMediaProcessing(assetId: string, kind: MediaJobKind = 'process-media'): Promise<void> {

@@ -109,6 +109,8 @@ const nextConfig: NextConfig = {
     // The TikTok video conversion job alone carries the ffmpeg binary
     // (fetched by scripts/ensure-ffmpeg.cjs), so other API functions stay small.
     "/api/cron/fix-tiktok-video/**/*": ["../../node_modules/ffmpeg-static/ffmpeg"],
+    // The AI preview job for large videos carries it too.
+    "/api/cron/make-video-preview/**/*": ["../../node_modules/ffmpeg-static/ffmpeg"],
     // Keys are globs, so "[...path]" would be read as a character class.
     "/api/**/*": [
       "../../node_modules/sharp/**/*",

@@ -117,6 +117,12 @@ export class R2StorageProvider implements StorageProvider {
     });
   }
 
+  /** A short-lived signed GET URL, so a background job (ffmpeg) can read the file straight from the bucket. */
+  async presignGet(key: string, seconds = 15 * 60): Promise<string> {
+    if (!isSafeR2Key(key)) throw new Error('Unsafe key.');
+    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), { expiresIn: seconds });
+  }
+
   async completeMultipart(key: string, uploadId: string, parts: { partNumber: number; etag: string }[]): Promise<void> {
     if (!isSafeR2Key(key)) throw new Error('Unsafe key.');
     const ordered = [...parts].sort((a, b) => a.partNumber - b.partNumber);

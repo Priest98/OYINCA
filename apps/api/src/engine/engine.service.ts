@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { OyincaBrainService } from '../business-brain/oyinca-brain.service';
 import type { BrainEvaluation } from '../business-brain/oyinca-brain.types';
 import { assertSupportedVideoSize, MAX_VIDEO_ANALYSIS_BYTES } from '../media/analysis-limits';
+import { AiPreviewState, aiPreviewState, isAiPreviewEnabled } from '../media-optimization/video-preview';
 import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
 import { decideAutopilot } from './autopilot-policy';
 import { nextAutomaticAttempt, storedFailureMessage } from '../media/media-failure';
@@ -500,6 +501,29 @@ export class EngineService {
       return;
     }
 
+    // A video above the AI size limit is captioned from a small preview copy
+    // (make-video-preview job). With no preview yet, queue that job and wait:
+    // the job queues this pipeline again when it finishes. Nothing is claimed
+    // and no AI credit is taken while waiting.
+    let aiPreview: AiPreviewState = { state: 'none' };
+    if (asset.mimeType?.startsWith('video/') && asset.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES && !asset.visionTopic && isAiPreviewEnabled()) {
+      aiPreview = await aiPreviewState(this.prisma, asset.id).catch(() => ({ state: 'failed' }) as AiPreviewState);
+      if (aiPreview.state === 'pending') {
+        this.logger.log(`[${asset.id}] Waiting for the AI preview copy before captioning.`);
+        return;
+      }
+      if (aiPreview.state === 'none') {
+        try {
+          await dispatchMediaProcessing(asset.id, 'make-video-preview');
+          this.logger.log(`[${asset.id}] Queued the AI preview copy; captioning resumes when it is ready.`);
+          return;
+        } catch (error: any) {
+          // Queue unavailable: caption from the filename rather than leave the upload waiting.
+          this.logger.warn(`[${asset.id}] Could not queue the AI preview (${error?.message || error}); captioning from the filename.`);
+        }
+      }
+    }
+
     // Atomic claim (found missing in the production-readiness audit,
     // confirmed still missing here): handleMediaUploaded is triggered from
     // three independent, uncoordinated places -- the browser's own
@@ -637,10 +661,15 @@ export class EngineService {
         // second vision call would be paying twice for the same answer.
         topic = asset.visionTopic;
       } else if (isVideo && asset.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES) {
-        // Above 64 MB the clip cannot be sent to Gemini inside this 50 s
-        // pipeline. The caption is written from the filename and brand
-        // context; nothing is stored as a vision result.
-        topic = this.deriveTopicFromFilename(asset.filename, asset.batchName);
+        if (aiPreview.state === 'ready') {
+          // The original is too big to send; the small preview copy is what Gemini watches.
+          topic = await this.oyincaBrain.analyzeVideo(brandId, asset.id, run.signal);
+          asset.visionTopic = topic;
+        } else {
+          // No preview could be made: caption from the filename and brand
+          // context; nothing is stored as a vision result.
+          topic = this.deriveTopicFromFilename(asset.filename, asset.batchName);
+        }
       } else if (isVideo) {
         topic = await this.oyincaBrain.analyzeVideo(brandId, asset.id, run.signal);
         asset.visionTopic = topic;
@@ -1080,7 +1109,7 @@ export class EngineService {
       // visionTopic reuse above.
       const visionTopic = primaryAsset.visionTopic
         || (primaryIsVideo
-          ? (primaryAsset.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES ? null : await this.oyincaBrain.analyzeVideo(brandId, primaryAsset.id))
+          ? ((primaryAsset.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES && (await aiPreviewState(this.prisma, primaryAsset.id).catch(() => ({ state: 'failed' }) as AiPreviewState)).state !== 'ready') ? null : await this.oyincaBrain.analyzeVideo(brandId, primaryAsset.id))
           : primaryAsset.blobUrl ? await this.aiService.analyzeImage(primaryAsset.blobUrl, brandId, 'amai_engine') : null);
       topic = visionTopic || this.deriveTopicFromFilename(primaryAsset.filename, primaryAsset.batchName);
       // Content-library intelligence: only the primary asset was actually

@@ -6,6 +6,8 @@ import { ImageOptimizationEngine } from './engines/image-optimization.engine';
 import { VideoOptimizationEngine } from './engines/video-optimization.engine';
 import { probeVideo } from './video-probe';
 import { convertForTikTok, tiktokConversionHelps } from './tiktok-video-convert';
+import { AI_PREVIEW_PLATFORM, PREVIEW_MIME, makeAiPreview } from './video-preview';
+import { dispatchMediaProcessing } from '../engine/media-dispatch';
 
 // Bounds the whole optimize-for-every-connected-platform pass. Runs
 // concurrently with (not blocking, and not blocked by) Oyinca's
@@ -261,6 +263,56 @@ export class MediaOptimizationService {
       this.logger.warn(`[${mediaAssetId}] TikTok conversion error: ${error?.message || error}`);
       return { status: 'failed', reason: 'error' };
     }
+  }
+
+  /**
+   * Background job (cron/make-video-preview): for a video above the AI size
+   * limit, makes a small low-quality copy (video-preview.ts) and stores it as
+   * the asset's AI_PREVIEW row, which caption writing sends to Gemini instead
+   * of the original. The row is the claim and the outcome: format 'pending'
+   * while running, the video mime type when ready, 'failed' when it could not
+   * be made (captions then fall back to the filename). Whatever happens, the
+   * caption pipeline is queued at the end, so the asset is never left waiting.
+   */
+  async makeAiPreview(mediaAssetId: string): Promise<{ status: 'ready' | 'failed' | 'skipped'; reason?: string }> {
+    const asset = await this.prisma.mediaAsset.findUnique({ where: { id: mediaAssetId }, select: { id: true, brandId: true, blobUrl: true, mimeType: true, storageProvider: true, storageKey: true } });
+    if (!asset?.blobUrl || !asset.brandId || !asset.mimeType?.startsWith('video/')) return { status: 'skipped', reason: 'not a stored video' };
+    try {
+      await this.prisma.optimizedMediaAsset.create({
+        data: { mediaAssetId, platform: AI_PREVIEW_PLATFORM, kind: 'video', blobUrl: '', format: 'pending', passthrough: true },
+      });
+    } catch {
+      // The row already exists: another delivery owns it, or it is done.
+      return { status: 'skipped', reason: 'already started' };
+    }
+    const started = Date.now();
+    let outcome: { status: 'ready' | 'failed'; reason?: string };
+    try {
+      const key = asset.storageProvider === 'R2' ? asset.storageKey : null;
+      const source = key && this.storage.r2.isConfigured() ? await this.storage.r2.presignGet(key, 20 * 60) : asset.blobUrl;
+      const preview = await makeAiPreview(source);
+      if (!preview) {
+        outcome = { status: 'failed', reason: 'ffmpeg unavailable or failed' };
+      } else {
+        const uploaded = await this.storage.uploadBuffer(preview, 'ai-preview.mp4', PREVIEW_MIME, asset.brandId);
+        const facts = probeVideo(preview);
+        await this.prisma.optimizedMediaAsset.update({
+          where: { mediaAssetId_platform: { mediaAssetId, platform: AI_PREVIEW_PLATFORM } },
+          data: { blobUrl: uploaded.url, sizeBytes: uploaded.size, format: PREVIEW_MIME, passthrough: false, width: facts.width, height: facts.height, durationSeconds: facts.durationSeconds },
+        });
+        outcome = { status: 'ready' };
+      }
+    } catch (error: any) {
+      this.logger.warn(`[${mediaAssetId}] AI preview error: ${error?.message || error}`);
+      outcome = { status: 'failed', reason: 'error' };
+    }
+    if (outcome.status === 'failed') {
+      await this.prisma.optimizedMediaAsset.updateMany({ where: { mediaAssetId, platform: AI_PREVIEW_PLATFORM }, data: { format: 'failed' } }).catch(() => {});
+    }
+    this.logger.log(`[${mediaAssetId}] AI preview ${outcome.status} in ${Date.now() - started}ms`);
+    // Resume the caption pipeline (it claims the asset atomically, so a duplicate delivery is harmless).
+    await dispatchMediaProcessing(mediaAssetId).catch((error) => this.logger.warn(`[${mediaAssetId}] Could not resume captioning after the preview: ${error?.message || error}`));
+    return outcome;
   }
 
   /** Used by publishing to prefer an optimized, platform-specific version over the raw original. */

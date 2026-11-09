@@ -165,6 +165,11 @@ export class EngineJobsService {
     return this.mediaOptimizationService.fixTikTokVideo(id);
   }
 
+  /** The make-video-preview job (cron/make-video-preview/:assetId). */
+  makeVideoPreview(id: string) {
+    return this.mediaOptimizationService.makeAiPreview(id);
+  }
+
   async recoverOptimizations() {
     const staleBefore = new Date(Date.now() - 5 * 60_000);
     await this.prisma.mediaAsset.updateMany({
