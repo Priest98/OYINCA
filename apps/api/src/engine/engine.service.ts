@@ -861,7 +861,7 @@ export class EngineService {
     // expensive work above.
     const MAX_SLOT_RETRIES = 3;
     run.signal?.throwIfAborted();
-    let post: Awaited<ReturnType<typeof this.prisma.post.create>> | undefined;
+    let post: Awaited<ReturnType<PrismaService['post']['create']>> | undefined;
     let scheduledAt!: Date;
     let priorityUsed!: number;
     let scheduleReason: string | null = null;
