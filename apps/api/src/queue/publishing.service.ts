@@ -29,7 +29,8 @@ import {
   StoredTikTokPostSettings,
   TikTokCreatorInfo,
 } from '../oauth/tiktok-post-settings';
-import { describeTikTokFailReason, probeVideo, tiktokVideoProblems } from '../media-optimization/video-probe';
+import { describeTikTokFailReason, probeRemoteVideo, probeVideo, tiktokVideoProblems } from '../media-optimization/video-probe';
+import { SINGLE_CHUNK_MAX_BYTES, TIKTOK_CHUNK_BYTES, planTikTokChunks } from './tiktok-chunks';
 import { ownBlobPathname } from '../storage/blob-hosts';
 
 const MAX_PUBLISH_ATTEMPTS = 3;
@@ -1995,6 +1996,11 @@ export class PublishingService {
     postInfo: Record<string, unknown> | undefined,
     hooks: { onInitiated: (publishId: string) => Promise<void>; beforeSubmit: (makesLive: boolean) => Promise<void>; beforeUpload: () => Promise<void> },
   ): Promise<string> {
+    // Large videos (above one TikTok chunk) are streamed in ranges, never held
+    // whole in memory. Anything up to 64 MB takes the original path below.
+    const largeSize = await this.largeVideoSize(videoUrl);
+    if (largeSize) return this.publishTikTokVideoChunked(accessToken, videoUrl, largeSize, postInfo, hooks);
+
     const videoRes = await fetch(videoUrl, { signal: AbortSignal.timeout(MEDIA_TRANSFER_MS) });
     if (!videoRes.ok) {
       throw new Error('Could not read the video file to send to TikTok.');
@@ -2054,6 +2060,87 @@ export class PublishingService {
       throw new Error('TikTok rejected the uploaded video file.');
     }
 
+    return initData.data.publish_id;
+  }
+
+  /**
+   * Size of a stored video when it is larger than one TikTok chunk, read from a
+   * 1-byte Range request (no download). Returns null for videos up to 64 MB, for
+   * files the server won't range-read, and on any error, so the original
+   * single-chunk path handles them exactly as before.
+   */
+  private async largeVideoSize(videoUrl: string): Promise<number | null> {
+    try {
+      const res = await fetch(videoUrl, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(10_000) });
+      await res.body?.cancel().catch(() => {});
+      if (res.status !== 206) return null;
+      const m = /\/(\d+)\s*$/.exec(res.headers.get('content-range') || '');
+      const total = m ? Number(m[1]) : 0;
+      return total > SINGLE_CHUNK_MAX_BYTES ? total : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Multi-chunk FILE_UPLOAD for videos above 64 MB: probes the container from
+   * partial reads, initiates with the chunk plan, then reads and PUTs one range
+   * at a time (about 32 MB in memory). The publish id is saved before any bytes
+   * are sent, as in the single-chunk path.
+   */
+  private async publishTikTokVideoChunked(
+    accessToken: string,
+    videoUrl: string,
+    size: number,
+    postInfo: Record<string, unknown> | undefined,
+    hooks: { onInitiated: (publishId: string) => Promise<void>; beforeSubmit: (makesLive: boolean) => Promise<void>; beforeUpload: () => Promise<void> },
+  ): Promise<string> {
+    const facts = await probeRemoteVideo(videoUrl);
+    if (facts) {
+      const problems = tiktokVideoProblems(facts);
+      if (problems.length) throw new TikTokTerminalPublishError(problems.join(' '));
+    }
+    const chunks = planTikTokChunks(size);
+
+    await hooks.beforeSubmit(false);
+    const initRes = await boundedFetch(
+      postInfo
+        ? 'https://open.tiktokapis.com/v2/post/publish/video/init/'
+        : 'https://open.tiktokapis.com/v2/post/publish/inbox/video/init/',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8', Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({
+          ...(postInfo ? { post_info: postInfo } : {}),
+          source_info: { source: 'FILE_UPLOAD', video_size: size, chunk_size: TIKTOK_CHUNK_BYTES, total_chunk_count: chunks.length },
+        }),
+      },
+    );
+    const initData = await initRes.json().catch(() => ({}));
+    if (!initRes.ok || initData.error?.code !== 'ok' || !initData.data?.publish_id || !initData.data?.upload_url) {
+      throw new TikTokApiError(this.formatTikTokError(initData, 'TikTok video publish initiation failed.'), initRes.status, initData?.error?.code);
+    }
+    await hooks.onInitiated(initData.data.publish_id);
+    await hooks.beforeUpload();
+
+    for (const chunk of chunks) {
+      const part = await fetch(videoUrl, { headers: { Range: `bytes=${chunk.start}-${chunk.end}` }, signal: AbortSignal.timeout(MEDIA_TRANSFER_MS) });
+      if (part.status !== 206) throw new Error('Could not read the video file to send to TikTok.');
+      const body = Buffer.from(await part.arrayBuffer());
+      if (body.byteLength !== chunk.size) throw new Error('Could not read the video file to send to TikTok.');
+      const put = await publishingFetch('TIKTOK', initData.data.upload_url, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': part.headers.get('content-type') || 'video/mp4',
+          'Content-Length': String(chunk.size),
+          'Content-Range': `bytes ${chunk.start}-${chunk.end}/${size}`,
+        },
+        body,
+      });
+      if (put.status >= 500) throw new PublishOutcomeUnknownError('TIKTOK');
+      // 206 = chunk accepted, more expected; 201 = final chunk accepted.
+      if (!put.ok) throw new Error('TikTok rejected the uploaded video file.');
+    }
     return initData.data.publish_id;
   }
 

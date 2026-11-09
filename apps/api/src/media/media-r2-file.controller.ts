@@ -41,6 +41,11 @@ export class MediaR2FileController {
     res.setHeader('Accept-Ranges', 'bytes');
     // Keys are never rewritten, so the content behind one is immutable.
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    // Vercel's edge cache answers a Range request for a cached object with the
+    // whole file (200), which breaks seeking and re-sends large videos in full.
+    // Videos therefore skip the edge cache (browsers still cache them); images
+    // are small and stay edge-cached.
+    if (object.contentType.toLowerCase().startsWith('video/')) res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
     if (object.contentLength !== undefined) res.setHeader('Content-Length', String(object.contentLength));
     if (object.contentRange) res.setHeader('Content-Range', object.contentRange);
     object.body.on('error', () => res.destroy());
