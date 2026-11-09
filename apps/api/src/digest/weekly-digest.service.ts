@@ -26,7 +26,7 @@ export class WeeklyDigestService {
     const now = opts.now ?? new Date();
     const deadline = Date.now() + (opts.budgetMs ?? 40_000);
     const cutoff = new Date(now.getTime() - 6 * DAY);
-    const due = { emailVerified: true, weeklyDigestOptOut: false, OR: [{ weeklyDigestSentAt: null }, { weeklyDigestSentAt: { lt: cutoff } }] };
+    const due = { emailVerified: true, NOT: { email: { endsWith: '.invalid' } }, weeklyDigestOptOut: false, OR: [{ weeklyDigestSentAt: null }, { weeklyDigestSentAt: { lt: cutoff } }] };
     const users = await this.prisma.user.findMany({
       where: { ...due, memberships: { some: { role: { in: ['OWNER', 'ADMIN', 'MANAGER'] } } } },
       select: { id: true, email: true, fullName: true, weeklyDigestSentAt: true },
@@ -48,7 +48,8 @@ export class WeeklyDigestService {
           name: u.fullName, brands, dashboardUrl: `${base}/dashboard`,
           unsubscribeUrl: `${base}/api/digest/unsubscribe?u=${encodeURIComponent(u.id)}&t=${unsubscribeToken(u.id, digestSecret())}`,
         });
-        await this.email.sendEmail(u.email, mail.subject, mail.html, mail.text);
+        // sendEmail throws on rejection; a plain false is also treated as not sent.
+        if ((await this.email.sendEmail(u.email, mail.subject, mail.html, mail.text)) === false) throw new Error('email not accepted');
         sent++;
       } catch (e: any) {
         failed++;

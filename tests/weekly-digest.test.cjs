@@ -121,3 +121,30 @@ test('the cron route needs the cron secret', () => {
   assert.throws(() => ctrl.cronGet('Bearer wrong'), /cron secret/);
   assert.doesNotThrow(() => ctrl.cronGet('Bearer s3cret'));
 });
+
+test('a send that returns false counts as failed and the slot is handed back', async () => {
+  process.env.WEEKLY_DIGEST_ENABLED = '1';
+  const h = harness({ users: [{ id: 'u1', email: 'a@x.co' }], memberships: { u1: owner([{ id: 'b1', name: 'B' }]) } });
+  h.svc.email.sendEmail = async () => false;
+  assert.equal((await h.svc.run()).failed, 1);
+  assert.equal(h.state.get('u1').weeklyDigestSentAt, null);
+});
+
+test('placeholder TikTok-login addresses are never emailed', () => {
+  const src = require('node:fs').readFileSync(api('digest/weekly-digest.service.ts'), 'utf8');
+  assert.match(src, /emailVerified: true/);
+  assert.match(src, /endsWith: '\.invalid'/);
+});
+
+test('the Next.js proxy streams any non-GET body through unchanged, so the unsubscribe form post survives', () => {
+  const fs = require('node:fs');
+  const route = fs.readFileSync(path.join(__dirname, '../apps/web/src/app/api/[...path]/route.ts'), 'utf8');
+  assert.match(route, /body: hasBody \? req\.body : undefined/);
+  assert.doesNotMatch(route, /req\.json\(\)|req\.formData\(\)/);
+  assert.doesNotMatch(route, /content-type/i.test(route) ? /HOP_BY_HOP_HEADERS = new Set\([^)]*content-type/ : /$^/);
+});
+
+test('the site lets the page use the microphone, or the voice button could never work', () => {
+  const cfg = require('node:fs').readFileSync(path.join(__dirname, '../apps/web/next.config.ts'), 'utf8');
+  assert.match(cfg, /microphone=\(self\)/);
+});
