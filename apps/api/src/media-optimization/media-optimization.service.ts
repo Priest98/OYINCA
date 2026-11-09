@@ -303,7 +303,7 @@ export class MediaOptimizationService {
     try {
       const key = asset.storageProvider === 'R2' ? asset.storageKey : null;
       const source = key && this.storage.r2.isConfigured() ? await this.storage.r2.presignGet(key, 20 * 60) : asset.blobUrl;
-      const preview = await makeAiPreview(source);
+      const preview = await makeAiPreview(source, { onLog: (line) => this.logger.warn(`[${mediaAssetId}] ffmpeg: ${line}`) });
       if (!preview) {
         outcome = { status: 'failed', reason: 'ffmpeg unavailable or failed' };
       } else {

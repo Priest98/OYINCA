@@ -17,7 +17,9 @@ export const PREVIEW_MIME = 'video/mp4';
 
 export function previewArgs(sourceUrl: string, outPath: string): string[] {
   return [
-    '-hide_banner', '-loglevel', 'error', '-y',
+    '-hide_banner', '-loglevel', 'warning', '-y',
+    // A stalled read of the source fails in 25 s with a reason instead of hanging until the job is killed.
+    '-rw_timeout', '25000000',
     // Decode keyframes only (phones write about one a second) and keep one frame
     // a second: measured on one CPU core, a 4K HEVC clip took 3.4 s instead of
     // 22.5 s (noref) per 134 MB, so a 1 GB phone video fits well inside the limit.
@@ -33,7 +35,7 @@ export function previewArgs(sourceUrl: string, outPath: string): string[] {
 }
 
 /** Returns the preview bytes, or null when ffmpeg is missing, fails or runs out of time. */
-export async function makeAiPreview(sourceUrl: string, opts: { timeoutMs?: number; ffmpegPath?: string; maxBytes?: number } = {}): Promise<Buffer | null> {
+export async function makeAiPreview(sourceUrl: string, opts: { timeoutMs?: number; ffmpegPath?: string; maxBytes?: number; onLog?: (line: string) => void } = {}): Promise<Buffer | null> {
   const ffmpeg = opts.ffmpegPath ?? (await findFfmpeg());
   if (!ffmpeg) return null;
   const timeoutMs = opts.timeoutMs ?? 235_000;
@@ -42,9 +44,11 @@ export async function makeAiPreview(sourceUrl: string, opts: { timeoutMs?: numbe
     const ok = await new Promise<boolean>((resolve) => {
       const child = spawn(ffmpeg, previewArgs(sourceUrl, outPath), { stdio: ['ignore', 'ignore', 'pipe'] });
       let settled = false;
-      const done = (v: boolean) => { if (!settled) { settled = true; clearTimeout(timer); resolve(v); } };
+      const done = (v: boolean) => { if (!settled) { settled = true; clearTimeout(timer); if (!v && tail) opts.onLog?.(tail.replace(/https?:\/\/\S+/g, '[url]')); resolve(v); } };
       const timer = setTimeout(() => { child.kill('SIGKILL'); done(false); }, timeoutMs);
-      child.stderr?.on('data', () => { /* drained so ffmpeg never blocks on a full pipe */ });
+      // Drained so ffmpeg never blocks on a full pipe; the tail explains a failure.
+      let tail = '';
+      child.stderr?.on('data', (d) => { tail = (tail + String(d)).slice(-1500); });
       child.on('error', () => done(false));
       child.on('close', (code) => done(code === 0));
     });
