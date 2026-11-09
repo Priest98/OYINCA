@@ -13,10 +13,10 @@
 export type AccountSection = 'results' | 'queue' | 'brain' | 'learned';
 
 const SECTION_WORDS: Record<AccountSection, string[]> = {
-  results: ['view', 'views', 'perform', 'result', 'results', 'analytic', 'best', 'worst', 'flop', 'flopped', 'popular', 'like', 'likes', 'share', 'shares', 'comment', 'comments', 'grow', 'growth', 'engagement', 'last post', 'latest post', 'how did', 'doing', 'working', 'viral', 'reach', 'follower'],
-  queue: ['queue', 'draft', 'drafts', 'approval', 'approve', 'waiting', 'scheduled', 'schedule', 'next post', 'upcoming', 'calendar', 'going out', 'coming up', 'this week', 'tomorrow', 'today', 'reject', 'retry', 'reschedule', 'move', 'rewrite', 'edit', 'caption', 'failed', 'pause', 'resume'],
+  results: ['view', 'views', 'perform', 'result', 'results', 'analytic', 'best', 'worst', 'flop', 'flopped', 'popular', 'like', 'likes', 'share', 'shares', 'comment', 'comments', 'grow', 'growth', 'engagement', 'last post', 'latest post', 'how did', 'doing', 'working', 'viral', 'reach', 'follower', 'weekly', 'summary', 'recap', 'plan my', 'ideas', 'what should i post'],
+  queue: ['queue', 'draft', 'drafts', 'approval', 'approve', 'waiting', 'scheduled', 'schedule', 'next post', 'upcoming', 'calendar', 'going out', 'coming up', 'this week', 'tomorrow', 'today', 'reject', 'retry', 'reschedule', 'move', 'rewrite', 'edit', 'caption', 'failed', 'pause', 'resume', 'weekly', 'summary', 'recap', 'plan my', 'what should i post'],
   brain: ['brain', 'voice', 'tone', 'audience', 'never mention', 'avoid', 'pillar', 'pillars', 'hashtag count', 'emoji', 'call to action', 'cta', 'brand', 'business description', 'my business', 'competitor', 'goal'],
-  learned: ['learn', 'learned', 'learning', 'insight', 'insights', 'know about me', 'remember', 'my edits', 'personali', 'what do you know', 'pattern'],
+  learned: ['learn', 'learned', 'learning', 'insight', 'insights', 'know about me', 'remember', 'my edits', 'personali', 'what do you know', 'pattern', 'weekly', 'plan my', 'ideas', 'what should i post'],
 };
 
 /** Which parts of the account the question needs. Nothing is loaded when none match. */

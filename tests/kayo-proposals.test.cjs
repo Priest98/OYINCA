@@ -236,3 +236,10 @@ test('caption help and the change list are in what Kayo knows', () => {
   const { selectKnowledge } = require(api('kayo/kayo-knowledge'));
   assert.ok(selectKnowledge('can you reschedule my post', null).some((s) => s.id === 'kayo-changes'));
 });
+
+test('weekly summary and plan questions load results, queue and learned data', () => {
+  const { selectAccountSections } = require(api('kayo/kayo-account'));
+  const s = selectAccountSections('give me a weekly summary and plan my week', null);
+  for (const x of ['results', 'queue', 'learned']) assert.ok(s.includes(x), x);
+  assert.match(KAYO_RULES, /Weekly summary or plan/);
+});
