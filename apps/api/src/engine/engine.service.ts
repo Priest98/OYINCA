@@ -557,7 +557,7 @@ export class EngineService {
     const markStage = (name: string) => { const t = Date.now(); timings[name] = t - stageCursor; stageCursor = t; };
     try {
     run.signal?.throwIfAborted();
-    assertSupportedVideoSize(asset.mimeType, asset.sizeBytes);
+    assertSupportedVideoSize(asset.mimeType, asset.sizeBytes, asset.storageProvider === 'R2');
 
     // AI-entitlement bypass fix (found still open in the production-
     // readiness audit): @RequireEntitlement('generate_ai_content') was only

@@ -47,3 +47,12 @@ test('video responses skip the edge cache so Range requests return 206', () => {
   const src = require('node:fs').readFileSync(api('media/media-r2-file.controller.ts'), 'utf8');
   assert.match(src, /startsWith\('video\/'\)\) res\.setHeader\('Vercel-CDN-Cache-Control', 'no-store'\)/);
 });
+
+test('the 1 GB video cap applies only to R2 files; Blob keeps 64 MB', () => {
+  const { assertSupportedVideoSize } = require(api('media/analysis-limits'));
+  assert.throws(() => assertSupportedVideoSize('video/mp4', 124_000_000), /64 MB/);
+  assert.doesNotThrow(() => assertSupportedVideoSize('video/mp4', 124_000_000, true));
+  assert.doesNotThrow(() => assertSupportedVideoSize('video/mp4', 1_000_000_000, true));
+  assert.throws(() => assertSupportedVideoSize('video/mp4', 1_000_000_001, true), /1 GB/);
+  assert.doesNotThrow(() => assertSupportedVideoSize('image/png', 400_000_000));
+});

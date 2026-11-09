@@ -30,7 +30,7 @@ export class OyincaBrainService {
     const asset = await this.prisma.mediaAsset.findFirst({ where: { id: assetId, brandId } });
     if (!asset?.blobUrl || !asset.mimeType.startsWith('video/')) throw new BadRequestException('Video asset not found.');
     if (asset.visionTopic) return asset.visionTopic;
-    assertSupportedVideoSize(asset.mimeType, asset.sizeBytes);
+    assertSupportedVideoSize(asset.mimeType, asset.sizeBytes, asset.storageProvider === 'R2');
     const failures: AiFailure[] = [];
     const result = await this.gateway.generate({
       brandId,

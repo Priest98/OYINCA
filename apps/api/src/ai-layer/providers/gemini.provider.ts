@@ -9,7 +9,7 @@ import {
   AiProviderRequestError,
 } from '../interfaces/ai-provider.interface';
 import { withRequestDeadline } from '../util/request-deadline';
-import { INLINE_MEDIA_BYTES, MAX_VIDEO_ANALYSIS_BYTES } from '../../media/analysis-limits';
+import { INLINE_MEDIA_BYTES, MAX_VIDEO_ANALYSIS_BYTES, MAX_LARGE_VIDEO_BYTES } from '../../media/analysis-limits';
 import { isBlobUrl } from '../../storage/blob-hosts';
 import { isR2FileUrl } from '../../storage/r2-urls';
 
@@ -69,6 +69,8 @@ export class GeminiProvider implements AiProviderAdapter {
   readonly supportsMultipleKeys = true;
   private readonly logger = new Logger(GeminiProvider.name);
   private readonly clients = new Map<string, GoogleGenAI>();
+  /** The key behind each client, for the resumable (streamed) Files API upload. */
+  private readonly clientKeys = new WeakMap<GoogleGenAI, string>();
   /** Test seam: when set, used for every call instead of a per-key client. */
   client?: GoogleGenAI;
 
@@ -78,6 +80,7 @@ export class GeminiProvider implements AiProviderAdapter {
     if (!client) {
       client = new GoogleGenAI({ apiKey });
       this.clients.set(apiKey, client);
+      this.clientKeys.set(client, apiKey);
     }
     return client;
   }
@@ -153,7 +156,7 @@ export class GeminiProvider implements AiProviderAdapter {
    * invocation) finds the copy an earlier attempt uploaded, reuses it if
    * Gemini has processed it, and waits on it if Gemini is still processing.
    */
-  private async uploadVideoFile(client: GoogleGenAI, sourceUrl: string, data: Buffer, mimeType: string, signal: AbortSignal, uploadedFiles: string[]): Promise<{ fileUri: string; mimeType: string }> {
+  private async uploadVideoFile(client: GoogleGenAI, sourceUrl: string, data: Buffer | null, mimeType: string, signal: AbortSignal, uploadedFiles: string[], streamed?: { size: number }): Promise<{ fileUri: string; mimeType: string }> {
     const name = `files/oy-${createHash('sha256').update(sourceUrl).digest('hex').slice(0, 32)}`;
     uploadedFiles.push(name);
     const lookup = () => client.files.get({ name, config: { abortSignal: signal } }).catch(() => null);
@@ -164,10 +167,18 @@ export class GeminiProvider implements AiProviderAdapter {
     }
     if (!file) {
       try {
-        file = await client.files.upload({
-          file: new Blob([new Uint8Array(data)], { type: mimeType }),
-          config: { name, mimeType, abortSignal: signal },
-        });
+        if (streamed || !data) {
+          const apiKey = this.clientKeys.get(client);
+          if (!apiKey || !streamed) throw new AiProviderRequestError('This video is too large to analyse right now.', { httpStatus: 413, code: 'VIDEO_TOO_LARGE' });
+          await this.streamUploadToGemini(apiKey, sourceUrl, streamed.size, name, mimeType, signal);
+          file = await lookup();
+          if (!file) throw new Error('Gemini did not return the uploaded file.');
+        } else {
+          file = await client.files.upload({
+            file: new Blob([new Uint8Array(data)], { type: mimeType }),
+            config: { name, mimeType, abortSignal: signal },
+          });
+        }
       } catch (error: any) {
         signal.throwIfAborted();
         // Another run may have uploaded the same video a moment ago.
@@ -189,6 +200,51 @@ export class GeminiProvider implements AiProviderAdapter {
       throw new Error(`Gemini could not process this video (${file.error?.message || file.state || 'unknown state'}).`);
     }
     return { fileUri: file.uri, mimeType: file.mimeType || mimeType };
+  }
+
+  /**
+   * Sends a large video to the Gemini Files API with the resumable upload
+   * protocol, reading the source with Range requests and sending 32 MiB at a
+   * time (a multiple of the protocol's 8 MiB granule), so the whole file is
+   * never held in memory.
+   */
+  private async streamUploadToGemini(apiKey: string, sourceUrl: string, size: number, name: string, mimeType: string, signal: AbortSignal): Promise<void> {
+    const base = 'https://generativelanguage.googleapis.com/upload/v1beta/files';
+    const start = await fetch(base, {
+      method: 'POST',
+      signal,
+      headers: {
+        'x-goog-api-key': apiKey,
+        'X-Goog-Upload-Protocol': 'resumable',
+        'X-Goog-Upload-Command': 'start',
+        'X-Goog-Upload-Header-Content-Length': String(size),
+        'X-Goog-Upload-Header-Content-Type': mimeType,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ file: { name, mimeType } }),
+    });
+    const uploadUrl = start.headers.get('x-goog-upload-url');
+    if (!start.ok || !uploadUrl) throw new AiProviderRequestError(`Gemini file upload failed to start (${start.status}).`, { httpStatus: start.status, code: 'FILE_UPLOAD_FAILED' });
+    const CHUNK = 32 * 1024 * 1024;
+    for (let offset = 0; offset < size; offset += CHUNK) {
+      const end = Math.min(offset + CHUNK, size) - 1;
+      const part = await fetch(sourceUrl, { headers: { Range: `bytes=${offset}-${end}` }, signal, redirect: 'error' });
+      if (part.status !== 206) throw new Error('Video could not be loaded for analysis.');
+      const body = Buffer.from(await part.arrayBuffer());
+      const last = end === size - 1;
+      const put = await fetch(uploadUrl, {
+        method: 'POST',
+        signal,
+        headers: {
+          'Content-Length': String(body.byteLength),
+          'X-Goog-Upload-Offset': String(offset),
+          'X-Goog-Upload-Command': last ? 'upload, finalize' : 'upload',
+        },
+        body,
+      });
+      if (!put.ok) throw new AiProviderRequestError(`Gemini file upload failed (${put.status}).`, { httpStatus: put.status, code: 'FILE_UPLOAD_FAILED' });
+      await put.body?.cancel().catch(() => {});
+    }
   }
 
   private async generateOnce(client: GoogleGenAI, model: string, contents: any, maxTokens: number, timeoutMs: number, signal: AbortSignal): Promise<AiCompletionResult> {
@@ -255,6 +311,18 @@ export class GeminiProvider implements AiProviderAdapter {
         const url = new URL(part.video_url.url);
         if (!isBlobUrl(url.href) && !isR2FileUrl(url.href)) {
           throw new Error('Video analysis requires a registered media asset.');
+        }
+        // Videos above 64 MB are streamed to the Files API from range
+        // reads, so a large file is never held whole in memory. The size comes
+        // from a 1-byte range request; everything up to 64 MB keeps the
+        // buffered path below, unchanged.
+        const probe = await fetch(url, { headers: { Range: 'bytes=0-0' }, redirect: 'error', signal }).catch(() => null);
+        await probe?.body?.cancel().catch(() => {});
+        const total = probe?.status === 206 ? Number(/\/(\d+)\s*$/.exec(probe.headers.get('content-range') || '')?.[1] || 0) : 0;
+        if (total > MAX_VIDEO_ANALYSIS_BYTES) {
+          if (total > MAX_LARGE_VIDEO_BYTES) throw new Error('Video is too large to analyse.');
+          parts.push({ fileData: await this.uploadVideoFile(client, part.video_url.url, null, part.video_url.mimeType, signal, uploadedFiles, { size: total }) });
+          continue;
         }
         const response = await fetch(url, { redirect: 'error', signal });
         if (!response.ok || !response.body) throw new Error('Video could not be loaded for analysis.');

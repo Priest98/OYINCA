@@ -14,7 +14,7 @@ import ProcessingStages from "@/components/media/ProcessingStages";
 import { capture } from "@/lib/posthog";
 import { clearIsland, showIsland } from "@/lib/island";
 import {
-  checkFile, contentTypeOf, friendlyUploadError, uploadPathname, MULTIPART_THRESHOLD_BYTES, type UploadPolicy,
+  checkFile, contentTypeOf, friendlyUploadError, uploadPathname, MULTIPART_THRESHOLD_BYTES, MAX_LARGE_VIDEO_SIZE_BYTES, type UploadPolicy,
 } from "@/lib/upload-file";
 
 interface UploadItem {
@@ -339,7 +339,8 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
     async (files: { file: File; relativePath: string }[]) => {
       const newItems: UploadItem[] = [];
       for (const f of files) {
-        const check = checkFile(f.file);
+        // Type and absolute size only here; the video cap (64 MB, or 1 GB on R2) is applied per brand from the server's upload policy.
+        const check = checkFile(f.file, { maximumSizeInBytes: Number.MAX_SAFE_INTEGER, maximumVideoSizeInBytes: MAX_LARGE_VIDEO_SIZE_BYTES });
         newItems.push({
           id: `${f.file.name}_${Math.random().toString(36).slice(2, 8)}`,
           file: f.file,

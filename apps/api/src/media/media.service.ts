@@ -8,9 +8,9 @@ import { MediaStatus, ContentSource, ConnectionStatus, PostStatus } from '@prism
 import { claimedMimeTypeMatchesBytes } from './magic-bytes.util';
 import { dispatchMediaProcessing } from '../engine/media-dispatch';
 import { deleteStoredFiles, storedFileUrls } from './stored-files';
-import { assertSupportedVideoSize, MAX_VIDEO_ANALYSIS_BYTES } from './analysis-limits';
+import { assertSupportedVideoSize, MAX_LARGE_VIDEO_BYTES, MAX_VIDEO_ANALYSIS_BYTES } from './analysis-limits';
 import { isBlobUrl } from '../storage/blob-hosts';
-import { r2KeyFromUrl } from '../storage/r2-urls';
+import { isR2FileUrl, r2KeyFromUrl } from '../storage/r2-urls';
 
 // Kept in sync with apps/web/src/app/api/media-upload-token/route.ts's
 // ALLOWED_CONTENT_TYPES (that route gates what the browser is even allowed
@@ -143,7 +143,7 @@ export class MediaService {
       return existing;
     }
     dto = { ...dto, size: blob.size };
-    try { assertSupportedVideoSize(dto.mimeType, dto.size); }
+    try { assertSupportedVideoSize(dto.mimeType, dto.size, isR2FileUrl(dto.url)); }
     catch (error) {
       await this.storage.deleteFile(dto.url).catch(() => {});
       throw error;
@@ -257,7 +257,7 @@ export class MediaService {
     if (maximumSizeInBytes <= 0) throw new BadRequestException('Your storage is full. Delete media or upgrade your plan.');
     return {
       maximumSizeInBytes,
-      maximumVideoSizeInBytes: Math.min(maximumSizeInBytes, MAX_VIDEO_ANALYSIS_BYTES),
+      maximumVideoSizeInBytes: Math.min(maximumSizeInBytes, this.storage?.r2EnabledFor?.(brandId) ? MAX_LARGE_VIDEO_BYTES : MAX_VIDEO_ANALYSIS_BYTES),
       // Which backend the browser should upload to for this brand.
       storage: this.storage?.r2EnabledFor?.(brandId) ? 'R2' : 'BLOB',
     };
@@ -278,7 +278,7 @@ export class MediaService {
     if (opts.automatic) return this.resumeScheduledAttempt(brandId, asset);
 
     if (asset.linkedPostId || asset.status === MediaStatus.PROCESSING) return asset;
-    assertSupportedVideoSize(asset.mimeType, asset.sizeBytes);
+    assertSupportedVideoSize(asset.mimeType, asset.sizeBytes, asset.storageProvider === 'R2');
     if (asset.aiReservationOrgId) await this.entitlementsService.releaseMediaAiGeneration(assetId, asset.processingAttempts);
     const claim = await this.prisma.mediaAsset.updateMany({
       where: { id: assetId, brandId, linkedPostId: null, status: { in: [MediaStatus.PENDING, MediaStatus.FAILED] } },

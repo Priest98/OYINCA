@@ -12,6 +12,8 @@ import { errorText } from './errors';
 export const MAX_SIZE_BYTES = 500 * 1024 * 1024;
 /** Matches the server's video-analysis limit (MAX_VIDEO_ANALYSIS_BYTES). */
 export const MAX_VIDEO_SIZE_BYTES = 64_000_000;
+/** Cap for brands on R2 (the server's upload policy decides who gets it). */
+export const MAX_LARGE_VIDEO_SIZE_BYTES = 1_000_000_000;
 /** Above this, Blob's multipart upload is used: parts are retried on a flaky mobile connection. */
 export const MULTIPART_THRESHOLD_BYTES = 8 * 1024 * 1024;
 
@@ -78,10 +80,15 @@ export function checkFile(file: FileLike, policy?: UploadPolicy | null): { ok: t
   if (!kind) {
     return { ok: false, reason: 'Unsupported file type. Allowed: JPG, PNG, GIF, WEBP images and MP4, MOV, WebM videos.' };
   }
-  if (kind === 'video' && file.size > MAX_VIDEO_SIZE_BYTES) {
+  // Brands whose files live on R2 get a larger video cap from the server's upload policy.
+  const largeVideoCap = policy && policy.maximumVideoSizeInBytes > MAX_VIDEO_SIZE_BYTES ? policy.maximumVideoSizeInBytes : 0;
+  if (kind === 'video' && !largeVideoCap && file.size > MAX_VIDEO_SIZE_BYTES) {
     return { ok: false, reason: `This video is ${mb(file.size)}. Videos can be up to 64 MB. Export a shorter or compressed MP4 and try again.` };
   }
-  if (file.size > MAX_SIZE_BYTES) {
+  if (kind === 'video' && largeVideoCap && file.size > MAX_LARGE_VIDEO_SIZE_BYTES) {
+    return { ok: false, reason: `This video is ${mb(file.size)}. Videos can be up to 1 GB. Export a shorter or compressed MP4 and try again.` };
+  }
+  if (!(kind === 'video' && largeVideoCap) && file.size > MAX_SIZE_BYTES) {
     return { ok: false, reason: `File is too large (max ${mb(MAX_SIZE_BYTES)}).` };
   }
   if (policy) {
