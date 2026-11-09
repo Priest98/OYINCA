@@ -13,5 +13,6 @@ import { OperationsService } from './operations.service';
   imports: [AdminModule, MediaModule],
   controllers: [AdminOpsController, AdminControlsController],
   providers: [OperationsService],
+  exports: [OperationsService],
 })
 export class AdminOpsModule {}

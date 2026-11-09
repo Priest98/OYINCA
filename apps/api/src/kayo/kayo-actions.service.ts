@@ -3,6 +3,8 @@ import { EngineState } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EngineService } from '../engine/engine.service';
 import { BusinessBrainService } from '../business-brain/business-brain.service';
+import { OperationsService } from '../admin-ops/operations.service';
+import { isStaffWriter } from './kayo-platform';
 import { roleCan } from '../auth/permissions';
 import { mergeRule, PROPOSAL_PERMISSION, PROPOSAL_STATES, CAPTION_MAX, type ProposalAction } from './kayo-proposals';
 
@@ -31,6 +33,7 @@ export class KayoActionsService {
     private readonly prisma: PrismaService,
     private readonly engine: EngineService,
     private readonly brain: BusinessBrainService,
+    private readonly operations?: OperationsService,
   ) {}
 
   async dismiss(userId: string, brandId: string, id: string) {
@@ -48,7 +51,11 @@ export class KayoActionsService {
     const action = proposal.action as ProposalAction;
     const needed = PROPOSAL_PERMISSION[action];
     if (!needed) throw new BadRequestException('That suggestion is no longer available.');
-    if (!roleCan(role, needed)) throw new ForbiddenException('Your role does not allow this action.');
+    if (needed === 'staff') {
+      // Oyinca staff action: the platform role comes from the database right now, never the request.
+      const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { platformRole: true } });
+      if (!isStaffWriter(u?.platformRole)) throw new ForbiddenException('Your role does not allow this action.');
+    } else if (!roleCan(role, needed)) throw new ForbiddenException('Your role does not allow this action.');
     if (action === 'retry_post' && !confirmNotPublished) {
       // Not claimed: the user can still tick the box and confirm.
       throw new BadRequestException('Check TikTok first. Confirm the post is not already live, then confirm again.');
@@ -62,7 +69,7 @@ export class KayoActionsService {
     if (claimed.count === 0) throw new BadRequestException('This suggestion has expired or was already used. Ask Kayo again.');
 
     try {
-      await this.execute(brandId, action, proposal.targetId, (proposal.params ?? {}) as Record<string, any>, confirmNotPublished);
+      await this.execute(brandId, action, proposal.targetId, (proposal.params ?? {}) as Record<string, any>, confirmNotPublished, userId);
     } catch (e: any) {
       const reason = failText(e);
       await this.prisma.kayoProposal.update({ where: { id }, data: { result: `failed: ${reason}` } }).catch(() => undefined);
@@ -73,7 +80,12 @@ export class KayoActionsService {
     return { ok: true, message: 'Done.' };
   }
 
-  private async execute(brandId: string, action: ProposalAction, targetId: string | null, params: Record<string, any>, confirmNotPublished: boolean) {
+  private async execute(brandId: string, action: ProposalAction, targetId: string | null, params: Record<string, any>, confirmNotPublished: boolean, actorId = '') {
+    if (action === 'retry_upload') {
+      if (!targetId || !this.operations) throw new BadRequestException('That upload is no longer available.');
+      // Same method, checks and audit entry as the admin Operations page.
+      return this.operations.retryUpload(targetId, { id: actorId });
+    }
     const states = PROPOSAL_STATES[action];
     if (states) {
       if (!targetId) throw new BadRequestException('That post is no longer available.');

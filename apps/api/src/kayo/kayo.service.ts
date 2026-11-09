@@ -160,15 +160,17 @@ export class KayoService {
 
     const account = await Promise.resolve().then(() => this.context.accountData(brandId, text, page)).catch(() => null);
     // Staff-only platform context: the role comes from the database, never the request.
+    let staffRole: string | null = null;
     const platform = await Promise.resolve().then(async () => {
       const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { platformRole: true } });
-      return wantsPlatform(u?.platformRole, text) ? this.context.platformData(userId) : null;
+      staffRole = u?.platformRole ?? null;
+      return wantsPlatform(u?.platformRole, text) ? this.context.platformData(userId, 7, text) : null;
     }).catch(() => null);
     const timezone = await Promise.resolve().then(() => this.prisma.brand.findUnique({ where: { id: brandId }, select: { timezone: true } })).then((b) => b?.timezone ?? null).catch(() => null);
     const answer = await this.answer(userId, brandId, snapshot, text, history.reverse(), attachments.map((a) => a.blobUrl), account, timezone, platform);
     // Validate suggested changes before the reply is stored, so the text never
     // promises a confirm button that will not exist.
-    const drafts = buildProposalDrafts(answer.proposals, { refs: (account?.refs ?? {}) as KayoRefs, role, autopilotState: snapshot.engineState, timezone });
+    const drafts = buildProposalDrafts(answer.proposals, { refs: (account?.refs ?? {}) as KayoRefs, role, autopilotState: snapshot.engineState, timezone, platformRole: staffRole, platformRefs: platform?.refs });
     let content = answer.reply;
     if (answer.proposals.length > 0 && drafts.length === 0) {
       content = `${content}\n\nI couldn’t set that change up from here, so please make it on the page itself.`.slice(0, 1700);

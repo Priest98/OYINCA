@@ -9,14 +9,17 @@
  */
 
 import { roleCan, type BrandPermission } from '../auth/permissions';
+import { isStaffWriter } from './kayo-platform';
 
 export const PROPOSAL_ACTIONS = [
   'approve_post', 'reject_post', 'reschedule_post', 'retry_post', 'edit_caption',
-  'pause_autopilot', 'resume_autopilot', 'add_avoid_topic', 'add_banned_phrase',
+  'pause_autopilot', 'resume_autopilot', 'add_avoid_topic', 'add_banned_phrase', 'retry_upload',
 ] as const;
 export type ProposalAction = (typeof PROPOSAL_ACTIONS)[number];
 
-export const PROPOSAL_PERMISSION: Record<ProposalAction, BrandPermission> = {
+/** 'staff' = Oyinca platform OWNER/ADMIN (User.platformRole), not a workspace role. */
+export const PROPOSAL_PERMISSION: Record<ProposalAction, BrandPermission | 'staff'> = {
+  retry_upload: 'staff',
   approve_post: 'publish', reject_post: 'publish', reschedule_post: 'publish', retry_post: 'publish',
   pause_autopilot: 'publish', resume_autopilot: 'publish',
   edit_caption: 'edit', add_avoid_topic: 'edit', add_banned_phrase: 'edit',
@@ -68,7 +71,7 @@ function fmtWhen(iso: string, timezone?: string | null): string {
   return d.toISOString();
 }
 
-export interface DraftContext { refs: KayoRefs; role: string | null; now?: number; autopilotState?: string | null; timezone?: string | null }
+export interface DraftContext { refs: KayoRefs; role: string | null; now?: number; autopilotState?: string | null; timezone?: string | null; platformRole?: string | null; platformRefs?: Record<string, { id: string; file: string; status: string }> }
 
 /** Turn the model's suggested changes into validated drafts. Anything doubtful is dropped, never repaired. */
 export function buildProposalDrafts(raw: unknown, ctx: DraftContext): ProposalDraft[] {
@@ -82,10 +85,17 @@ export function buildProposalDrafts(raw: unknown, ctx: DraftContext): ProposalDr
     const type = (item as any).type;
     if (typeof type !== 'string' || !(PROPOSAL_ACTIONS as readonly string[]).includes(type)) continue;
     const action = type as ProposalAction;
-    if (!roleCan(ctx.role, PROPOSAL_PERMISSION[action])) continue;
+    const need = PROPOSAL_PERMISSION[action];
+    if (need === 'staff' ? !isStaffWriter(ctx.platformRole) : !roleCan(ctx.role, need)) continue;
 
     let draft: ProposalDraft | null = null;
-    if (POST_ACTIONS.includes(action)) {
+    if (action === 'retry_upload') {
+      const ref = (item as any).ref;
+      if (typeof ref !== 'string' || !/^U\d+$/.test(ref)) continue;
+      const up = ctx.platformRefs && Object.prototype.hasOwnProperty.call(ctx.platformRefs, ref) ? ctx.platformRefs[ref] : undefined;
+      if (!up) continue;
+      draft = { action, targetId: up.id, params: {}, summary: `Re-run processing for the upload ${quote(up.file, 60)} (${up.status.toLowerCase()}). The customer’s post is not touched.` };
+    } else if (POST_ACTIONS.includes(action)) {
       const ref = (item as any).ref;
       if (typeof ref !== 'string' || !REF_PREFIX[action]!.test(ref)) continue;
       const target = Object.prototype.hasOwnProperty.call(ctx.refs, ref) ? ctx.refs[ref] : undefined;

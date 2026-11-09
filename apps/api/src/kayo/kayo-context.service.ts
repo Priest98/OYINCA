@@ -8,7 +8,8 @@ import { EntitlementsService } from '../billing/entitlements.service';
 import { analyzeVideoHistory } from '../metrics/video-insights';
 import type { KayoSnapshot } from './kayo-prompt';
 import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
-import { groupErrors, isStaffRole, shapeAiErrors, type PlatformData } from './kayo-platform';
+import { extractEmail, groupErrors, isStaffRole, shapeAiErrors, shapeCustomer, type PlatformData } from './kayo-platform';
+import { AuditLogService } from '../admin/audit-log.service';
 import { selectAccountSections, shapeBrain, shapeQueueItem, shapeResults, type KayoAccountData } from './kayo-account';
 
 const clip = (text: string | null | undefined, n: number) => {
@@ -30,6 +31,7 @@ export class KayoContextService {
     private readonly prisma: PrismaService,
     private readonly billing: BillingService,
     private readonly entitlements: EntitlementsService,
+    private readonly audit?: AuditLogService,
   ) {}
 
   /**
@@ -60,7 +62,7 @@ export class KayoContextService {
    * counts even if a caller passes the wrong flag. No captions, emails or
    * other customer content: counts and grouped error text only.
    */
-  async platformData(userId: string, days = 7): Promise<PlatformData | null> {
+  async platformData(userId: string, days = 7, question = ''): Promise<PlatformData | null> {
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { platformRole: true } });
     if (!user || !isStaffRole(user.platformRole)) return null;
     const since = new Date(Date.now() - days * 86_400_000);
@@ -78,13 +80,50 @@ export class KayoContextService {
       this.prisma.kayoConversation.count({ where: { createdAt: { gte: since } } }),
       this.prisma.kayoConversation.count({ where: { escalatedAt: { gte: since } } }),
     ]);
+    // Uploads staff can ask Kayo to retry: a short list, addressed by ref only.
+    const uploadRows = await this.prisma.mediaAsset.findMany({
+      where: { linkedPostId: null, processingIntent: 'SINGLE', OR: [{ status: 'FAILED', updatedAt: { gte: since } }, { status: 'PROCESSING', updatedAt: { lt: stuckBefore } }] },
+      orderBy: { updatedAt: 'desc' }, take: 5,
+      select: { id: true, filename: true, status: true, lastErrorMessage: true, processingAttempts: true },
+    });
+    const refs: NonNullable<PlatformData['refs']> = {};
+    const uploads = uploadRows.map((a, i) => {
+      const ref = `U${i + 1}`;
+      refs[ref] = { id: a.id, file: a.filename, status: String(a.status) };
+      return { ref, file: a.filename.slice(0, 40), status: String(a.status), reason: (a.lastErrorMessage || '').slice(0, 80), attempts: a.processingAttempts };
+    });
+    const customer = await this.customerLookup(userId, question).catch(() => undefined);
     return {
+      uploads, refs, ...(customer ? { customer } : {}),
       windowDays: days, newUsers, postsPublished, failedPosts, failedUploads, stuckUploads, expiredConnections,
       ai: shapeAiErrors(aiRows),
       topPublishErrors: groupErrors(errorLogs.map((l) => l.errorMessage)),
       subscriptionsByPlan: subs.map((g) => ({ plan: String(g.plan), count: g._count._all })),
       support: { conversations, escalated },
     };
+  }
+
+  /** Staff asked about one customer by email. Exact match only, counts only, and every lookup is written to the audit log. */
+  private async customerLookup(staffId: string, question: string): Promise<PlatformData['customer'] | undefined> {
+    const email = extractEmail(question);
+    if (!email) return undefined;
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, createdAt: true, lastLogin: true, emailVerified: true, memberships: { select: { organization: { select: { subscription: { select: { plan: true, status: true } }, brands: { select: { id: true, name: true }, take: 5 } } } }, take: 3 } },
+    });
+    await this.audit?.record({ adminUserId: staffId, action: 'kayo.customer_lookup', resourceType: 'User', resourceId: user?.id, newState: { found: !!user } });
+    if (!user) return { email, found: false };
+    const brandIds = user.memberships.flatMap((m) => m.organization.brands.map((b) => b.id));
+    const [posts, accounts, failed] = await Promise.all([
+      this.prisma.post.groupBy({ by: ['brandId', 'status'], where: { brandId: { in: brandIds } }, _count: { _all: true } }),
+      this.prisma.socialAccount.findMany({ where: { brandId: { in: brandIds } }, select: { brandId: true, platform: true, status: true }, take: 40 }),
+      this.prisma.publishingLog.findMany({ where: { status: 'FAILED', postTarget: { post: { brandId: { in: brandIds } } } }, orderBy: { createdAt: 'desc' }, take: 10, select: { errorMessage: true } }),
+    ]);
+    const postCounts: Record<string, Record<string, number>> = {};
+    for (const g of posts) (postCounts[g.brandId] ||= {})[String(g.status)] = g._count._all;
+    const connections: Record<string, { platform: string; status: string }[]> = {};
+    for (const a of accounts) (connections[a.brandId] ||= []).push({ platform: String(a.platform), status: String(a.status) });
+    return shapeCustomer(email, user as any, postCounts, connections, failed.map((f) => f.errorMessage || ''));
   }
 
   private async results(brandId: string) {
