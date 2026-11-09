@@ -46,7 +46,7 @@ A connection started in one browser must be finished in the same browser.`,
     id: 'upload',
     title: 'Uploading media',
     keywords: ['upload', 'file', 'video', 'photo', 'image', 'size', 'large', 'format', 'mp4', 'mov', 'storage', 'carousel', 'stuck', 'processing', 'create'],
-    body: `Upload on the Create page (drag and drop or "Choose files"). Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 64 MB. Bigger videos must be shortened or compressed first. Storage space depends on the plan (see the status snapshot); deleting media frees space.
+    body: `Upload on the Create page (drag and drop or "Choose files"). Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 1 GB. Videos over 64 MB are captioned from the file name and your brand details, because the AI cannot watch them yet. Storage space depends on the plan (see the status snapshot); deleting media frees space.
 After upload Oyinca analyses the file, writes the caption and hashtags and picks a time. The Create page shows each step as it happens. If caption writing fails, the file is kept and Oyinca retries on its own; the user can also press "Retry caption" without uploading again.
 A carousel combines 2 to 5 photos into one post. TikTok does not allow mixing photos and videos in one post, or more than one video per post.`,
   },

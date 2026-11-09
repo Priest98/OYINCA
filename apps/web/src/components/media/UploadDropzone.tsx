@@ -424,7 +424,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
           {touch ? "Choose photos or videos" : "Drag and drop videos or photos here"}
         </p>
         <p className="text-[11px] sm:text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-          {touch ? "Up to 64 MB." : "Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 64 MB."}
+          {touch ? "Up to 1 GB." : "Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 1 GB."}
         </p>
 
         <div className="flex flex-wrap justify-center items-center gap-3">

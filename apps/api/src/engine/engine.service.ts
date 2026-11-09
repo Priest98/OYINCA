@@ -15,7 +15,7 @@ import { BrainDecisionTraceService } from '../capabilities/observability/brain-d
 import { randomUUID } from 'node:crypto';
 import { OyincaBrainService } from '../business-brain/oyinca-brain.service';
 import type { BrainEvaluation } from '../business-brain/oyinca-brain.types';
-import { assertSupportedVideoSize } from '../media/analysis-limits';
+import { assertSupportedVideoSize, MAX_VIDEO_ANALYSIS_BYTES } from '../media/analysis-limits';
 import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
 import { decideAutopilot } from './autopilot-policy';
 import { nextAutomaticAttempt, storedFailureMessage } from '../media/media-failure';
@@ -636,6 +636,11 @@ export class EngineService {
         // step. The image's content doesn't change between runs, so a
         // second vision call would be paying twice for the same answer.
         topic = asset.visionTopic;
+      } else if (isVideo && asset.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES) {
+        // Above 64 MB the clip cannot be sent to Gemini inside this 50 s
+        // pipeline. The caption is written from the filename and brand
+        // context; nothing is stored as a vision result.
+        topic = this.deriveTopicFromFilename(asset.filename, asset.batchName);
       } else if (isVideo) {
         topic = await this.oyincaBrain.analyzeVideo(brandId, asset.id, run.signal);
         asset.visionTopic = topic;
@@ -1075,7 +1080,7 @@ export class EngineService {
       // visionTopic reuse above.
       const visionTopic = primaryAsset.visionTopic
         || (primaryIsVideo
-          ? await this.oyincaBrain.analyzeVideo(brandId, primaryAsset.id)
+          ? (primaryAsset.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES ? null : await this.oyincaBrain.analyzeVideo(brandId, primaryAsset.id))
           : primaryAsset.blobUrl ? await this.aiService.analyzeImage(primaryAsset.blobUrl, brandId, 'amai_engine') : null);
       topic = visionTopic || this.deriveTopicFromFilename(primaryAsset.filename, primaryAsset.batchName);
       // Content-library intelligence: only the primary asset was actually
