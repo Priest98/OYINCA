@@ -130,3 +130,43 @@ test('the job has its own 300 s function with ffmpeg, and its own flow control',
   assert.match(fs.readFileSync(path.join(__dirname, '../apps/web/next.config.ts'), 'utf8'), /make-video-preview\/\*\*\/\*"/);
   assert.match(fs.readFileSync(api('engine/media-dispatch.ts'), 'utf8'), /'make-video-preview': 'parallelism=1/);
 });
+
+test('loopback source serves Range like a file server, and counts upstream bytes', async () => {
+  const { serveSource } = require(api('media-optimization/video-preview'));
+  const { Readable } = require('node:stream');
+  const data = Buffer.from(Array.from({ length: 1000 }, (_, i) => i % 251));
+  const stats = { requests: 0, upstreamBytes: 0 };
+  const srv = await serveSource({ size: data.length, open: async (s, e) => Readable.from([data.subarray(s, e + 1)]) }, stats);
+  try {
+    const mid = await fetch(srv.url, { headers: { Range: 'bytes=10-19' } });
+    assert.equal(mid.status, 206);
+    assert.equal(mid.headers.get('content-range'), 'bytes 10-19/1000');
+    assert.deepEqual(Buffer.from(await mid.arrayBuffer()), data.subarray(10, 20));
+    const tail = await fetch(srv.url, { headers: { Range: 'bytes=-5' } });
+    assert.equal(tail.headers.get('content-range'), 'bytes 995-999/1000');
+    const all = await fetch(srv.url);
+    assert.equal(all.status, 200);
+    assert.equal((await all.arrayBuffer()).byteLength, 1000);
+    assert.equal(stats.requests, 3);
+  } finally { await srv.close(); }
+});
+
+test('makeAiPreview reads through the loopback source and reports why it failed', { skip: !ffmpeg }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prev2-'));
+  const src = path.join(dir, 'src.mp4');
+  assert.equal(spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30', '-f', 'lavfi', '-i', 'sine=frequency=440', '-t', '4', '-pix_fmt', 'yuv420p', src]).status, 0);
+  const logs = [];
+  const out = await makeAiPreview({ size: fs.statSync(src).size, open: async (s, e) => fs.createReadStream(src, { start: s, end: e }) }, { ffmpegPath: ffmpeg, onLog: (l) => logs.push(l) });
+  assert.ok(out && out.length > 1000);
+  assert.match(logs.join('\n'), /ok in \d+ ms; requests=\d+ upstreamBytes=\d+/);
+  // A source that never delivers a byte is abandoned after the stall window, with a reason.
+  const stalled = [];
+  const none = await makeAiPreview({ size: 5_000_000, open: () => new Promise(() => {}) }, { ffmpegPath: ffmpeg, stallMs: 1500, timeoutMs: 20_000, onLog: (l) => stalled.push(l) });
+  assert.equal(none, null);
+  assert.match(stalled.join('\n'), /no data read/);
+});
+
+test('a manual retry clears a failed preview row', () => {
+  const src = fs.readFileSync(api('media/media.service.ts'), 'utf8');
+  assert.match(src, /platform: 'AI_PREVIEW', format: 'failed'/);
+});

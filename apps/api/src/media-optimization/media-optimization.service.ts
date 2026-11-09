@@ -6,7 +6,8 @@ import { ImageOptimizationEngine } from './engines/image-optimization.engine';
 import { VideoOptimizationEngine } from './engines/video-optimization.engine';
 import { probeVideo } from './video-probe';
 import { convertForTikTok, tiktokConversionHelps } from './tiktok-video-convert';
-import { AI_PREVIEW_PLATFORM, PREVIEW_MIME, PREVIEW_PENDING_MS, aiPreviewState, makeAiPreview } from './video-preview';
+import { Readable } from 'stream';
+import { AI_PREVIEW_PLATFORM, PREVIEW_MIME, PREVIEW_PENDING_MS, PreviewSource, aiPreviewState, makeAiPreview } from './video-preview';
 import { dispatchMediaProcessing } from '../engine/media-dispatch';
 
 // Bounds the whole optimize-for-every-connected-platform pass. Runs
@@ -301,9 +302,8 @@ export class MediaOptimizationService {
     const started = Date.now();
     let outcome: { status: 'ready' | 'failed'; reason?: string };
     try {
-      const key = asset.storageProvider === 'R2' ? asset.storageKey : null;
-      const source = key && this.storage.r2.isConfigured() ? await this.storage.r2.presignGet(key, 20 * 60) : asset.blobUrl;
-      const preview = await makeAiPreview(source, { onLog: (line) => this.logger.warn(`[${mediaAssetId}] ffmpeg: ${line}`) });
+      const source = await this.previewSource(asset);
+      const preview = await makeAiPreview(source, { onLog: (line) => this.logger.log(`[${mediaAssetId}] ffmpeg preview: ${line}`) });
       if (!preview) {
         outcome = { status: 'failed', reason: 'ffmpeg unavailable or failed' };
       } else {
@@ -326,6 +326,36 @@ export class MediaOptimizationService {
     // Resume the caption pipeline (it claims the asset atomically, so a duplicate delivery is harmless).
     await dispatchMediaProcessing(mediaAssetId).catch((error) => this.logger.warn(`[${mediaAssetId}] Could not resume captioning after the preview: ${error?.message || error}`));
     return outcome;
+  }
+
+  /** Reads the original straight from the bucket (R2) or by Range request (Blob); see PreviewSource. */
+  private async previewSource(asset: { blobUrl: string | null; storageProvider: string; storageKey: string | null }): Promise<PreviewSource> {
+    const key = asset.storageProvider === 'R2' ? asset.storageKey : null;
+    if (key && this.storage.r2.isConfigured()) {
+      const r2 = this.storage.r2;
+      const size = (await r2.head(asset.blobUrl!)).size;
+      return {
+        size,
+        open: async (start, end) => {
+          const object = await r2.getStream(key, `bytes=${start}-${end}`);
+          if (!object) throw new Error('Source file not found.');
+          return object.body;
+        },
+      };
+    }
+    const url = asset.blobUrl!;
+    const probe = await fetch(url, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(15_000) });
+    const total = Number(/\/(\d+)$/.exec(probe.headers.get('content-range') || '')?.[1]);
+    await probe.body?.cancel().catch(() => {});
+    if (!Number.isFinite(total) || total <= 0) throw new Error('Source does not support Range requests.');
+    return {
+      size: total,
+      open: async (start, end) => {
+        const res = await fetch(url, { headers: { Range: `bytes=${start}-${end}` } });
+        if (res.status !== 206 || !res.body) throw new Error(`Source read failed (${res.status}).`);
+        return Readable.fromWeb(res.body as any);
+      },
+    };
   }
 
   /** Used by publishing to prefer an optimized, platform-specific version over the raw original. */

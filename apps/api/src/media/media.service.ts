@@ -279,6 +279,10 @@ export class MediaService {
 
     if (asset.linkedPostId || asset.status === MediaStatus.PROCESSING) return asset;
     assertSupportedVideoSize(asset.mimeType, asset.sizeBytes, asset.storageProvider === 'R2');
+    // A manual retry also retries a failed AI preview copy of a large video.
+    if (asset.mimeType?.startsWith('video/') && asset.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES) {
+      await this.prisma.optimizedMediaAsset.deleteMany({ where: { mediaAssetId: assetId, platform: 'AI_PREVIEW', format: 'failed' } }).catch(() => {});
+    }
     if (asset.aiReservationOrgId) await this.entitlementsService.releaseMediaAiGeneration(assetId, asset.processingAttempts);
     const claim = await this.prisma.mediaAsset.updateMany({
       where: { id: assetId, brandId, linkedPostId: null, status: { in: [MediaStatus.PENDING, MediaStatus.FAILED] } },
