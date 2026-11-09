@@ -8,6 +8,7 @@ import { EntitlementsService } from '../billing/entitlements.service';
 import { analyzeVideoHistory } from '../metrics/video-insights';
 import type { KayoSnapshot } from './kayo-prompt';
 import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
+import { groupErrors, isStaffRole, shapeAiErrors, type PlatformData } from './kayo-platform';
 import { selectAccountSections, shapeBrain, shapeQueueItem, shapeResults, type KayoAccountData } from './kayo-account';
 
 const clip = (text: string | null | undefined, n: number) => {
@@ -51,6 +52,39 @@ export class KayoContextService {
       }
     }));
     return Object.keys(data).length ? data : null;
+  }
+
+  /**
+   * Oyinca staff only. The role is read from the database here (not from the
+   * request or token), so a customer can never reach these cross-customer
+   * counts even if a caller passes the wrong flag. No captions, emails or
+   * other customer content: counts and grouped error text only.
+   */
+  async platformData(userId: string, days = 7): Promise<PlatformData | null> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { platformRole: true } });
+    if (!user || !isStaffRole(user.platformRole)) return null;
+    const since = new Date(Date.now() - days * 86_400_000);
+    const stuckBefore = new Date(Date.now() - 30 * 60_000);
+    const [newUsers, postsPublished, failedPosts, failedUploads, stuckUploads, expiredConnections, aiRows, errorLogs, subs, conversations, escalated] = await Promise.all([
+      this.prisma.user.count({ where: { createdAt: { gte: since } } }),
+      this.prisma.post.count({ where: { status: PostStatus.PUBLISHED, publishedAt: { gte: since } } }),
+      this.prisma.post.count({ where: { status: PostStatus.FAILED, updatedAt: { gte: since } } }),
+      this.prisma.mediaAsset.count({ where: { status: 'FAILED', linkedPostId: null, updatedAt: { gte: since } } }),
+      this.prisma.mediaAsset.count({ where: { status: 'PROCESSING', updatedAt: { lt: stuckBefore } } }),
+      this.prisma.socialAccount.count({ where: { status: 'EXPIRED' } }),
+      this.prisma.aiCallLog.findMany({ where: { createdAt: { gte: since } }, select: { ok: true, errorCategory: true }, take: 20000 }),
+      this.prisma.publishingLog.findMany({ where: { status: 'FAILED', createdAt: { gte: since } }, select: { errorMessage: true }, take: 500 }),
+      this.prisma.subscription.groupBy({ by: ['plan'], where: { status: 'ACTIVE' }, _count: { _all: true } }),
+      this.prisma.kayoConversation.count({ where: { createdAt: { gte: since } } }),
+      this.prisma.kayoConversation.count({ where: { escalatedAt: { gte: since } } }),
+    ]);
+    return {
+      windowDays: days, newUsers, postsPublished, failedPosts, failedUploads, stuckUploads, expiredConnections,
+      ai: shapeAiErrors(aiRows),
+      topPublishErrors: groupErrors(errorLogs.map((l) => l.errorMessage)),
+      subscriptionsByPlan: subs.map((g) => ({ plan: String(g.plan), count: g._count._all })),
+      support: { conversations, escalated },
+    };
   }
 
   private async results(brandId: string) {

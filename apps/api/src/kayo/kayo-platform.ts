@@ -1,0 +1,69 @@
+/**
+ * Oyinca-staff-only context for Kayo: platform-wide health, never customer
+ * content. Loaded only when the signed-in user's platformRole (re-read from
+ * the database, not the token) is a staff role AND the question is about the
+ * platform. A customer, including an Agency owner, can never receive it:
+ * selection requires the role, and KayoContextService.platformData checks it
+ * again before touching any cross-customer table. Read-only: Kayo proposes no
+ * platform changes. Pure parts: tests/kayo-platform.test.cjs.
+ */
+
+export const STAFF_ROLES = ['OWNER', 'ADMIN', 'SUPPORT', 'DEVELOPER', 'READONLY'] as const;
+export const isStaffRole = (role: unknown): boolean => typeof role === 'string' && (STAFF_ROLES as readonly string[]).includes(role);
+
+const PLATFORM_WORDS = [
+  'platform', 'all customers', 'all users', 'customers', 'signups', 'sign-ups', 'sign ups', 'mrr', 'revenue', 'subscribers',
+  'system', 'outage', 'incident', 'ai cost', 'ai errors', 'api key', 'keys', 'failing', 'failure rate', 'stuck', 'across brands',
+  'across customers', 'admin', 'ops', 'operations', 'support queue', 'escalat', 'health check', 'expired connections',
+];
+
+/** Staff only, and only for platform questions. */
+export function wantsPlatform(role: unknown, question: string): boolean {
+  if (!isStaffRole(role)) return false;
+  const q = ` ${(question || '').toLowerCase()} `;
+  return PLATFORM_WORDS.some((w) => q.includes(w));
+}
+
+export interface PlatformData {
+  windowDays: number;
+  newUsers: number;
+  postsPublished: number;
+  failedPosts: number;
+  failedUploads: number;
+  stuckUploads: number;
+  expiredConnections: number;
+  ai: { calls: number; failures: number; failureRate: number; topErrors: { category: string; count: number }[] };
+  topPublishErrors: { message: string; count: number }[];
+  subscriptionsByPlan: { plan: string; count: number }[];
+  support: { conversations: number; escalated: number };
+}
+
+const clip = (t: string, n: number) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+
+/** Count messages after stripping ids/handles/numbers so the same error groups together. */
+export function groupErrors(messages: (string | null | undefined)[], limit = 5): { message: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const m of messages) {
+    const key = clip((m || 'Unknown error').replace(/https?:\/\/\S+/g, '[link]').replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, '[id]').replace(/@\w+/g, '[handle]').replace(/\d{5,}/g, '[n]').replace(/\s+/g, ' ').trim(), 100);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([message, count]) => ({ message, count }));
+}
+
+export function shapeAiErrors(rows: { ok: boolean; errorCategory: string | null }[]): PlatformData['ai'] {
+  const failed = rows.filter((r) => !r.ok);
+  const by = new Map<string, number>();
+  for (const r of failed) by.set(r.errorCategory || 'unknown', (by.get(r.errorCategory || 'unknown') || 0) + 1);
+  return {
+    calls: rows.length,
+    failures: failed.length,
+    failureRate: rows.length ? Math.round((failed.length / rows.length) * 1000) / 10 : 0,
+    topErrors: [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([category, count]) => ({ category, count })),
+  };
+}
+
+export function platformBlock(data: PlatformData | null): string {
+  if (!data) return '';
+  const json = JSON.stringify(data);
+  return json.length > 3000 ? json.slice(0, 3000) : json;
+}

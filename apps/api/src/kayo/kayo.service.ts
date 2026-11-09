@@ -8,6 +8,8 @@ import { KayoContextService } from './kayo-context.service';
 import { buildKayoMessages, fallbackReply, parseKayoReply, type KayoSnapshot } from './kayo-prompt';
 import { isKayoActionId, toActions } from './kayo-actions';
 import type { KayoAccountData } from './kayo-account';
+import type { PlatformData } from './kayo-platform';
+import { wantsPlatform } from './kayo-platform';
 import { buildProposalDrafts, PROPOSAL_TTL_MS, type KayoRefs } from './kayo-proposals';
 
 export type ProposalStatus = 'pending' | 'done' | 'failed' | 'expired' | 'dismissed';
@@ -157,8 +159,13 @@ export class KayoService {
     }
 
     const account = await Promise.resolve().then(() => this.context.accountData(brandId, text, page)).catch(() => null);
+    // Staff-only platform context: the role comes from the database, never the request.
+    const platform = await Promise.resolve().then(async () => {
+      const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { platformRole: true } });
+      return wantsPlatform(u?.platformRole, text) ? this.context.platformData(userId) : null;
+    }).catch(() => null);
     const timezone = await Promise.resolve().then(() => this.prisma.brand.findUnique({ where: { id: brandId }, select: { timezone: true } })).then((b) => b?.timezone ?? null).catch(() => null);
-    const answer = await this.answer(userId, brandId, snapshot, text, history.reverse(), attachments.map((a) => a.blobUrl), account, timezone);
+    const answer = await this.answer(userId, brandId, snapshot, text, history.reverse(), attachments.map((a) => a.blobUrl), account, timezone, platform);
     // Validate suggested changes before the reply is stored, so the text never
     // promises a confirm button that will not exist.
     const drafts = buildProposalDrafts(answer.proposals, { refs: (account?.refs ?? {}) as KayoRefs, role, autopilotState: snapshot.engineState, timezone });
@@ -194,8 +201,8 @@ export class KayoService {
     };
   }
 
-  private async answer(userId: string, brandId: string, snapshot: KayoSnapshot, text: string, history: { role: KayoMessageRole; content: string }[], imageUrls: string[], account: KayoAccountData | null = null, timezone: string | null = null) {
-    const messages = buildKayoMessages({ snapshot, question: text, history, imageUrls, account, timezone });
+  private async answer(userId: string, brandId: string, snapshot: KayoSnapshot, text: string, history: { role: KayoMessageRole; content: string }[], imageUrls: string[], account: KayoAccountData | null = null, timezone: string | null = null, platform: PlatformData | null = null) {
+    const messages = buildKayoMessages({ snapshot, question: text, history, imageUrls, account, timezone, platform });
     try {
       const raw = await this.ai.generateChat(imageUrls.length ? 'kayo support (vision)' : 'kayo support', messages, 700, brandId, userId, 25_000);
       if (raw) return { ...parseKayoReply(raw, snapshot), degraded: false };
