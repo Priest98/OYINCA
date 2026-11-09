@@ -82,9 +82,9 @@ test('routes: the browser binding stays, the app flow is opt-in, exchange and ti
   assert.match(at("@Post('app/exchange')"), /@Throttle/);
   assert.match(at("@Post('app/connect-ticket')"), /@UseGuards\(JwtAuthGuard, SameOriginJsonGuard\)/);
   const ticket = c.slice(c.indexOf("@Post('app/connect-ticket')"), c.indexOf("@Get('tiktok/connect-app')"));
-  assert.match(ticket, /assertBrandAccess\(req\.user\.id, targetBrand\)/, 'brand membership is checked before a ticket is issued');
+  assert.match(ticket, /assertBrandAccess\(req\.user\.id, targetBrand, 'manage'\)/, 'brand membership and the manage role are checked before a ticket is issued');
   const connectApp = c.slice(c.indexOf("@Get('tiktok/connect-app')"), c.indexOf("@Get('tiktok/callback')"));
-  assert.match(connectApp, /assertBrandAccess\(claim\.userId, claim\.brandId\)/);
+  assert.match(connectApp, /assertBrandAccess\(claim\.userId, claim\.brandId, 'manage'\)/);
   assert.match(connectApp, /issueOAuthNonce\(res\)/, 'the system-browser leg is nonce-bound like any web flow');
 });
 

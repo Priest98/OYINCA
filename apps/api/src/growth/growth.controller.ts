@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Param, Logger, UseGuards } from '@nestjs/common';
 import { GrowthService } from './growth.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { BrandPermissionGuard, RequireBrandPermission } from '../auth/permissions';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
 
 // Fixed during the V2 full-system audit: this controller used to live at
@@ -12,7 +13,7 @@ import { BrandAccessGuard } from '../auth/brand-access.guard';
 // BrandAccessGuard verifies the JWT's brandId matches the route, and
 // GrowthService additionally filters approve/reject by (id AND brandId)
 // so a valid brandId can't be combined with someone else's reply id either.
-@UseGuards(JwtAuthGuard, BrandAccessGuard)
+@UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
 @Controller('brands/:brandId/growth')
 export class GrowthController {
   private readonly logger = new Logger(GrowthController.name);
@@ -25,12 +26,14 @@ export class GrowthController {
     return this.growthService.getPendingReplies(brandId);
   }
 
+  @RequireBrandPermission('publish')
   @Post('replies/:id/approve')
   async approveReply(@Param('brandId') brandId: string, @Param('id') id: string) {
     this.logger.log(`Approving reply ${id} for brand ${brandId}`);
     return this.growthService.approveReply(brandId, id);
   }
 
+  @RequireBrandPermission('publish')
   @Post('replies/:id/reject')
   async rejectReply(@Param('brandId') brandId: string, @Param('id') id: string) {
     this.logger.log(`Rejecting reply ${id} for brand ${brandId}`);

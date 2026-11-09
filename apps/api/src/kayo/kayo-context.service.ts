@@ -7,6 +7,7 @@ import { deriveTikTokCapabilities } from '../oauth/tiktok-capabilities';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { analyzeVideoHistory } from '../metrics/video-insights';
 import type { KayoSnapshot } from './kayo-prompt';
+import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
 import { selectAccountSections, shapeBrain, shapeQueueItem, shapeResults, type KayoAccountData } from './kayo-account';
 
 const clip = (text: string | null | undefined, n: number) => {
@@ -84,7 +85,7 @@ export class KayoContextService {
     const refs: NonNullable<KayoAccountData['refs']> = {};
     const label = (prefix: string, rows: typeof drafts) => rows.map((p, i) => {
       const ref = `${prefix}${i + 1}`;
-      refs[ref] = { id: p.id, status: p.status, caption: p.caption || '', scheduledAt: p.scheduledAt ? p.scheduledAt.toISOString() : null };
+      refs[ref] = { id: p.id, status: p.status, caption: p.caption || '', scheduledAt: p.scheduledAt ? p.scheduledAt.toISOString() : null, tiktokInbox: isTikTokDirectPostEnabled() && p.targets.some((t) => t.platform === Platform.TIKTOK) };
       return shapeQueueItem(ref, p);
     });
     return {

@@ -36,7 +36,7 @@ export class KayoActionsService {
   async dismiss(userId: string, brandId: string, id: string) {
     const r = await this.prisma.kayoProposal.updateMany({
       where: { id, userId, brandId, consumedAt: null },
-      data: { consumedAt: new Date(), result: 'failed: dismissed' },
+      data: { consumedAt: new Date(), result: 'dismissed' },
     });
     if (r.count === 0) throw new NotFoundException('That suggestion is no longer available.');
     return { ok: true };

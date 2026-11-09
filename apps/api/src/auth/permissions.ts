@@ -7,13 +7,14 @@ import { Reflector } from '@nestjs/core';
  *   edit    : change drafts / captions / Brain rules
  *   publish : anything that decides what goes out or when (approve, reject,
  *             retry, reschedule, pause/resume Autopilot)
+ *   manage  : connections and billing (connect/disconnect accounts, Drive, plan)
  * CLIENT and VIEWER are read-only. Unknown roles get nothing.
  */
-export type BrandPermission = 'view' | 'edit' | 'publish';
+export type BrandPermission = 'view' | 'edit' | 'publish' | 'manage';
 
 const ROLE_PERMISSIONS: Record<string, readonly BrandPermission[]> = {
-  OWNER: ['view', 'edit', 'publish'],
-  ADMIN: ['view', 'edit', 'publish'],
+  OWNER: ['view', 'edit', 'publish', 'manage'],
+  ADMIN: ['view', 'edit', 'publish', 'manage'],
   MANAGER: ['view', 'edit', 'publish'],
   CREATOR: ['view', 'edit'],
   EDITOR: ['view', 'edit'],

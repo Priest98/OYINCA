@@ -243,3 +243,31 @@ test('weekly summary and plan questions load results, queue and learned data', (
   for (const x of ['results', 'queue', 'learned']) assert.ok(s.includes(x), x);
   assert.match(KAYO_RULES, /Weekly summary or plan/);
 });
+
+test('times are shown in the brand timezone and the model is told the clock', () => {
+  const [d] = P.buildProposalDrafts([{ type: 'reschedule_post', ref: 'S1', scheduledAt: '2026-11-11T09:00:00Z' }], ctx({ timezone: 'Africa/Lagos' }));
+  assert.match(d.summary, /10:00/);
+  assert.match(d.summary, /GMT\+1|WAT/);
+  const { buildKayoMessages } = require(api('kayo/kayo-prompt'));
+  const m = buildKayoMessages({ snapshot: { page: null, plan: null, setup: {}, approvalMode: 'MANUAL', engineState: 'ACTIVE', tiktok: { connected: false, accounts: [] }, counts: {}, failedPosts: [], failedMedia: [], focusPost: null }, question: 'move it to tomorrow at 9', history: [], now: new Date('2026-11-09T12:00:00Z'), timezone: 'Africa/Lagos' });
+  assert.match(m[0].content, /NOW: 2026-11-09T12:00:00.000Z/);
+  assert.match(m[0].content, /Africa\/Lagos/);
+  assert.match(P.buildProposalDrafts([{ type: 'reschedule_post', ref: 'S1', scheduledAt: '2026-11-11T09:00:00Z' }], ctx({ timezone: 'Not/AZone' }))[0].summary, /UTC/);
+});
+
+test('TikTok inbox fallback is disclosed before the user confirms', () => {
+  const r = { ...refs, D1: { ...refs.D1, tiktokInbox: true }, S1: { ...refs.S1, tiktokInbox: true } };
+  const a = P.buildProposalDrafts([{ type: 'approve_post', ref: 'D1' }], ctx({ refs: r }))[0];
+  assert.match(a.summary, /TikTok inbox/);
+  const e = P.buildProposalDrafts([{ type: 'edit_caption', ref: 'S1', caption: 'New text' }], ctx({ refs: r }))[0];
+  assert.match(e.summary, /TikTok inbox/);
+  assert.doesNotMatch(P.buildProposalDrafts([{ type: 'approve_post', ref: 'D1' }], ctx())[0].summary, /inbox/);
+});
+
+test('proposalView reports dismissed separately from failed', () => {
+  const { proposalView } = require(api('kayo/kayo.service'));
+  const base = { id: 'x', action: 'approve_post', summary: 's', expiresAt: new Date(Date.now() + 1e5) };
+  assert.equal(proposalView({ ...base, consumedAt: new Date(), result: 'dismissed' }).status, 'dismissed');
+  assert.equal(proposalView({ ...base, consumedAt: new Date(), result: 'failed: nope' }).status, 'failed');
+  assert.equal(proposalView({ ...base, consumedAt: null, result: null }).status, 'pending');
+});

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
+import { BrandPermissionGuard, RequireBrandPermission } from '../auth/permissions';
 import { OrganizationAccessGuard } from './organization-access.guard';
 import { AgencyEntitlementGuard } from './agency-entitlement.guard';
 import { CreatorEntitlementGuard } from './creator-entitlement.guard';
@@ -29,7 +30,8 @@ export class BrandsController {
     return this.brandsService.listForOrganization(organizationId);
   }
 
-  @UseGuards(OrganizationAccessGuard)
+  @UseGuards(OrganizationAccessGuard, BrandPermissionGuard)
+  @RequireBrandPermission('manage')
   @Post('organizations/:organizationId/brands')
   async createBrand(@Param('organizationId') organizationId: string, @Body('name') name: string) {
     return this.brandsService.createForOrganization(organizationId, name);

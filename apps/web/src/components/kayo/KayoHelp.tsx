@@ -10,7 +10,7 @@ import { capture } from '@/lib/posthog';
 import { suggestionsFor, KAYO_OPEN_EVENT, type KayoOpenDetail } from '@/lib/kayo';
 
 interface Action { id: string; label: string; href?: string }
-interface Proposal { id: string; action: string; summary: string; status: 'pending' | 'done' | 'failed' | 'expired'; needsNotPublishedCheck: boolean; result: string | null }
+interface Proposal { id: string; action: string; summary: string; status: 'pending' | 'done' | 'failed' | 'expired' | 'dismissed'; needsNotPublishedCheck: boolean; result: string | null }
 interface Msg { id: string; role: 'USER' | 'ASSISTANT'; content: string; actions: Action[]; attachments: { id: string; url: string }[]; proposals?: Proposal[]; pending?: boolean }
 interface Convo { id: string; title: string | null; status: string; updatedAt: string }
 interface Pending { id: string; url: string; name: string }
@@ -117,7 +117,7 @@ export default function KayoHelp() {
         method: 'POST',
         body: JSON.stringify(confirm && p.needsNotPublishedCheck ? { confirmNotPublished: checkedLive[p.id] === true } : {}),
       });
-      patchProposal(p.id, { status: confirm ? 'done' : 'expired' });
+      patchProposal(p.id, { status: confirm ? 'done' : 'dismissed' });
       capture('kayo_proposal', { action: p.action, confirmed: confirm });
     } catch (e) {
       const msg = errorText(e, 'That didn’t go through. Try again.');
@@ -355,6 +355,7 @@ export default function KayoHelp() {
                           </>
                         )}
                         {p.status === 'done' && <p className="kayo-proposal-state" role="status">Done.</p>}
+                        {p.status === 'dismissed' && <p className="kayo-proposal-state">Not changed.</p>}
                         {p.status === 'expired' && <p className="kayo-proposal-state">This suggestion is no longer active. Ask Kayo again if you still want it.</p>}
                         {p.status === 'failed' && <p className="kayo-proposal-state" role="alert">Nothing was changed. {p.result}</p>}
                       </div>

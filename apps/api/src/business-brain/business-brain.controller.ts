@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { BrandPermissionGuard, RequireBrandPermission } from '../auth/permissions';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
 import { EntitlementGuard, RequireEntitlement } from '../billing/entitlement.guard';
 import { EntitlementsService } from '../billing/entitlements.service';
@@ -13,7 +14,7 @@ import { BrainDecisionTraceService } from '../capabilities/observability/brain-d
 import { randomUUID } from 'node:crypto';
 import { OyincaBrainService } from './oyinca-brain.service';
 
-@UseGuards(JwtAuthGuard, BrandAccessGuard)
+@UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
 @Controller('brands/:brandId/business-brain')
 export class BusinessBrainController {
   constructor(
@@ -26,11 +27,13 @@ export class BusinessBrainController {
     private readonly brain: OyincaBrainService,
   ) {}
 
+  @RequireBrandPermission('edit')
   @Post('v1/analyze')
   analyze(@Param('brandId') brandId: string, @Body() body: { mediaAssetId: string }) {
     return this.brain.analyze(brandId, body.mediaAssetId);
   }
 
+  @RequireBrandPermission('edit')
   @Post('v1/decide')
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @UseGuards(EntitlementGuard)
@@ -51,11 +54,13 @@ export class BusinessBrainController {
     }
   }
 
+  @RequireBrandPermission('edit')
   @Post('v1/evaluate')
   evaluate(@Param('brandId') brandId: string, @Body() body: any) {
     return this.brain.evaluate(brandId, body);
   }
 
+  @RequireBrandPermission('edit')
   @Post('v1/feedback')
   feedback(@Param('brandId') brandId: string, @Body() body: any) {
     return this.brain.recordFeedback(brandId, body);
@@ -66,6 +71,7 @@ export class BusinessBrainController {
     return this.brain.listInsights(brandId);
   }
 
+  @RequireBrandPermission('edit')
   @Post('v1/learn')
   learn(@Param('brandId') brandId: string) {
     return this.brain.learn(brandId, 'manual');
@@ -76,6 +82,7 @@ export class BusinessBrainController {
     return this.businessBrainService.getOrCreate(brandId);
   }
 
+  @RequireBrandPermission('edit')
   @Patch()
   async update(@Param('brandId') brandId: string, @Body() dto: UpdateBusinessBrainDto) {
     return this.businessBrainService.update(brandId, dto);
@@ -86,6 +93,7 @@ export class BusinessBrainController {
     return this.businessBrainService.listMemoryEntries(brandId);
   }
 
+  @RequireBrandPermission('edit')
   @Post('memory/:id/dismiss')
   async dismissMemory(@Param('brandId') brandId: string, @Param('id') id: string) {
     return this.businessBrainService.dismissMemoryEntry(brandId, id);
@@ -112,6 +120,7 @@ export class BusinessBrainController {
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @UseGuards(EntitlementGuard)
   @RequireEntitlement('generate_ai_content')
+  @RequireBrandPermission('edit')
   @Post('content-ideas')
   async contentIdeas(@Param('brandId') brandId: string) {
     const startedAt = Date.now();

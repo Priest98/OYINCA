@@ -101,7 +101,8 @@ test('the routes keep the same guards as the rest of billing, and the UI has no 
   for (const route of ['billing/invoices', 'billing/payment-method']) {
     const at = c.indexOf(`@Get('brands/:brandId/${route}')`);
     assert.ok(at > 0, `${route} route exists`);
-    assert.match(c.slice(at - 80, at), /@UseGuards\(JwtAuthGuard, BrandAccessGuard\)/);
+    assert.match(c.slice(at - 160, at), /@UseGuards\(JwtAuthGuard, BrandAccessGuard(, BrandPermissionGuard)?\)/);
+    assert.match(c.slice(at - 160, at), /RequireBrandPermission\('manage'\)/, `${route} is for owners and admins`);
   }
   const ui = read('apps/web/src/components/billing/BillingPanel.tsx');
   assert.equal(/Billing country|billing-country|setBillingCountry|currencySelect/i.test(ui), false);

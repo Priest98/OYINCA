@@ -82,6 +82,7 @@ export class EngineController {
    * source — runs the same ingestion logic the daily cron uses, scoped to
    * just this brand, instead of waiting for the next scheduled pass.
    */
+  @RequireBrandPermission('edit')
   @Post('sync-drive')
   async syncDriveNow(@Param('brandId') brandId: string) {
     return this.engineJobsService.syncBrandDrive(brandId);

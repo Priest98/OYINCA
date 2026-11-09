@@ -2,6 +2,7 @@ import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, HttpStatu
 import { requestCountry } from './billing-market';
 import type { Request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { BrandPermissionGuard, RequireBrandPermission } from '../auth/permissions';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
 import { BillingService } from './billing.service';
 import { PricingAdminService } from './pricing-admin.service';
@@ -39,7 +40,8 @@ export class BillingController {
     return this.billingService.getBillingSummary(brandId);
   }
 
-  @UseGuards(JwtAuthGuard, BrandAccessGuard)
+  @UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
+  @RequireBrandPermission('manage')
   @Post('brands/:brandId/billing/checkout')
   async startCheckout(
     @Param('brandId') brandId: string,
@@ -62,20 +64,23 @@ export class BillingController {
   }
 
   /** Billing history from the payment provider. Same access rule as the billing summary and portal link. */
-  @UseGuards(JwtAuthGuard, BrandAccessGuard)
+  @UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
+  @RequireBrandPermission('manage')
   @Get('brands/:brandId/billing/invoices')
   async getInvoices(@Param('brandId') brandId: string) {
     return this.billingService.getInvoices(brandId);
   }
 
   /** Masked default payment method (brand, last four, expiry) -- never a full card number. */
-  @UseGuards(JwtAuthGuard, BrandAccessGuard)
+  @UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
+  @RequireBrandPermission('manage')
   @Get('brands/:brandId/billing/payment-method')
   async getPaymentMethod(@Param('brandId') brandId: string) {
     return this.billingService.getPaymentMethod(brandId);
   }
 
-  @UseGuards(JwtAuthGuard, BrandAccessGuard)
+  @UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
+  @RequireBrandPermission('manage')
   @Post('brands/:brandId/billing/portal')
   async openPortal(@Param('brandId') brandId: string) {
     return this.billingService.openBillingPortal(brandId);
@@ -99,7 +104,8 @@ export class BillingController {
    * authenticated session + BrandAccessGuard, so it can only ever change
    * the caller's own organization, never anyone else's.
    */
-  @UseGuards(JwtAuthGuard, BrandAccessGuard)
+  @UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
+  @RequireBrandPermission('manage')
   @Post('brands/:brandId/billing/dev-set-plan')
   async devSetPlan(@Param('brandId') brandId: string, @Body('plan') plan: PlanTier) {
     if (process.env.NODE_ENV !== 'development') {

@@ -37,7 +37,7 @@ export interface VideoResult { caption: string; postedAt: string | null; views: 
 
 export interface KayoAccountData {
   /** ref -> real post. Server-side only: never put in the prompt (accountBlock strips it). */
-  refs?: Record<string, { id: string; status: string; caption: string; scheduledAt: string | null }>;
+  refs?: Record<string, { id: string; status: string; caption: string; scheduledAt: string | null; tiktokInbox?: boolean }>;
   results?: {
     videosAnalysed: number;
     last30Days: { videos: number; medianViews: number } | null;

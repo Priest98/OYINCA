@@ -10,9 +10,9 @@ import { isKayoActionId, toActions } from './kayo-actions';
 import type { KayoAccountData } from './kayo-account';
 import { buildProposalDrafts, PROPOSAL_TTL_MS, type KayoRefs } from './kayo-proposals';
 
-export type ProposalStatus = 'pending' | 'done' | 'failed' | 'expired';
+export type ProposalStatus = 'pending' | 'done' | 'failed' | 'expired' | 'dismissed';
 export function proposalView(p: { id: string; action: string; summary: string; expiresAt: Date; consumedAt: Date | null; result: string | null }, now = Date.now()) {
-  const status: ProposalStatus = p.consumedAt ? (p.result === 'done' ? 'done' : 'failed') : p.expiresAt.getTime() <= now ? 'expired' : 'pending';
+  const status: ProposalStatus = p.consumedAt ? (p.result === 'done' ? 'done' : p.result === 'dismissed' ? 'dismissed' : 'failed') : p.expiresAt.getTime() <= now ? 'expired' : 'pending';
   return { id: p.id, action: p.action, summary: p.summary, expiresAt: p.expiresAt, status, needsNotPublishedCheck: p.action === 'retry_post', result: status === 'failed' ? (p.result || '').replace(/^failed:\s*/, '') : null };
 }
 
@@ -157,10 +157,11 @@ export class KayoService {
     }
 
     const account = await Promise.resolve().then(() => this.context.accountData(brandId, text, page)).catch(() => null);
-    const answer = await this.answer(userId, brandId, snapshot, text, history.reverse(), attachments.map((a) => a.blobUrl), account);
+    const timezone = await Promise.resolve().then(() => this.prisma.brand.findUnique({ where: { id: brandId }, select: { timezone: true } })).then((b) => b?.timezone ?? null).catch(() => null);
+    const answer = await this.answer(userId, brandId, snapshot, text, history.reverse(), attachments.map((a) => a.blobUrl), account, timezone);
     // Validate suggested changes before the reply is stored, so the text never
     // promises a confirm button that will not exist.
-    const drafts = buildProposalDrafts(answer.proposals, { refs: (account?.refs ?? {}) as KayoRefs, role, autopilotState: snapshot.engineState });
+    const drafts = buildProposalDrafts(answer.proposals, { refs: (account?.refs ?? {}) as KayoRefs, role, autopilotState: snapshot.engineState, timezone });
     let content = answer.reply;
     if (answer.proposals.length > 0 && drafts.length === 0) {
       content = `${content}\n\nI couldn’t set that change up from here, so please make it on the page itself.`.slice(0, 1700);
@@ -193,8 +194,8 @@ export class KayoService {
     };
   }
 
-  private async answer(userId: string, brandId: string, snapshot: KayoSnapshot, text: string, history: { role: KayoMessageRole; content: string }[], imageUrls: string[], account: KayoAccountData | null = null) {
-    const messages = buildKayoMessages({ snapshot, question: text, history, imageUrls, account });
+  private async answer(userId: string, brandId: string, snapshot: KayoSnapshot, text: string, history: { role: KayoMessageRole; content: string }[], imageUrls: string[], account: KayoAccountData | null = null, timezone: string | null = null) {
+    const messages = buildKayoMessages({ snapshot, question: text, history, imageUrls, account, timezone });
     try {
       const raw = await this.ai.generateChat(imageUrls.length ? 'kayo support (vision)' : 'kayo support', messages, 700, brandId, userId, 25_000);
       if (raw) return { ...parseKayoReply(raw, snapshot), degraded: false };

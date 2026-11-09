@@ -30,6 +30,8 @@ export class OrganizationAccessGuard implements CanActivate {
       throw new ForbiddenException('You do not have access to this organization.');
     }
 
+    // For BrandPermissionGuard on org-level routes.
+    request.memberRole = membership.role;
     return true;
   }
 }

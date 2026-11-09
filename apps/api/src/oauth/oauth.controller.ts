@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Delete, Patch, Query, Body, Param, Req, Res, HttpStatus, UseGuards, ForbiddenException, NotFoundException, Logger, ServiceUnavailableException, BadRequestException } from '@nestjs/common';
 import { isGoogleDriveEnabled, GOOGLE_DRIVE_PAUSED_MESSAGE } from '../engine/google-drive-flag';
 import { OAuthService, TikTokLinkNeedsSessionError, UserFacingOAuthError } from './oauth.service';
+import { roleCan, type BrandPermission } from '../auth/permissions';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { getAppUrl } from '../common/app-url.util';
@@ -59,18 +60,21 @@ export class OAuthController {
     return err instanceof ForbiddenException ? (err.message || fallback) : fallback;
   }
 
-  private async assertBrandAccess(userId: string, brandId: string): Promise<void> {
+  private async assertBrandAccess(userId: string, brandId: string, permission: BrandPermission = 'view'): Promise<void> {
     const brand = await this.prisma.brand.findFirst({
       where: { id: brandId, organization: { members: { some: { userId } } } },
-      select: { id: true },
+      select: { id: true, organization: { select: { members: { where: { userId }, select: { role: true }, take: 1 } } } },
     });
     if (!brand) {
       throw new ForbiddenException('You do not have access to this brand.');
     }
+    if (!roleCan(brand.organization?.members?.[0]?.role, permission)) {
+      throw new ForbiddenException('Your role does not allow this action.');
+    }
   }
 
   /** Same check, but starting from a SocialAccount id (for the refresh endpoints). */
-  private async assertAccountAccess(userId: string, accountId: string): Promise<string> {
+  private async assertAccountAccess(userId: string, accountId: string, permission: BrandPermission = 'view'): Promise<string> {
     const account = await this.prisma.socialAccount.findUnique({
       where: { id: accountId },
       select: { brandId: true },
@@ -78,7 +82,7 @@ export class OAuthController {
     if (!account) {
       throw new NotFoundException('Account not found.');
     }
-    await this.assertBrandAccess(userId, account.brandId);
+    await this.assertBrandAccess(userId, account.brandId, permission);
     return account.brandId;
   }
 
@@ -133,7 +137,7 @@ export class OAuthController {
     if (!isGoogleDriveEnabled()) return res.redirect(`${this.appUrl}/dashboard/media`);
     try {
       const targetBrand = brandId || req.user.brandId;
-      await this.assertBrandAccess(req.user.id, targetBrand);
+      await this.assertBrandAccess(req.user.id, targetBrand, 'manage');
       const authUrl = this.oauthService.getGoogleAuthUrl(targetBrand, this.issueOAuthNonce(res));
       return res.redirect(authUrl);
     } catch (err: any) {
@@ -196,7 +200,7 @@ export class OAuthController {
   async updateGoogleFolder(@Req() req: any, @Body() body: UpdateGoogleFolderDto) {
     if (!isGoogleDriveEnabled()) throw new ServiceUnavailableException(GOOGLE_DRIVE_PAUSED_MESSAGE);
     const targetBrand = body.brandId || req.user.brandId;
-    await this.assertBrandAccess(req.user.id, targetBrand);
+    await this.assertBrandAccess(req.user.id, targetBrand, 'manage');
     return this.oauthService.updateGoogleFolder(targetBrand, body.folderId, body.folderName);
   }
 
@@ -204,7 +208,7 @@ export class OAuthController {
   @Delete('google/disconnect')
   async disconnectGoogleDrive(@Req() req: any, @Query('brandId') brandId: string) {
     const targetBrand = brandId || req.user.brandId;
-    await this.assertBrandAccess(req.user.id, targetBrand);
+    await this.assertBrandAccess(req.user.id, targetBrand, 'manage');
     return this.oauthService.disconnectGoogleDrive(targetBrand);
   }
 
@@ -219,7 +223,7 @@ export class OAuthController {
   async getInstagramConnect(@Req() req: any, @Query('brandId') brandId: string, @Res() res: any) {
     try {
       const targetBrand = brandId || req.user.brandId;
-      await this.assertBrandAccess(req.user.id, targetBrand);
+      await this.assertBrandAccess(req.user.id, targetBrand, 'manage');
       const authUrl = this.oauthService.getInstagramAuthUrl(targetBrand, this.issueOAuthNonce(res));
       return res.redirect(authUrl);
     } catch (err: any) {
@@ -267,7 +271,7 @@ export class OAuthController {
   @UseGuards(JwtAuthGuard)
   @Post('instagram/refresh')
   async refreshInstagram(@Req() req: any, @Body() body: RefreshAccountDto) {
-    await this.assertAccountAccess(req.user.id, body.accountId);
+    await this.assertAccountAccess(req.user.id, body.accountId, 'manage');
     return this.oauthService.refreshInstagramToken(body.accountId);
   }
 
@@ -296,7 +300,7 @@ export class OAuthController {
   async getTikTokConnect(@Req() req: any, @Query('brandId') brandId: string, @Res() res: any) {
     try {
       const targetBrand = brandId || req.user.brandId;
-      await this.assertBrandAccess(req.user.id, targetBrand);
+      await this.assertBrandAccess(req.user.id, targetBrand, 'manage');
       const { url } = await this.oauthService.getTikTokAuthUrl({ intent: 'LINK', userId: req.user.id, brandId: targetBrand, nonce: this.issueOAuthNonce(res) });
       return res.redirect(url);
     } catch (err: any) {
@@ -316,7 +320,7 @@ export class OAuthController {
   async createAppConnectTicket(@Req() req: any, @Body() body: { provider?: string; brandId?: string; challenge?: string }) {
     if (body?.provider !== 'tiktok' || !isValidAppChallenge(body?.challenge)) throw new ForbiddenException('This request must be sent from the Oyinca app.');
     const targetBrand = body.brandId || req.user.brandId;
-    await this.assertBrandAccess(req.user.id, targetBrand);
+    await this.assertBrandAccess(req.user.id, targetBrand, 'manage');
     const ticket = await this.appHandoff.createConnectTicket(req.user.id, targetBrand, body.challenge as string);
     return { url: `${this.appUrl}/api/oauth/tiktok/connect-app?ticket=${encodeURIComponent(ticket)}` };
   }
@@ -336,7 +340,7 @@ export class OAuthController {
     try {
       const claim = await this.appHandoff.consumeConnectTicket(ticket);
       if (!claim) return res.redirect(appCallbackUrl({ error: 'This connect link has expired. Please try again from the app.' }));
-      await this.assertBrandAccess(claim.userId, claim.brandId);
+      await this.assertBrandAccess(claim.userId, claim.brandId, 'manage');
       this.setAppChallenge(res, claim.challenge);
       const { url } = await this.oauthService.getTikTokAuthUrl({ intent: 'LINK', userId: claim.userId, brandId: claim.brandId, nonce: this.issueOAuthNonce(res) });
       return res.redirect(url);
@@ -429,7 +433,7 @@ export class OAuthController {
   @UseGuards(JwtAuthGuard)
   @Post('tiktok/refresh')
   async refreshTikTok(@Req() req: any, @Body() body: RefreshAccountDto) {
-    await this.assertAccountAccess(req.user.id, body.accountId);
+    await this.assertAccountAccess(req.user.id, body.accountId, 'manage');
     return this.oauthService.refreshTikTokToken(body.accountId);
   }
 
@@ -502,7 +506,7 @@ export class OAuthController {
   @Delete('accounts/:accountId')
   async disconnectAccount(@Req() req: any, @Param('accountId') accountId: string, @Query('brandId') brandId?: string) {
     const targetBrand = brandId || req.user.brandId;
-    await this.assertBrandAccess(req.user.id, targetBrand);
+    await this.assertBrandAccess(req.user.id, targetBrand, 'manage');
     return this.oauthService.disconnectAccount(targetBrand, accountId);
   }
 
@@ -514,7 +518,7 @@ export class OAuthController {
     @Body() body: RenameAccountDto,
   ) {
     const targetBrand = body.brandId || req.user.brandId;
-    await this.assertBrandAccess(req.user.id, targetBrand);
+    await this.assertBrandAccess(req.user.id, targetBrand, 'manage');
     return this.oauthService.renameAccount(targetBrand, accountId, body.handle);
   }
 }

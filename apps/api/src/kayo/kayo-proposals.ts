@@ -37,7 +37,7 @@ export const CAPTION_MAX = 2200;
 export const RULE_TEXT_MAX = 60;
 export const BRAIN_LIST_MAX = 30;
 
-export interface RefEntry { id: string; status: string; caption: string; scheduledAt: string | null; unresolved?: boolean }
+export interface RefEntry { id: string; status: string; caption: string; scheduledAt: string | null; /** A TikTok target while Direct Post is on: approving or re-wording without the settings card sends it through the TikTok inbox. */ tiktokInbox?: boolean }
 export type KayoRefs = Record<string, RefEntry>;
 
 export interface ProposalDraft {
@@ -57,11 +57,18 @@ const REF_PREFIX: Partial<Record<ProposalAction, RegExp>> = {
 const quote = (t: string, n = 80) => `“${t.replace(/\s+/g, ' ').trim().slice(0, n)}${t.length > n ? '…' : ''}”`;
 const oneLine = (t: unknown) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim() : '');
 
-function fmtWhen(iso: string): string {
-  return new Date(iso).toUTCString().replace(' GMT', ' UTC');
+function fmtWhen(iso: string, timezone?: string | null): string {
+  const d = new Date(iso);
+  for (const tz of [timezone, 'UTC']) {
+    if (!tz) continue;
+    try {
+      return new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZoneName: 'short' }).format(d);
+    } catch { /* unknown zone: try UTC */ }
+  }
+  return d.toISOString();
 }
 
-export interface DraftContext { refs: KayoRefs; role: string | null; now?: number; autopilotState?: string | null }
+export interface DraftContext { refs: KayoRefs; role: string | null; now?: number; autopilotState?: string | null; timezone?: string | null }
 
 /** Turn the model's suggested changes into validated drafts. Anything doubtful is dropped, never repaired. */
 export function buildProposalDrafts(raw: unknown, ctx: DraftContext): ProposalDraft[] {
@@ -84,21 +91,22 @@ export function buildProposalDrafts(raw: unknown, ctx: DraftContext): ProposalDr
       const target = Object.prototype.hasOwnProperty.call(ctx.refs, ref) ? ctx.refs[ref] : undefined;
       if (!target || !PROPOSAL_STATES[action]!.includes(target.status)) continue;
       const label = quote(target.caption || '(no caption)');
-      if (action === 'approve_post') draft = { action, targetId: target.id, params: {}, summary: `Approve the draft ${label} so it is scheduled.` };
+      const inboxNote = target.tiktokInbox ? ' It will go to your TikTok inbox for you to finish there, because the TikTok privacy and disclosure choices are made on the draft itself.' : '';
+      if (action === 'approve_post') draft = { action, targetId: target.id, params: {}, summary: `Approve the draft ${label} so it is scheduled.${inboxNote}` };
       else if (action === 'reject_post') draft = { action, targetId: target.id, params: {}, summary: `Reject ${label}. It will not be posted.` };
       else if (action === 'retry_post') {
         draft = { action, targetId: target.id, params: {}, summary: `Send ${label} to TikTok again.`, needsNotPublishedCheck: true };
       } else if (action === 'edit_caption') {
         const caption = typeof (item as any).caption === 'string' ? (item as any).caption.trim() : '';
         if (!caption || caption.length > CAPTION_MAX) continue;
-        draft = { action, targetId: target.id, params: { caption }, summary: `Change the caption of ${label} to: ${quote(caption, 300)}` };
+        draft = { action, targetId: target.id, params: { caption }, summary: `Change the caption of ${label} to: ${quote(caption, 300)}${target.tiktokInbox && target.status === 'SCHEDULED' ? ' If you already confirmed TikTok settings for it, TikTok will send it to your TikTok inbox to finish instead.' : ''}` };
       } else {
         const at = typeof (item as any).scheduledAt === 'string' ? new Date((item as any).scheduledAt) : null;
         if (!at || Number.isNaN(at.getTime())) continue;
         const delta = at.getTime() - now;
         if (delta < 5 * 60_000 || delta > 60 * 86_400_000) continue;
         const iso = at.toISOString();
-        draft = { action, targetId: target.id, params: { scheduledAt: iso }, summary: `Move ${label} to ${fmtWhen(iso)}.` };
+        draft = { action, targetId: target.id, params: { scheduledAt: iso }, summary: `Move ${label} to ${fmtWhen(iso, ctx.timezone)}.` };
       }
     } else if (action === 'pause_autopilot') {
       if (ctx.autopilotState === 'PAUSED') continue;

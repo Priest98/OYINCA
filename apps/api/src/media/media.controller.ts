@@ -2,6 +2,7 @@ import { Controller, Post, Get, Delete, Body, Param, Req, UploadedFile, UseInter
 import { MAX_VIDEO_ANALYSIS_BYTES } from './analysis-limits';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { BrandPermissionGuard, RequireBrandPermission } from '../auth/permissions';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { MediaService } from './media.service';
@@ -9,7 +10,7 @@ import { EntitlementGuard, RequireEntitlement } from '../billing/entitlement.gua
 import { RegisterAssetDto, CreateFolderDto, StartR2UploadDto, SignR2PartsDto, CompleteR2UploadDto, R2UploadRefDto } from './dto';
 import { MediaR2UploadService } from './media-r2-upload.service';
 
-@UseGuards(JwtAuthGuard, BrandAccessGuard)
+@UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
 @Controller('brands/:brandId/media')
 export class MediaController {
   constructor(private readonly mediaService: MediaService, private readonly r2Uploads: MediaR2UploadService) {}
@@ -21,24 +22,28 @@ export class MediaController {
 
   // Browser-direct multipart uploads to R2 (only for brands it is enabled for).
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @RequireBrandPermission('edit')
   @Post('uploads/r2/start')
   startR2Upload(@Param('brandId') brandId: string, @Body() dto: StartR2UploadDto) {
     return this.r2Uploads.start(brandId, dto);
   }
 
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @RequireBrandPermission('edit')
   @Post('uploads/r2/sign')
   signR2Parts(@Param('brandId') brandId: string, @Body() dto: SignR2PartsDto) {
     return this.r2Uploads.sign(brandId, dto);
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @RequireBrandPermission('edit')
   @Post('uploads/r2/complete')
   completeR2Upload(@Param('brandId') brandId: string, @Body() dto: CompleteR2UploadDto) {
     return this.r2Uploads.complete(brandId, dto);
   }
 
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @RequireBrandPermission('edit')
   @Post('uploads/r2/abort')
   abortR2Upload(@Param('brandId') brandId: string, @Body() dto: R2UploadRefDto) {
     return this.r2Uploads.abort(brandId, dto);
@@ -53,6 +58,7 @@ export class MediaController {
    * client-direct-upload flow (`/api/media-upload-token` in the web app)
    * and land here via `register` below instead.
    */
+  @RequireBrandPermission('edit')
   @Post('upload')
   @UseInterceptors(FileInterceptor('file', {
     limits: {
@@ -87,6 +93,7 @@ export class MediaController {
    * awaiting it, so uploads aren't serialized behind Oyinca
    * processing and can run with real concurrency.
    */
+  @RequireBrandPermission('edit')
   @Post('register')
   async registerAsset(
     @Param('brandId') brandId: string,
@@ -115,6 +122,7 @@ export class MediaController {
   @Throttle({ default: { limit: 15, ttl: 60_000 } })
   @UseGuards(EntitlementGuard)
   @RequireEntitlement('generate_ai_content')
+  @RequireBrandPermission('edit')
   @Post('assets/:assetId/process')
   async processAsset(
     @Param('brandId') brandId: string,
@@ -137,6 +145,7 @@ export class MediaController {
     return this.mediaService.getAssets(brandId, folderId, ids);
   }
 
+  @RequireBrandPermission('edit')
   @Delete('assets/:assetId')
   async deleteAsset(
     @Param('brandId') brandId: string,
@@ -145,6 +154,7 @@ export class MediaController {
     return this.mediaService.deleteAsset(brandId, assetId);
   }
 
+  @RequireBrandPermission('edit')
   @Post('folders')
   async createFolder(
     @Param('brandId') brandId: string,

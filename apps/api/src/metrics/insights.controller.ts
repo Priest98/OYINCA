@@ -1,6 +1,7 @@
 import { Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { BrandPermissionGuard, RequireBrandPermission } from '../auth/permissions';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -17,7 +18,7 @@ import { evaluateExperiments, GOAL_INFO, isCreatorGoal, TEST_WINDOW } from '../b
  *    instead of waiting for the daily sync, then re-run the learning pass.
  *  - GET history: the analysis behind the Intelligence page charts (Pro).
  */
-@UseGuards(JwtAuthGuard, BrandAccessGuard)
+@UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
 @Controller('brands/:brandId/insights')
 export class InsightsController {
   constructor(
@@ -28,6 +29,7 @@ export class InsightsController {
   ) {}
 
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @RequireBrandPermission('edit')
   @Post('refresh')
   async refresh(@Param('brandId') brandId: string) {
     // Stays well inside the 60 s function limit; a long history continues on
