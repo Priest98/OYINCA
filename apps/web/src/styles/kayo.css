@@ -131,3 +131,9 @@
 .kayo-proposal-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4; }
 .kayo-proposal-check input { margin-top: 2px; width: 18px; height: 18px; flex: none; }
 .kayo-proposal-state { font-size: 13px; margin: 0; opacity: .85; }
+
+.kayo-listening { color: #fff; background: #b4322d; animation: kayo-pulse 1.4s ease-in-out infinite; }
+.kayo-listening:hover { background: #b4322d; color: #fff; }
+@keyframes kayo-pulse { 50% { box-shadow: 0 0 0 6px rgba(180,50,45,.2); } }
+@media (prefers-reduced-motion: reduce) { .kayo-listening { animation: none; } }
+.kayo-readaloud { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 0; }

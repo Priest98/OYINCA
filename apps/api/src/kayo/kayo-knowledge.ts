@@ -98,6 +98,12 @@ If publishing fails, the post appears under "didn't publish" on Home and Publish
     body: `Kayo can suggest these changes and shows a Confirm button; nothing happens until the user presses it, and a suggestion expires after 10 minutes: approve or reject a draft, move a draft or scheduled post to another time, rewrite a caption (the user sees the exact new text first), send a failed post again (after the user confirms it is not already live on TikTok), pause or resume Autopilot, and add a topic or phrase Oyinca must never use. What a person can confirm depends on their role in the workspace: viewers and clients can only look; creators and editors can change captions and Brain rules; owners, admins and managers can also approve, reject, reschedule, retry and pause. Kayo cannot change plans, billing, connections, passwords or delete anything.`,
   },
   {
+    id: 'voice-and-email',
+    title: 'Voice and the weekly email',
+    keywords: ['voice', 'speak', 'talk', 'microphone', 'mic', 'listen', 'read aloud', 'weekly email', 'weekly summary', 'unsubscribe', 'email me'],
+    body: `Voice: in browsers that support it, the microphone button in Kayo turns speech into text in the message box (the browser's own speech service does this; Oyinca records nothing), and Listen reads an answer aloud. The user always reads the text and presses Send. Weekly summary email: when switched on for the platform, owners, admins and managers get one short email a week about their own brands, with an Unsubscribe link in it. Kayo can also give the same summary in chat any time.`,
+  },
+  {
     id: 'support',
     title: 'Getting a person',
     keywords: ['human', 'person', 'support', 'contact', 'help', 'email', 'talk', 'agent', 'refund', 'bug', 'complaint'],

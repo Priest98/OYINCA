@@ -1,12 +1,13 @@
 'use client';
 import '@/styles/kayo.css';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ArrowLeft, ImagePlus, Loader2, Send, Trash2, X, History, Plus } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Loader2, Mic, Send, Square, Trash2, Volume2, X, History, Plus } from 'lucide-react';
 import { API_BASE, brandFetch, getBrandId, getCurrentUser, logout } from '@/lib/api';
 import { capture } from '@/lib/posthog';
+import { canListen, canSpeak, listen, speak, stopSpeaking } from '@/lib/kayoVoice';
 import { suggestionsFor, KAYO_OPEN_EVENT, type KayoOpenDetail } from '@/lib/kayo';
 
 interface Action { id: string; label: string; href?: string }
@@ -103,6 +104,34 @@ export default function KayoHelp() {
     return c.id;
   };
 
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const voiceKey = useSyncExternalStore(() => () => {}, () => `${canListen() ? 'L' : ''}${canSpeak() ? 'S' : ''}`, () => '');
+  const voice = { listen: voiceKey.includes('L'), speak: voiceKey.includes('S') };
+  const stopListenRef = useRef<(() => void) | null>(null);
+  // Closing the panel or leaving the page ends any microphone or speech.
+  useEffect(() => {
+    if (!open) { stopListenRef.current?.(); stopSpeaking(); }
+  }, [open]);
+  useEffect(() => () => { stopListenRef.current?.(); stopSpeaking(); }, []);
+  const toggleListen = () => {
+    if (listening) { stopListenRef.current?.(); return; }
+    setError('');
+    stopSpeaking(); setSpeakingId(null);
+    const base = text.trim();
+    setListening(true);
+    stopListenRef.current = listen({
+      // Fills the box only; the person reads it and presses Send.
+      onText: (heard) => setText((base ? `${base} ${heard}` : heard).slice(0, 2000)),
+      onEnd: () => { setListening(false); stopListenRef.current = null; inputRef.current?.focus(); },
+      onError: (message) => setError(message),
+    });
+  };
+  const toggleSpeak = (m: Msg) => {
+    if (speakingId === m.id) { stopSpeaking(); setSpeakingId(null); return; }
+    setSpeakingId(m.id);
+    speak(m.content, () => setSpeakingId((cur) => (cur === m.id ? null : cur)));
+  };
   const [busyProposal, setBusyProposal] = useState<string | null>(null);
   const [checkedLive, setCheckedLive] = useState<Record<string, boolean>>({});
   const patchProposal = (id: string, patch: Partial<Proposal>) =>
@@ -335,6 +364,12 @@ export default function KayoHelp() {
                         </div>
                       )}
                     </div>
+                    {voice.speak && m.role === 'ASSISTANT' && !m.id.startsWith('local-') && (
+                      <button type="button" className="kayo-quiet kayo-readaloud" aria-label={speakingId === m.id ? 'Stop reading' : 'Read this answer aloud'} onClick={() => toggleSpeak(m)}>
+                        {speakingId === m.id ? <Square className="h-3 w-3" aria-hidden="true" /> : <Volume2 className="h-3 w-3" aria-hidden="true" />}
+                        <span>{speakingId === m.id ? 'Stop' : 'Listen'}</span>
+                      </button>
+                    )}
                     {(m.proposals ?? []).map((p) => (
                       <div key={p.id} className="kayo-proposal" role="group" aria-label="Suggested change">
                         <p className="kayo-proposal-text">{p.summary}</p>
@@ -415,6 +450,11 @@ export default function KayoHelp() {
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
                   />
                   <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" id="kayo-file" onChange={(e) => void attach(e.target.files?.[0])} />
+                  {voice.listen && (
+                    <button type="button" className={`kayo-icon-btn ${listening ? 'kayo-listening' : ''}`} aria-label={listening ? 'Stop listening' : 'Speak your question'} aria-pressed={listening} title="Your browser’s speech service turns your voice into text. Nothing is recorded by Oyinca." disabled={sending} onClick={toggleListen}>
+                      {listening ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                    </button>
+                  )}
                   <button type="button" className="kayo-icon-btn" aria-label="Attach a screenshot" disabled={uploading || sending} onClick={() => fileRef.current?.click()}>
                     {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
                   </button>
