@@ -44,7 +44,7 @@ export class KayoController {
     @Req() req: any,
     @Body() body: { text?: string; page?: string; postId?: string; attachmentIds?: string[] },
   ) {
-    return this.kayo.sendMessage(req.user.id, brandId, id, body || {});
+    return this.kayo.sendMessage(req.user.id, brandId, id, body || {}, req.memberRole ?? null);
   }
 
   @Post('conversations/:id/attachments')

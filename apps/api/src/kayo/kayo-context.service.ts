@@ -42,7 +42,7 @@ export class KayoContextService {
     await Promise.all(wanted.map(async (section) => {
       try {
         if (section === 'results') data.results = await this.results(brandId);
-        else if (section === 'queue') data.queue = await this.queue(brandId);
+        else if (section === 'queue') { const q = await this.queue(brandId); data.queue = q.queue; data.refs = { ...(data.refs || {}), ...q.refs }; }
         else if (section === 'brain') data.brain = await this.brain(brandId);
         else if (section === 'learned') data.learned = await this.learned(brandId);
       } catch (e: any) {
@@ -71,17 +71,31 @@ export class KayoContextService {
   }
 
   private async queue(brandId: string) {
-    const [drafts, scheduled, draftTotal, scheduledTotal] = await Promise.all([
-      this.prisma.post.findMany({ where: { brandId, status: PostStatus.NEEDS_APPROVAL }, orderBy: { scheduledAt: 'asc' }, take: 8, select: { status: true, caption: true, scheduledAt: true, targets: { select: { platform: true } } } }),
-      this.prisma.post.findMany({ where: { brandId, status: PostStatus.SCHEDULED }, orderBy: { scheduledAt: 'asc' }, take: 8, select: { status: true, caption: true, scheduledAt: true, targets: { select: { platform: true } } } }),
+    const sel = { id: true, status: true, caption: true, scheduledAt: true, targets: { select: { platform: true } } } as const;
+    const [drafts, scheduled, failed, draftTotal, scheduledTotal] = await Promise.all([
+      this.prisma.post.findMany({ where: { brandId, status: PostStatus.NEEDS_APPROVAL }, orderBy: { scheduledAt: 'asc' }, take: 8, select: sel }),
+      this.prisma.post.findMany({ where: { brandId, status: PostStatus.SCHEDULED }, orderBy: { scheduledAt: 'asc' }, take: 8, select: sel }),
+      this.prisma.post.findMany({ where: { brandId, status: PostStatus.FAILED }, orderBy: { updatedAt: 'desc' }, take: 4, select: sel }),
       this.prisma.post.count({ where: { brandId, status: PostStatus.NEEDS_APPROVAL } }),
       this.prisma.post.count({ where: { brandId, status: PostStatus.SCHEDULED } }),
     ]);
+    // Refs are numbered here, in this request, from rows already scoped to the
+    // brand; the model only ever sees the ref, never the id.
+    const refs: NonNullable<KayoAccountData['refs']> = {};
+    const label = (prefix: string, rows: typeof drafts) => rows.map((p, i) => {
+      const ref = `${prefix}${i + 1}`;
+      refs[ref] = { id: p.id, status: p.status, caption: p.caption || '', scheduledAt: p.scheduledAt ? p.scheduledAt.toISOString() : null };
+      return shapeQueueItem(ref, p);
+    });
     return {
-      awaitingApproval: drafts.map((p, i) => shapeQueueItem(`D${i + 1}`, p)),
-      scheduled: scheduled.map((p, i) => shapeQueueItem(`S${i + 1}`, p)),
-      awaitingApprovalTotal: draftTotal,
-      scheduledTotal,
+      queue: {
+        awaitingApproval: label('D', drafts),
+        scheduled: label('S', scheduled),
+        failed: label('F', failed),
+        awaitingApprovalTotal: draftTotal,
+        scheduledTotal,
+      },
+      refs,
     };
   }
 

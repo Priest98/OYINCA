@@ -92,6 +92,12 @@ If publishing fails, the post appears under "didn't publish" on Home and Publish
     body: `Analytics shows what is published, waiting and failed, plus an activity log. Results (views, likes, comments, shares) come from TikTok after posts are published and synced, so new posts take time to show numbers. Intelligence (Pro and up) shows the best format, topic and posting time once enough published posts have results.`,
   },
   {
+    id: 'kayo-changes',
+    title: 'What Kayo can change for you',
+    keywords: ['can you', 'could you', 'change', 'rewrite', 'reschedule', 'approve for me', 'reject', 'retry', 'pause', 'resume', 'do it for me', 'never mention'],
+    body: `Kayo can suggest these changes and shows a Confirm button; nothing happens until the user presses it, and a suggestion expires after 10 minutes: approve or reject a draft, move a draft or scheduled post to another time, rewrite a caption (the user sees the exact new text first), send a failed post again (after the user confirms it is not already live on TikTok), pause or resume Autopilot, and add a topic or phrase Oyinca must never use. What a person can confirm depends on their role in the workspace: viewers and clients can only look; creators and editors can change captions and Brain rules; owners, admins and managers can also approve, reject, reschedule, retry and pause. Kayo cannot change plans, billing, connections, passwords or delete anything.`,
+  },
+  {
     id: 'support',
     title: 'Getting a person',
     keywords: ['human', 'person', 'support', 'contact', 'help', 'email', 'talk', 'agent', 'refund', 'bug', 'complaint'],

@@ -125,3 +125,9 @@
 .kayo-send:disabled { opacity: .45; cursor: not-allowed; }
 .kayo-note { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
 .kayo-fab[hidden] { display: none; }
+
+.kayo-proposal { margin-top: 8px; padding: 12px; border: 1px solid var(--card-border, rgba(127,127,127,.3)); border-radius: 12px; background: var(--hover-surface, rgba(127,127,127,.08)); display: grid; gap: 10px; }
+.kayo-proposal-text { font-size: 14px; line-height: 1.45; margin: 0; overflow-wrap: anywhere; }
+.kayo-proposal-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4; }
+.kayo-proposal-check input { margin-top: 2px; width: 18px; height: 18px; flex: none; }
+.kayo-proposal-state { font-size: 13px; margin: 0; opacity: .85; }

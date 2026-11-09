@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Patch, Body, Param, Query, Sse, MessageEvent, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
+import { BrandPermissionGuard, RequireBrandPermission } from '../auth/permissions';
 import { Observable, map, merge, of, timer, takeUntil } from 'rxjs';
 import { EngineService } from './engine.service';
 import { EngineJobsService } from './engine-jobs.service';
@@ -8,7 +9,7 @@ import { SupabaseRealtimeService } from './supabase-realtime.service';
 import { EngineState, ApprovalMode } from '@prisma/client';
 import { UpdateEngineConfigDto, UpdatePostingScheduleDto } from './dto';
 
-@UseGuards(JwtAuthGuard, BrandAccessGuard)
+@UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
 @Controller('brands/:brandId/engine')
 export class EngineController {
   constructor(
@@ -43,22 +44,26 @@ export class EngineController {
     return this.engineService.getCalendarInsights(brandId, days ? Number(days) : undefined);
   }
 
+  @RequireBrandPermission('publish')
   @Patch('state')
   async setState(@Param('brandId') brandId: string, @Body('state') state: EngineState) {
     return this.engineService.setState(brandId, state);
   }
 
+  @RequireBrandPermission('publish')
   @Patch('approval-mode')
   async setApprovalMode(@Param('brandId') brandId: string, @Body('approvalMode') approvalMode: ApprovalMode) {
     return this.engineService.setApprovalMode(brandId, approvalMode);
   }
 
+  @RequireBrandPermission('publish')
   @Patch('config')
   async updateConfig(@Param('brandId') brandId: string, @Body() dto: UpdateEngineConfigDto) {
     return this.engineService.updateConfig(brandId, dto);
   }
 
   /** The AI publishing calendar's "Posting Schedule" settings. */
+  @RequireBrandPermission('publish')
   @Patch('posting-schedule')
   async updatePostingSchedule(
     @Param('brandId') brandId: string,

@@ -56,7 +56,11 @@ export class BrandAccessGuard implements CanActivate {
           members: { some: { userId } },
         },
       },
-      select: { id: true, organizationId: true },
+      select: {
+        id: true,
+        organizationId: true,
+        organization: { select: { members: { where: { userId }, select: { role: true }, take: 1 } } },
+      },
     });
 
     if (!brand) {
@@ -65,6 +69,8 @@ export class BrandAccessGuard implements CanActivate {
 
     request.brandId = brand.id;
     request.organizationId = brand.organizationId;
+    // Role in the owning organization, for BrandPermissionGuard / services.
+    request.memberRole = brand.organization?.members?.[0]?.role ?? null;
 
     this.logger.log(`[PERF] ${JSON.stringify({ label: 'brand-access', duration: Math.round(performance.now() - startedAt) })}`);
 

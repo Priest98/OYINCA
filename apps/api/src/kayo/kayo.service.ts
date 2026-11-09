@@ -8,6 +8,13 @@ import { KayoContextService } from './kayo-context.service';
 import { buildKayoMessages, fallbackReply, parseKayoReply, type KayoSnapshot } from './kayo-prompt';
 import { isKayoActionId, toActions } from './kayo-actions';
 import type { KayoAccountData } from './kayo-account';
+import { buildProposalDrafts, PROPOSAL_TTL_MS, type KayoRefs } from './kayo-proposals';
+
+export type ProposalStatus = 'pending' | 'done' | 'failed' | 'expired';
+export function proposalView(p: { id: string; action: string; summary: string; expiresAt: Date; consumedAt: Date | null; result: string | null }, now = Date.now()) {
+  const status: ProposalStatus = p.consumedAt ? (p.result === 'done' ? 'done' : 'failed') : p.expiresAt.getTime() <= now ? 'expired' : 'pending';
+  return { id: p.id, action: p.action, summary: p.summary, expiresAt: p.expiresAt, status, needsNotPublishedCheck: p.action === 'retry_post', result: status === 'failed' ? (p.result || '').replace(/^failed:\s*/, '') : null };
+}
 
 /** Screenshots: PNG, JPEG or WebP, under the serverless request cap. */
 export const KAYO_MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -35,8 +42,10 @@ const escapeHtml = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
  * Help with Kayo. Every query is scoped to the signed-in user AND the brand
  * in the URL (already membership-checked by BrandAccessGuard): one user can
  * never read, write or delete another user's conversation, even inside the
- * same workspace. Kayo only explains; it never changes posts, plans or
- * connections.
+ * same workspace. Kayo explains, and may suggest a change as a proposal
+ * (kayo-proposals.ts). A proposal is only a stored suggestion bound to this
+ * user; nothing runs until that user confirms it through
+ * KayoActionsController, which re-checks role, brand and the record's state.
  */
 @Injectable()
 export class KayoService {
@@ -66,7 +75,7 @@ export class KayoService {
         id: true, title: true, status: true, updatedAt: true,
         messages: {
           orderBy: { createdAt: 'asc' },
-          select: { id: true, role: true, content: true, actions: true, createdAt: true, attachments: { select: { id: true, blobUrl: true } } },
+          select: { id: true, role: true, content: true, actions: true, createdAt: true, attachments: { select: { id: true, blobUrl: true } }, proposals: { where: { userId, brandId }, orderBy: { createdAt: 'asc' }, select: { id: true, action: true, summary: true, expiresAt: true, consumedAt: true, result: true } } },
         },
       },
     });
@@ -77,6 +86,7 @@ export class KayoService {
         id: m.id, role: m.role, content: m.content, createdAt: m.createdAt,
         actions: toActions(m.actions.filter(isKayoActionId)),
         attachments: m.attachments.map((a) => ({ id: a.id, url: a.blobUrl })),
+        proposals: m.proposals.map((p) => proposalView(p)),
       })),
     };
   }
@@ -105,7 +115,7 @@ export class KayoService {
     });
   }
 
-  async sendMessage(userId: string, brandId: string, id: string, body: { text?: string; page?: string | null; postId?: string | null; attachmentIds?: string[] }) {
+  async sendMessage(userId: string, brandId: string, id: string, body: { text?: string; page?: string | null; postId?: string | null; attachmentIds?: string[] }, role: string | null = null) {
     const convo = await this.owned(userId, brandId, id);
     const text = (body.text || '').trim();
     const attachmentIds = Array.isArray(body.attachmentIds) ? body.attachmentIds.filter((x) => typeof x === 'string').slice(0, 2) : [];
@@ -148,9 +158,28 @@ export class KayoService {
 
     const account = await Promise.resolve().then(() => this.context.accountData(brandId, text, page)).catch(() => null);
     const answer = await this.answer(userId, brandId, snapshot, text, history.reverse(), attachments.map((a) => a.blobUrl), account);
+    // Validate suggested changes before the reply is stored, so the text never
+    // promises a confirm button that will not exist.
+    const drafts = buildProposalDrafts(answer.proposals, { refs: (account?.refs ?? {}) as KayoRefs, role, autopilotState: snapshot.engineState });
+    let content = answer.reply;
+    if (answer.proposals.length > 0 && drafts.length === 0) {
+      content = `${content}\n\nI couldn’t set that change up from here, so please make it on the page itself.`.slice(0, 1700);
+    }
     const reply = await this.prisma.kayoMessage.create({
-      data: { conversationId: id, role: KayoMessageRole.ASSISTANT, content: answer.reply, actions: answer.actions },
+      data: { conversationId: id, role: KayoMessageRole.ASSISTANT, content, actions: answer.actions },
     });
+    const proposals = [];
+    for (const d of drafts) {
+      try {
+        const row = await this.prisma.kayoProposal.create({
+          data: { messageId: reply.id, userId, brandId, action: d.action, targetId: d.targetId, params: d.params as any, summary: d.summary, expiresAt: new Date(Date.now() + PROPOSAL_TTL_MS) },
+          select: { id: true, action: true, summary: true, expiresAt: true, consumedAt: true, result: true },
+        });
+        proposals.push(proposalView(row));
+      } catch (e: any) {
+        this.logger.warn(`Kayo proposal not stored: ${e?.message || e}`);
+      }
+    }
     await this.prisma.kayoConversation.update({
       where: { id },
       data: { title: convo.title ?? ((text || 'Screenshot').slice(0, 60)), updatedAt: new Date() },
@@ -158,7 +187,7 @@ export class KayoService {
 
     return {
       message: { id: userMessage.id, role: 'USER', content: userMessage.content, createdAt: userMessage.createdAt, actions: [], attachments: attachments.map((a) => ({ id: a.id, url: a.blobUrl })) },
-      reply: { id: reply.id, role: 'ASSISTANT', content: reply.content, createdAt: reply.createdAt, actions: toActions(answer.actions), attachments: [] },
+      reply: { id: reply.id, role: 'ASSISTANT', content: reply.content, createdAt: reply.createdAt, actions: toActions(answer.actions), attachments: [], proposals },
       degraded: answer.degraded,
       remainingToday: Math.max(0, limit - (await this.messagesToday(userId))),
     };

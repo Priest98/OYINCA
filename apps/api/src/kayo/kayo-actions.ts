@@ -3,6 +3,7 @@
  * the server keeps only ids on this list that make sense for the user's real
  * state, so a reply can never invent a destination or an action. Every
  * action is navigation or a support request; nothing here changes data.
+ * Changes to data are a separate thing: confirmed proposals (kayo-proposals.ts).
  */
 
 import type { KayoSnapshot } from './kayo-prompt';

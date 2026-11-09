@@ -14,7 +14,7 @@ export type AccountSection = 'results' | 'queue' | 'brain' | 'learned';
 
 const SECTION_WORDS: Record<AccountSection, string[]> = {
   results: ['view', 'views', 'perform', 'result', 'results', 'analytic', 'best', 'worst', 'flop', 'flopped', 'popular', 'like', 'likes', 'share', 'shares', 'comment', 'comments', 'grow', 'growth', 'engagement', 'last post', 'latest post', 'how did', 'doing', 'working', 'viral', 'reach', 'follower'],
-  queue: ['queue', 'draft', 'drafts', 'approval', 'approve', 'waiting', 'scheduled', 'schedule', 'next post', 'upcoming', 'calendar', 'going out', 'coming up', 'this week', 'tomorrow', 'today'],
+  queue: ['queue', 'draft', 'drafts', 'approval', 'approve', 'waiting', 'scheduled', 'schedule', 'next post', 'upcoming', 'calendar', 'going out', 'coming up', 'this week', 'tomorrow', 'today', 'reject', 'retry', 'reschedule', 'move', 'rewrite', 'edit', 'caption', 'failed', 'pause', 'resume'],
   brain: ['brain', 'voice', 'tone', 'audience', 'never mention', 'avoid', 'pillar', 'pillars', 'hashtag count', 'emoji', 'call to action', 'cta', 'brand', 'business description', 'my business', 'competitor', 'goal'],
   learned: ['learn', 'learned', 'learning', 'insight', 'insights', 'know about me', 'remember', 'my edits', 'personali', 'what do you know', 'pattern'],
 };
@@ -32,10 +32,12 @@ export function selectAccountSections(question: string, page: string | null): Ac
   return out;
 }
 
-export interface QueueItem { ref: string; status: 'DRAFT_AWAITING_APPROVAL' | 'SCHEDULED'; caption: string; scheduledAt: string | null; platforms: string[] }
+export interface QueueItem { ref: string; status: 'DRAFT_AWAITING_APPROVAL' | 'SCHEDULED' | 'FAILED'; caption: string; scheduledAt: string | null; platforms: string[] }
 export interface VideoResult { caption: string; postedAt: string | null; views: number; likes: number; comments: number; shares: number; postedWithOyinca: boolean }
 
 export interface KayoAccountData {
+  /** ref -> real post. Server-side only: never put in the prompt (accountBlock strips it). */
+  refs?: Record<string, { id: string; status: string; caption: string; scheduledAt: string | null }>;
   results?: {
     videosAnalysed: number;
     last30Days: { videos: number; medianViews: number } | null;
@@ -43,7 +45,7 @@ export interface KayoAccountData {
     bottom: VideoResult[];
     findings: string[];
   } | { note: string };
-  queue?: { awaitingApproval: QueueItem[]; scheduled: QueueItem[]; awaitingApprovalTotal: number; scheduledTotal: number };
+  queue?: { awaitingApproval: QueueItem[]; scheduled: QueueItem[]; failed?: QueueItem[]; awaitingApprovalTotal: number; scheduledTotal: number };
   brain?: Record<string, unknown> | { note: string };
   learned?: { insight: string; confidence: number; seenTimes: number }[] | { note: string };
 }
@@ -106,8 +108,8 @@ export function shapeResults(
 export function shapeQueueItem(ref: string, p: { status: string; caption: string | null; scheduledAt: Date | null; targets?: { platform: string }[] }): QueueItem {
   return {
     ref,
-    status: p.status === 'SCHEDULED' ? 'SCHEDULED' : 'DRAFT_AWAITING_APPROVAL',
-    caption: clip(p.caption, 100) || '(no caption)',
+    status: p.status === 'SCHEDULED' ? 'SCHEDULED' : p.status === 'FAILED' ? 'FAILED' : 'DRAFT_AWAITING_APPROVAL',
+    caption: clip(p.caption, 220) || '(no caption)',
     scheduledAt: p.scheduledAt ? p.scheduledAt.toISOString() : null,
     platforms: [...new Set((p.targets || []).map((t) => t.platform))],
   };
@@ -115,7 +117,9 @@ export function shapeQueueItem(ref: string, p: { status: string; caption: string
 
 /** The block the prompt carries: compact JSON, hard-capped so it cannot crowd out the question. */
 export function accountBlock(data: KayoAccountData | null): string {
-  if (!data || Object.keys(data).length === 0) return '';
-  const json = JSON.stringify(data);
-  return json.length > 6000 ? json.slice(0, 6000) : json;
+  if (!data) return '';
+  const { refs: _refs, ...visible } = data;
+  if (Object.keys(visible).length === 0) return '';
+  const json = JSON.stringify(visible);
+  return json.length > 9000 ? json.slice(0, 9000) : json;
 }

@@ -41,7 +41,7 @@ test('results are summarised with real numbers and clipped captions', () => {
 
 test('the account block is capped', () => {
   const big = { queue: { awaitingApproval: Array.from({ length: 500 }, (_, i) => ({ ref: `D${i}`, caption: 'y'.repeat(100) })), scheduled: [], awaitingApprovalTotal: 500, scheduledTotal: 0 } };
-  assert.ok(A.accountBlock(big).length <= 6000);
+  assert.ok(A.accountBlock(big).length <= 9000);
   assert.equal(A.accountBlock(null), '');
 });
 

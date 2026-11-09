@@ -1,13 +1,14 @@
-import { Controller, Post, Patch, Get, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
+import { Controller, Post, Patch, Get, Delete, Body, Param, Query, UseGuards, Req, ForbiddenException } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BrandAccessGuard } from '../auth/brand-access.guard';
+import { BrandPermissionGuard, RequireBrandPermission, roleCan } from '../auth/permissions';
 import { PostsService } from './posts.service';
 import { EngineService } from '../engine/engine.service';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { PostStatus } from '@prisma/client';
 import { CreatePostDto, ComposeManualPostDto, ApprovePostDto, EditPostDto } from './dto';
 
-@UseGuards(JwtAuthGuard, BrandAccessGuard)
+@UseGuards(JwtAuthGuard, BrandAccessGuard, BrandPermissionGuard)
 @Controller('brands/:brandId/posts')
 export class PostsController {
   constructor(
@@ -16,6 +17,7 @@ export class PostsController {
     private readonly entitlementsService: EntitlementsService,
   ) {}
 
+  @RequireBrandPermission('edit')
   @Post()
   async createPost(
     @Param('brandId') brandId: string,
@@ -83,6 +85,7 @@ export class PostsController {
   // routes so it's never shadowed by them.
   // ─────────────────────────────────────────────────────────────
 
+  @RequireBrandPermission('edit')
   @Post('compose')
   async composeManualPost(
     @Param('brandId') brandId: string,
@@ -96,6 +99,7 @@ export class PostsController {
   // here first (Manual Approval), or is auto-scheduled (Auto Approval).
   // ─────────────────────────────────────────────────────────────
 
+  @RequireBrandPermission('publish')
   @Post(':postId/approve')
   async approvePost(
     @Param('brandId') brandId: string,
@@ -105,28 +109,37 @@ export class PostsController {
     return this.engineService.approvePost(brandId, postId, dto);
   }
 
+  @RequireBrandPermission('publish')
   @Post(':postId/reject')
   async rejectPost(@Param('brandId') brandId: string, @Param('postId') postId: string) {
     return this.engineService.rejectPost(brandId, postId);
   }
 
+  @RequireBrandPermission('publish')
   @Post(':postId/retry')
   async retryPost(@Param('brandId') brandId: string, @Param('postId') postId: string, @Body() body?: { confirmNotPublished?: boolean }) {
     return this.engineService.retryPost(brandId, postId, { confirmNotPublished: body?.confirmNotPublished === true });
   }
 
   /** Deletes a post that failed to publish (FAILED only; see EngineService.deleteFailedPost). */
+  @RequireBrandPermission('publish')
   @Delete(':postId')
   async deleteFailedPost(@Param('brandId') brandId: string, @Param('postId') postId: string) {
     return this.engineService.deleteFailedPost(brandId, postId);
   }
 
+  @RequireBrandPermission('edit')
   @Patch(':postId')
   async editPost(
     @Param('brandId') brandId: string,
     @Param('postId') postId: string,
     @Body() dto: EditPostDto,
+    @Req() req: { memberRole?: string | null },
   ) {
+    // Changing when a post goes out (or where) is a publishing decision.
+    if ((dto.scheduledAt !== undefined || dto.targets !== undefined) && !roleCan(req.memberRole, 'publish')) {
+      throw new ForbiddenException('Your role does not allow this action.');
+    }
     return this.engineService.editPost(brandId, postId, dto);
   }
 }

@@ -10,7 +10,8 @@ import { capture } from '@/lib/posthog';
 import { suggestionsFor, KAYO_OPEN_EVENT, type KayoOpenDetail } from '@/lib/kayo';
 
 interface Action { id: string; label: string; href?: string }
-interface Msg { id: string; role: 'USER' | 'ASSISTANT'; content: string; actions: Action[]; attachments: { id: string; url: string }[]; pending?: boolean }
+interface Proposal { id: string; action: string; summary: string; status: 'pending' | 'done' | 'failed' | 'expired'; needsNotPublishedCheck: boolean; result: string | null }
+interface Msg { id: string; role: 'USER' | 'ASSISTANT'; content: string; actions: Action[]; attachments: { id: string; url: string }[]; proposals?: Proposal[]; pending?: boolean }
 interface Convo { id: string; title: string | null; status: string; updatedAt: string }
 interface Pending { id: string; url: string; name: string }
 
@@ -25,8 +26,9 @@ let localSeq = 0;
 
 /**
  * Help with Kayo: a side panel available on every dashboard page. Kayo reads
- * the user's real account state on the server and explains it; he can't
- * change anything himself, and closing the panel never interrupts work.
+ * the user's real account state on the server and explains it. He only
+ * suggests changes; each runs only when the user presses Confirm. Closing
+ * the panel never interrupts work.
  */
 export default function KayoHelp() {
   const pathname = usePathname();
@@ -99,6 +101,31 @@ export default function KayoHelp() {
     const c = await brandFetch<Convo>('/kayo/conversations', { method: 'POST', body: '{}' });
     setConvoId(c.id);
     return c.id;
+  };
+
+  const [busyProposal, setBusyProposal] = useState<string | null>(null);
+  const [checkedLive, setCheckedLive] = useState<Record<string, boolean>>({});
+  const patchProposal = (id: string, patch: Partial<Proposal>) =>
+    setMessages((ms) => ms.map((m) => (m.proposals ? { ...m, proposals: m.proposals.map((p) => (p.id === id ? { ...p, ...patch } : p)) } : m)));
+  // Only a press of this button runs a change; nothing Kayo writes can.
+  const decide = async (p: Proposal, confirm: boolean) => {
+    if (busyProposal) return;
+    setBusyProposal(p.id);
+    setError('');
+    try {
+      await brandFetch(`/kayo/proposals/${encodeURIComponent(p.id)}/${confirm ? 'confirm' : 'dismiss'}`, {
+        method: 'POST',
+        body: JSON.stringify(confirm && p.needsNotPublishedCheck ? { confirmNotPublished: checkedLive[p.id] === true } : {}),
+      });
+      patchProposal(p.id, { status: confirm ? 'done' : 'expired' });
+      capture('kayo_proposal', { action: p.action, confirmed: confirm });
+    } catch (e) {
+      const msg = errorText(e, 'That didn’t go through. Try again.');
+      if (confirm && p.needsNotPublishedCheck && /Check TikTok first/i.test(msg)) setError(msg);
+      else patchProposal(p.id, { status: 'failed', result: msg });
+    } finally {
+      setBusyProposal(null);
+    }
   };
 
   const send = async (raw?: string) => {
@@ -308,6 +335,30 @@ export default function KayoHelp() {
                         </div>
                       )}
                     </div>
+                    {(m.proposals ?? []).map((p) => (
+                      <div key={p.id} className="kayo-proposal" role="group" aria-label="Suggested change">
+                        <p className="kayo-proposal-text">{p.summary}</p>
+                        {p.status === 'pending' && (
+                          <>
+                            {p.needsNotPublishedCheck && (
+                              <label className="kayo-proposal-check">
+                                <input type="checkbox" checked={checkedLive[p.id] === true} onChange={(e) => setCheckedLive((c) => ({ ...c, [p.id]: e.target.checked }))} />
+                                <span>I checked TikTok and this post is not already live.</span>
+                              </label>
+                            )}
+                            <div className="kayo-confirm-actions">
+                              <button type="button" className="btn-primary-gradient touch-target px-4" disabled={busyProposal !== null || (p.needsNotPublishedCheck && checkedLive[p.id] !== true)} onClick={() => void decide(p, true)}>
+                                {busyProposal === p.id ? 'Working…' : 'Confirm'}
+                              </button>
+                              <button type="button" className="kayo-quiet" disabled={busyProposal !== null} onClick={() => void decide(p, false)}>Not now</button>
+                            </div>
+                          </>
+                        )}
+                        {p.status === 'done' && <p className="kayo-proposal-state" role="status">Done.</p>}
+                        {p.status === 'expired' && <p className="kayo-proposal-state">This suggestion is no longer active. Ask Kayo again if you still want it.</p>}
+                        {p.status === 'failed' && <p className="kayo-proposal-state" role="alert">Nothing was changed. {p.result}</p>}
+                      </div>
+                    ))}
                     {m.actions.length > 0 && (
                       <div className="kayo-actions">
                         {m.actions.map((a) => a.id === 'contact_support'

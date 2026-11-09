@@ -1671,8 +1671,35 @@ model KayoMessage {
   pagePath       String?
   createdAt      DateTime          @default(now()) @db.Timestamptz(6)
   attachments    KayoAttachment[]
+  proposals      KayoProposal[]
 
   @@index([conversationId, createdAt])
+}
+
+/// A change Kayo suggested, waiting for the user's own button press. The model
+/// never executes anything: the server writes `summary`, binds the proposal to
+/// one user + brand, and the confirm endpoint claims it exactly once
+/// (consumedAt) before running it through the normal service. See
+/// kayo/kayo-proposals.ts.
+model KayoProposal {
+  id             String       @id @default(dbgenerated("(gen_random_uuid())::text"))
+  messageId      String
+  message        KayoMessage  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId         String
+  brandId        String
+  action         String
+  targetId       String?
+  params         Json         @default("{}")
+  /// Plain-language description written by the server from the real record.
+  summary        String
+  expiresAt      DateTime     @db.Timestamptz(6)
+  consumedAt     DateTime?    @db.Timestamptz(6)
+  /// 'done' | 'failed: <reason>' once consumed.
+  result         String?
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@index([messageId])
+  @@index([userId, brandId, createdAt])
 }
 
 /// A screenshot attached to a conversation. Deleted with its conversation,
