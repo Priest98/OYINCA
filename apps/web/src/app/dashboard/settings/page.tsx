@@ -305,6 +305,8 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [retrySettings, setRetrySettings] = useState(0);
+  const [digestOn, setDigestOn] = useState<boolean | null>(null);
+  const [digestSaving, setDigestSaving] = useState(false);
   const [privacyAction, setPrivacyAction] = useState<'export' | 'delete' | null>(null);
 
   const [brain, setBrain] = useState<BusinessBrain>(EMPTY_BRAIN);
@@ -329,6 +331,9 @@ export default function SettingsPage() {
     setLoadError(false);
     const user = getCurrentUser();
     if (user) setUserEmail(user.email);
+    apiFetch<{ weeklyDigestOptOut?: boolean }>('/auth/me')
+      .then((me) => setDigestOn(me.weeklyDigestOptOut !== true))
+      .catch(() => setDigestOn(null));
 
     Promise.all([
       brandFetch<{ approvalMode: ApprovalMode; defaultTone: string }>('/engine/state'),
@@ -387,6 +392,21 @@ export default function SettingsPage() {
   };
 
   const flash = (msg: string) => setMessage(msg);
+
+  const toggleDigest = async () => {
+    if (digestOn === null || digestSaving) return;
+    const next = !digestOn;
+    setDigestSaving(true);
+    try {
+      await apiFetch('/auth/weekly-digest', { method: 'PATCH', body: JSON.stringify({ optOut: !next }) });
+      setDigestOn(next);
+      flash(next ? 'Weekly summary email is on.' : 'Weekly summary email is off.');
+    } catch (error) {
+      flash(errorText(error) || "Couldn't update the weekly summary email.");
+    } finally {
+      setDigestSaving(false);
+    }
+  };
 
   const exportMyData = async () => {
     setPrivacyAction('export');
@@ -1001,6 +1021,17 @@ export default function SettingsPage() {
             </div>
           </div>
         </div>
+        {digestOn !== null && (
+          <div className="exec-card card-pad space-y-3">
+            <div>
+              <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Weekly summary email</h3>
+              <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>A Monday email with last week&apos;s posts, what is waiting for approval and what is scheduled. Sent only to owners, admins and managers.</p>
+            </div>
+            <button type="button" role="switch" aria-checked={digestOn} onClick={toggleDigest} disabled={digestSaving} className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target disabled:opacity-60">
+              {digestSaving ? 'Saving…' : digestOn ? 'On — turn off' : 'Off — turn on'}
+            </button>
+          </div>
+        )}
         <div className="exec-card card-pad space-y-5">
           <div>
             <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Privacy &amp; data</h3>

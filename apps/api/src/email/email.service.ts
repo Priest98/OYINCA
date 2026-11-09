@@ -76,7 +76,7 @@ export class EmailService {
     }
   }
 
-  async sendEmail(to: string, subject: string, html: string, text?: string): Promise<boolean> {
+  async sendEmail(to: string, subject: string, html: string, text?: string, headers?: Record<string, string>): Promise<boolean> {
     if (!this.isConfigured()) {
       this.logger.error('Transactional email is not configured; message was not accepted for delivery.');
       throw new EmailDeliveryError('EMAIL_NOT_CONFIGURED', 'Transactional email is not configured.');
@@ -96,7 +96,7 @@ export class EmailService {
         const response = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from, to: [to], subject, html, text }),
+          body: JSON.stringify({ from, to: [to], subject, html, text, ...(headers ? { headers } : {}) }),
           signal: AbortSignal.timeout(20_000),
         });
         const payload = await response.json().catch(() => null) as { id?: string; name?: string } | null;
@@ -112,7 +112,7 @@ export class EmailService {
         this.logger.log(`Email accepted by Resend for ${this.maskRecipient(to)}.`);
         return true;
       }
-      const info = await this.getTransporter().sendMail({ from, to, envelope: { from, to: [to] }, subject, html, text });
+      const info = await this.getTransporter().sendMail({ from, to, envelope: { from, to: [to] }, subject, html, text, ...(headers ? { headers } : {}) });
       const accepted = (info.accepted || []).map(String).some((address: string) => address.toLowerCase() === to.toLowerCase());
       if (!accepted || (info.rejected || []).length > 0) {
         this.logger.error(`Email provider rejected ${this.maskRecipient(to)}.`);

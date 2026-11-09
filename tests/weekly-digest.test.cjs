@@ -1,4 +1,5 @@
 const path = require('node:path');
+const fs = require('node:fs');
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 require('ts-node').register({ project: path.join(__dirname, '../apps/api/tsconfig.json'), transpileOnly: true });
 const { test, beforeEach, afterEach } = require('node:test');
@@ -108,10 +109,31 @@ test('the unsubscribe link only shows a button; the POST with a valid token opts
   const page = res(); ctrl.confirmPage('u1', t, page);
   assert.match(page.body, /<form method="post"/);
   assert.deepEqual(flagged, []);
-  const bad = res(); await ctrl.unsubscribe({ u: 'u1', t: 'nope' }, bad);
+  const bad = res(); await ctrl.unsubscribe({ u: 'u1', t: 'nope' }, {}, bad);
   assert.equal(bad.code, 400); assert.deepEqual(flagged, []);
-  const ok = res(); await ctrl.unsubscribe({ u: 'u1', t }, ok);
+  const ok = res(); await ctrl.unsubscribe({ u: 'u1', t }, {}, ok);
   assert.deepEqual(flagged, ['u1']);
+  // Mail clients' one-click POST sends no form fields; the signed link is in the query string.
+  const oneClick = res(); await ctrl.unsubscribe({}, { u: 'u2', t: D.unsubscribeToken('u2', digestSecret()) }, oneClick);
+  assert.deepEqual(flagged, ['u1', 'u2']);
+  const forged = res(); await ctrl.unsubscribe({}, { u: 'u3', t: D.unsubscribeToken('u2', digestSecret()) }, forged);
+  assert.equal(forged.code, 400); assert.deepEqual(flagged, ['u1', 'u2']);
+});
+
+test('every digest email carries a one-click List-Unsubscribe header with the signed link', async () => {
+  process.env.WEEKLY_DIGEST_ENABLED = '1';
+  const h = harness({ users: [{ id: 'u1', email: 'a@x.co' }], memberships: { u1: owner([{ id: 'b1', name: 'B' }]) } });
+  await h.svc.run();
+  const headers = h.sent[0][4];
+  assert.match(headers['List-Unsubscribe'], /^<https?:\/\/.+\/api\/digest\/unsubscribe\?u=u1&t=[\w-]+>$/);
+  assert.equal(headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+});
+
+test('the Settings toggle is a signed-in, same-origin PATCH that changes only the caller\'s own row', () => {
+  const ctrl = fs.readFileSync(api('auth/auth.controller.ts'), 'utf8');
+  assert.match(ctrl, /@UseGuards\(JwtAuthGuard, SameOriginJsonGuard\)\s*@Patch\('weekly-digest'\)/);
+  assert.match(ctrl, /setWeeklyDigestOptOut\(req\.user\.id, body\.optOut\)/);
+  assert.match(ctrl, /typeof body\?\.optOut !== 'boolean'/);
 });
 
 test('the cron route needs the cron secret', () => {

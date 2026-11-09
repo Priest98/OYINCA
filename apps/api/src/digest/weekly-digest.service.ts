@@ -44,12 +44,12 @@ export class WeeklyDigestService {
         const brands = await this.weekFor(u.id, now);
         if (!brands.some(hasActivity)) { skipped++; continue; }
         const base = getAppUrl();
-        const mail = buildDigestEmail({
-          name: u.fullName, brands, dashboardUrl: `${base}/dashboard`,
-          unsubscribeUrl: `${base}/api/digest/unsubscribe?u=${encodeURIComponent(u.id)}&t=${unsubscribeToken(u.id, digestSecret())}`,
-        });
+        const unsubscribeUrl = `${base}/api/digest/unsubscribe?u=${encodeURIComponent(u.id)}&t=${unsubscribeToken(u.id, digestSecret())}`;
+        const mail = buildDigestEmail({ name: u.fullName, brands, dashboardUrl: `${base}/dashboard`, unsubscribeUrl });
+        // One-click unsubscribe for mail clients (RFC 8058); the POST needs the signed link, so it cannot be forged.
+        const headers = { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
         // sendEmail throws on rejection; a plain false is also treated as not sent.
-        if ((await this.email.sendEmail(u.email, mail.subject, mail.html, mail.text)) === false) throw new Error('email not accepted');
+        if ((await this.email.sendEmail(u.email, mail.subject, mail.html, mail.text, headers)) === false) throw new Error('email not accepted');
         sent++;
       } catch (e: any) {
         failed++;
@@ -85,6 +85,12 @@ export class WeeklyDigestService {
 
   /** Link click from an email. Returns true when the token matched. */
   async unsubscribe(userId: string): Promise<void> {
-    await this.prisma.user.updateMany({ where: { id: userId }, data: { weeklyDigestOptOut: true } });
+    await this.setOptOut(userId, true);
+  }
+
+  /** Settings toggle (signed-in user, own row only) and the unsubscribe link. */
+  async setOptOut(userId: string, optOut: boolean): Promise<{ weeklyDigestOptOut: boolean }> {
+    await this.prisma.user.updateMany({ where: { id: userId }, data: { weeklyDigestOptOut: optOut } });
+    return { weeklyDigestOptOut: optOut };
   }
 }

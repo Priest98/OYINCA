@@ -37,9 +37,10 @@ export class DigestController {
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('digest/unsubscribe')
-  async unsubscribe(@Body() body: { u?: string; t?: string }, @Res() res: any) {
+  async unsubscribe(@Body() body: { u?: string; t?: string }, @Query() query: { u?: string; t?: string }, @Res() res: any) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    const u = String(body?.u || ''), t = String(body?.t || '');
+    // Mail clients' one-click POST carries the signed link in the query string.
+    const u = String(body?.u || query?.u || ''), t = String(body?.t || query?.t || '');
     if (!verifyUnsubscribe(u, t, digestSecret())) return res.status(400).send(page('This link is not valid', '<p>Nothing was changed.</p>'));
     await this.digest.unsubscribe(u);
     return res.send(page('You are unsubscribed', '<p>You will not get the weekly summary email again.</p>'));

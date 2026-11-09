@@ -1,4 +1,4 @@
-import { Controller, Post, Patch, Get, Delete, Body, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Post, Patch, Get, Delete, Body, Req, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
@@ -115,6 +115,14 @@ export class AuthController {
     @Body() dto: UpdateOnboardingDto,
   ) {
     return this.authService.updateOnboarding(req.user.id, dto);
+  }
+
+  /** Turn the weekly summary email on or off for the signed-in user. */
+  @UseGuards(JwtAuthGuard, SameOriginJsonGuard)
+  @Patch('weekly-digest')
+  async setWeeklyDigest(@Req() req: any, @Body() body: { optOut?: unknown }) {
+    if (typeof body?.optOut !== 'boolean') throw new BadRequestException('optOut must be true or false.');
+    return this.authService.setWeeklyDigestOptOut(req.user.id, body.optOut);
   }
 
   @UseGuards(JwtAuthGuard)

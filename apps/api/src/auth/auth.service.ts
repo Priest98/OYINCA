@@ -811,6 +811,12 @@ export class AuthService {
     }
   }
 
+  /** Weekly summary email on/off for the signed-in user's own row. */
+  async setWeeklyDigestOptOut(userId: string, optOut: boolean) {
+    await this.prisma.user.update({ where: { id: userId }, data: { weeklyDigestOptOut: optOut } });
+    return { weeklyDigestOptOut: optOut };
+  }
+
   async getMe(userId: string, sessionUser?: any) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
