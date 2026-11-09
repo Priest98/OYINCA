@@ -506,7 +506,9 @@ export class EngineService {
     // the job queues this pipeline again when it finishes. Nothing is claimed
     // and no AI credit is taken while waiting.
     let aiPreview: AiPreviewState = { state: 'none' };
-    if (asset.mimeType?.startsWith('video/') && asset.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES && !asset.visionTopic && isAiPreviewEnabled()) {
+    // Only for an upload this run could claim below (single, unlinked, PENDING/FAILED).
+    const claimable = asset.processingIntent === 'SINGLE' && !asset.linkedPostId && (asset.status === MediaStatus.PENDING || asset.status === MediaStatus.FAILED) && !asset.aiReservationOrgId;
+    if (claimable && asset.mimeType?.startsWith('video/') && asset.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES && !asset.visionTopic && isAiPreviewEnabled()) {
       aiPreview = await aiPreviewState(this.prisma, asset.id).catch(() => ({ state: 'failed' }) as AiPreviewState);
       if (aiPreview.state === 'pending') {
         this.logger.log(`[${asset.id}] Waiting for the AI preview copy before captioning.`);
@@ -515,6 +517,7 @@ export class EngineService {
       if (aiPreview.state === 'none') {
         try {
           await dispatchMediaProcessing(asset.id, 'make-video-preview');
+          await this.prisma.mediaAsset.updateMany({ where: { id: asset.id, status: asset.status, processingAttempts: asset.processingAttempts }, data: { processingStage: 'PREPARING_PREVIEW' } }).catch(() => {});
           this.logger.log(`[${asset.id}] Queued the AI preview copy; captioning resumes when it is ready.`);
           return;
         } catch (error: any) {

@@ -18,8 +18,10 @@ export const PREVIEW_MIME = 'video/mp4';
 export function previewArgs(sourceUrl: string, outPath: string): string[] {
   return [
     '-hide_banner', '-loglevel', 'error', '-y',
-    // Decoder skips non-reference frames: far faster on long 4K clips, and we keep one frame a second anyway.
-    '-skip_frame', 'noref',
+    // Decode keyframes only (phones write about one a second) and keep one frame
+    // a second: measured on one CPU core, a 4K HEVC clip took 3.4 s instead of
+    // 22.5 s (noref) per 134 MB, so a 1 GB phone video fits well inside the limit.
+    '-skip_frame', 'nokey',
     '-i', sourceUrl,
     '-map', '0:v:0', '-map', '0:a:0?',
     '-vf', 'fps=1,scale=-2:360',

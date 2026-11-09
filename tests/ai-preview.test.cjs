@@ -46,36 +46,72 @@ test('makeAiPreview shrinks a real video', { skip: !ffmpeg }, async () => {
   assert.ok(out && out.length > 1000 && out.length < fs.statSync(src).size);
 });
 
-function serviceWith({ asset, createThrows = false, preview }) {
-  const rows = [];
-  const dispatched = [];
+function serviceWith({ asset, existing = null }) {
+  const rows = existing ? [{ platform: AI_PREVIEW_PLATFORM, ...existing }] : [];
   const prisma = {
     mediaAsset: { findUnique: async () => asset },
     optimizedMediaAsset: {
-      create: async ({ data }) => { if (createThrows) throw new Error('unique'); rows.push({ ...data }); },
+      create: async ({ data }) => { if (rows.length) throw new Error('unique'); rows.push({ createdAt: new Date(), sizeBytes: 0, ...data }); },
+      findUnique: async () => rows[0] || null,
       update: async ({ data }) => { Object.assign(rows[0], data); },
-      updateMany: async ({ data }) => { Object.assign(rows[0], data); },
+      // The only updateMany filters used: format failed marker (no createdAt) and the stale-pending takeover.
+      updateMany: async ({ where, data }) => {
+        const r = rows[0];
+        if (!r) return { count: 0 };
+        if (where.createdAt && !(r.format === where.format && r.createdAt < where.createdAt.lt)) return { count: 0 };
+        Object.assign(r, data);
+        return { count: 1 };
+      },
     },
   };
   const storage = { r2: { isConfigured: () => false }, uploadBuffer: async () => ({ url: 'https://blob/preview.mp4', size: 123 }) };
-  const svc = new MediaOptimizationService(prisma, storage, {}, {}, {});
-  return { svc, rows };
+  return { svc: new MediaOptimizationService(prisma, storage, {}, {}, {}), rows };
 }
-const asset = { id: 'a1', brandId: 'b1', blobUrl: 'https://x/v.mp4', mimeType: 'video/mp4', storageProvider: 'BLOB', storageKey: null };
+const asset = { id: 'a1', brandId: 'b1', blobUrl: 'http://127.0.0.1:1/v.mp4', mimeType: 'video/mp4', storageProvider: 'BLOB', storageKey: null };
 
-test('a failed preview is recorded as failed, so captions fall back instead of waiting forever', async () => {
-  const { svc, rows } = serviceWith({ asset });
-  process.env.QSTASH_TOKEN = ''; // dispatch is best effort and must not throw
-  const res = await svc.makeAiPreview('a1');
-  assert.equal(res.status, 'failed'); // no ffmpeg binary in the test environment path
-  assert.equal(rows[0].platform, AI_PREVIEW_PLATFORM);
-  assert.equal(rows[0].format, 'failed');
+let dispatches = [];
+const realFetch = global.fetch;
+function trackDispatch() {
+  dispatches = [];
+  process.env.QSTASH_TOKEN = 't'; process.env.CRON_SECRET = 's'; process.env.NEXT_PUBLIC_APP_URL = 'https://app.test';
+  global.fetch = async (url) => { dispatches.push(String(url)); return new Response('{}', { status: 200 }); };
+}
+
+test('a failed preview is recorded as failed and captioning is resumed', async () => {
+  trackDispatch();
+  try {
+    const { svc, rows } = serviceWith({ asset });
+    const res = await svc.makeAiPreview('a1');
+    assert.equal(res.status, 'failed');
+    assert.equal(rows[0].platform, AI_PREVIEW_PLATFORM);
+    assert.equal(rows[0].format, 'failed');
+    assert.ok(dispatches.some((u) => u.includes('/api/cron/process-media/a1')));
+  } finally { global.fetch = realFetch; }
 });
 
-test('a second delivery for the same asset does nothing', async () => {
-  const { svc, rows } = serviceWith({ asset, createThrows: true });
-  assert.deepEqual(await svc.makeAiPreview('a1'), { status: 'skipped', reason: 'already started' });
-  assert.equal(rows.length, 0);
+test('a fresh pending row means another run owns it: ask the queue to retry later', async () => {
+  const { svc } = serviceWith({ asset, existing: { format: 'pending', passthrough: true, blobUrl: '', createdAt: new Date() } });
+  await assert.rejects(() => svc.makeAiPreview('a1'), /still being made/);
+});
+
+test('a stale pending row (killed run) is taken over, not left waiting', async () => {
+  trackDispatch();
+  try {
+    const { svc, rows } = serviceWith({ asset, existing: { format: 'pending', passthrough: true, blobUrl: '', createdAt: new Date(Date.now() - PREVIEW_PENDING_MS - 5000) } });
+    const res = await svc.makeAiPreview('a1');
+    assert.equal(res.status, 'failed'); // unreachable source: the point is it ran and resumed captioning
+    assert.equal(rows[0].format, 'failed');
+    assert.ok(dispatches.some((u) => u.includes('/api/cron/process-media/a1')));
+  } finally { global.fetch = realFetch; }
+});
+
+test('a finished row whose captioning was never resumed gets captioning queued', async () => {
+  trackDispatch();
+  try {
+    const { svc } = serviceWith({ asset, existing: { format: 'video/mp4', passthrough: false, blobUrl: 'https://blob/p.mp4', createdAt: new Date() } });
+    assert.deepEqual(await svc.makeAiPreview('a1'), { status: 'skipped', reason: 'already made' });
+    assert.ok(dispatches.some((u) => u.includes('/api/cron/process-media/a1')));
+  } finally { global.fetch = realFetch; }
 });
 
 test('captioning waits for the preview, never claims or spends credit while waiting; small videos unchanged', () => {
@@ -83,7 +119,8 @@ test('captioning waits for the preview, never claims or spends credit while wait
   const gate = src.indexOf("dispatchMediaProcessing(asset.id, 'make-video-preview')");
   const claim = src.indexOf('const claim = await this.prisma.mediaAsset.updateMany', gate);
   assert.ok(gate > 0 && claim > gate, 'the preview gate runs before the atomic claim');
-  assert.match(src, /asset\.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES && !asset\.visionTopic && isAiPreviewEnabled\(\)/);
+  assert.match(src, /claimable && asset\.mimeType\?\.startsWith\('video\/'\) && asset\.sizeBytes > MAX_VIDEO_ANALYSIS_BYTES && !asset\.visionTopic && isAiPreviewEnabled\(\)/);
+  assert.match(src, /const claimable = asset\.processingIntent === 'SINGLE' && !asset\.linkedPostId/);
   assert.match(src, /aiPreview\.state === 'ready'/);
 });
 

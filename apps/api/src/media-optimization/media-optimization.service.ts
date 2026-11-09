@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { OptimizerRegistryService } from './optimizers/optimizer-registry.service';
@@ -6,7 +6,7 @@ import { ImageOptimizationEngine } from './engines/image-optimization.engine';
 import { VideoOptimizationEngine } from './engines/video-optimization.engine';
 import { probeVideo } from './video-probe';
 import { convertForTikTok, tiktokConversionHelps } from './tiktok-video-convert';
-import { AI_PREVIEW_PLATFORM, PREVIEW_MIME, makeAiPreview } from './video-preview';
+import { AI_PREVIEW_PLATFORM, PREVIEW_MIME, PREVIEW_PENDING_MS, aiPreviewState, makeAiPreview } from './video-preview';
 import { dispatchMediaProcessing } from '../engine/media-dispatch';
 
 // Bounds the whole optimize-for-every-connected-platform pass. Runs
@@ -282,8 +282,21 @@ export class MediaOptimizationService {
         data: { mediaAssetId, platform: AI_PREVIEW_PLATFORM, kind: 'video', blobUrl: '', format: 'pending', passthrough: true },
       });
     } catch {
-      // The row already exists: another delivery owns it, or it is done.
-      return { status: 'skipped', reason: 'already started' };
+      // A row already exists. Never leave the upload waiting on a job that is not running:
+      const state = await aiPreviewState(this.prisma, mediaAssetId);
+      if (state.state === 'pending') {
+        // Another delivery is working on it. Retry later (QStash): if that run was killed, the row goes stale and is taken over.
+        throw new ServiceUnavailableException('The preview copy is still being made.');
+      }
+      const taken = await this.prisma.optimizedMediaAsset.updateMany({
+        where: { mediaAssetId, platform: AI_PREVIEW_PLATFORM, format: 'pending', createdAt: { lt: new Date(Date.now() - PREVIEW_PENDING_MS) } },
+        data: { createdAt: new Date() },
+      });
+      if (!taken.count) {
+        // Finished earlier (ready or failed) but captioning may never have been resumed.
+        await dispatchMediaProcessing(mediaAssetId).catch(() => {});
+        return { status: 'skipped', reason: 'already made' };
+      }
     }
     const started = Date.now();
     let outcome: { status: 'ready' | 'failed'; reason?: string };
