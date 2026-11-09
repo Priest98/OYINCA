@@ -17,6 +17,7 @@ import { OAuthModule } from './oauth/oauth.module';
 import { BusinessBrainModule } from './business-brain/business-brain.module';
 import { KayoModule } from './kayo/kayo.module';
 import { KayoActionsModule } from './kayo/kayo-actions.module';
+import { DigestModule } from './digest/digest.module';
 import { BillingModule } from './billing/billing.module';
 import { BrandsModule } from './brands/brands.module';
 import { AdminModule } from './admin/admin.module';
@@ -49,7 +50,7 @@ import { AdminOpsModule } from './admin-ops/admin-ops.module';
       }),
     }),
     EventEmitterModule.forRoot(),
-    PrismaModule, FeatureFlagsModule, AuthModule, EncryptionModule, StorageModule, MediaModule, PostsModule, QueueModule, AiModule, EngineModule, GrowthModule, WebhooksModule, OAuthModule, BusinessBrainModule, BillingModule, BrandsModule, AdminModule, ProductsModule, MarketingModule, CapabilitiesModule, DashboardModule, KayoModule, KayoActionsModule, AdminOpsModule
+    PrismaModule, FeatureFlagsModule, AuthModule, EncryptionModule, StorageModule, MediaModule, PostsModule, QueueModule, AiModule, EngineModule, GrowthModule, WebhooksModule, OAuthModule, BusinessBrainModule, BillingModule, BrandsModule, AdminModule, ProductsModule, MarketingModule, CapabilitiesModule, DashboardModule, KayoModule, KayoActionsModule, DigestModule, AdminOpsModule
   ],
   controllers: [AppController],
   providers: [

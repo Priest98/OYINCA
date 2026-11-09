@@ -39,6 +39,9 @@ model User {
   /// Applied in production by 20260921153000_add_welcome_email_sent_at; kept
   /// in the model so schema and database do not drift. Not read by code.
   welcomeEmailSentAt         DateTime?            @db.Timestamptz(6)
+  /// Weekly summary email: opt-out (link in every email) and when the last one was claimed.
+  weeklyDigestOptOut         Boolean              @default(false)
+  weeklyDigestSentAt         DateTime?            @db.Timestamptz(6)
   verificationToken          String?              @unique
   verificationTokenExpiresAt DateTime?            @db.Timestamptz(6)
   passwordResetToken         String?              @unique
