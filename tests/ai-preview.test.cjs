@@ -161,7 +161,9 @@ test('makeAiPreview reads through the loopback source and reports why it failed'
   assert.match(logs.join('\n'), /ok in \d+ ms; requests=\d+ upstreamBytes=\d+/);
   // A source that never delivers a byte is abandoned after the stall window, with a reason.
   const stalled = [];
-  const none = await makeAiPreview({ size: 5_000_000, open: () => new Promise(() => {}) }, { ffmpegPath: ffmpeg, stallMs: 1500, timeoutMs: 20_000, onLog: (l) => stalled.push(l) });
+  // Above the local-copy limit the loopback server is used; a source that never delivers is abandoned.
+  const { LOCAL_COPY_MAX_BYTES } = require(api('media-optimization/video-preview'));
+  const none = await makeAiPreview({ size: LOCAL_COPY_MAX_BYTES + 1, open: () => new Promise(() => {}) }, { ffmpegPath: ffmpeg, stallMs: 1500, timeoutMs: 20_000, onLog: (l) => stalled.push(l) });
   assert.equal(none, null);
   assert.match(stalled.join('\n'), /no data read/);
 });
@@ -169,4 +171,39 @@ test('makeAiPreview reads through the loopback source and reports why it failed'
 test('a manual retry clears a failed preview row', () => {
   const src = fs.readFileSync(api('media/media.service.ts'), 'utf8');
   assert.match(src, /platform: 'AI_PREVIEW', format: 'failed'/);
+});
+
+test('a small source is copied to a temp file first, and the copy is removed afterwards', { skip: !ffmpeg }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prev3-'));
+  const src = path.join(dir, 'src.mp4');
+  assert.equal(spawnSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30', '-t', '3', '-pix_fmt', 'yuv420p', src]).status, 0);
+  const before = fs.readdirSync(os.tmpdir()).filter((f) => f.endsWith('-source')).length;
+  const logs = [];
+  const out = await makeAiPreview({ size: fs.statSync(src).size, open: async (s, e) => fs.createReadStream(src, { start: s, end: e }) }, { ffmpegPath: ffmpeg, onLog: (l) => logs.push(l) });
+  assert.ok(out && out.length > 300);
+  assert.match(logs.join(' '), /requests=1 /); // one sequential range, no seeking against storage
+  assert.equal(fs.readdirSync(os.tmpdir()).filter((f) => f.endsWith('-source')).length, before);
+  // A copy that stalls gives up with a reason instead of hanging.
+  const lines = [];
+  const stalled = await makeAiPreview({ size: 1000, open: () => new Promise(() => {}) }, { ffmpegPath: ffmpeg, onLog: (l) => lines.push(l), copyDeadlineMs: 800 });
+  assert.equal(stalled, null);
+  assert.match(lines.join(' '), /copy to temp file failed/);
+});
+
+test('block cache: random seeking costs at most one fetch per block', async () => {
+  const { serveSource, BLOCK_BYTES } = require(api('media-optimization/video-preview'));
+  const { Readable } = require('node:stream');
+  const size = BLOCK_BYTES * 5 + 123;
+  const data = Buffer.alloc(size, 7);
+  let opens = 0;
+  const stats = { requests: 0, upstreamBytes: 0 };
+  const srv = await serveSource({ size, open: async (s, e) => { opens++; return Readable.from([data.subarray(s, e + 1)]); } }, stats);
+  try {
+    for (let n = 0; n < 200; n++) {
+      const start = (n * 7919 * 13) % (size - 1000);
+      const r = await fetch(srv.url, { headers: { Range: `bytes=${start}-${start + 999}` } });
+      assert.equal((await r.arrayBuffer()).byteLength, 1000);
+    }
+    assert.ok(opens <= 6, `fetched ${opens} blocks for 200 seeks`);
+  } finally { await srv.close(); }
 });
