@@ -118,6 +118,16 @@ const nextConfig: NextConfig = {
       "../../node_modules/@img/sharp-libvips-linux-x64/**/*",
     ],
   },
+  // Vercel functions run on glibc Linux x64. The musl (Alpine) builds of
+  // sharp/libvips are pulled in by sharp's optional-package list but can never
+  // load there; dropping them saves ~19 MB per function per deployment, which
+  // counts against Functions Storage on every build that is kept.
+  outputFileTracingExcludes: {
+    "/api/**/*": [
+      "../../node_modules/@img/sharp-libvips-linuxmusl-x64/**/*",
+      "../../node_modules/@img/sharp-linuxmusl-x64/**/*",
+    ],
+  },
   serverExternalPackages: nestAndPrismaPackages,
   webpack: (config) => {
     // sharp's own lib/utility.js does a guarded, try/catch-wrapped
