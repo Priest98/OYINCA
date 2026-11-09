@@ -7,6 +7,7 @@ import { StorageService } from '../storage/storage.service';
 import { KayoContextService } from './kayo-context.service';
 import { buildKayoMessages, fallbackReply, parseKayoReply, type KayoSnapshot } from './kayo-prompt';
 import { isKayoActionId, toActions } from './kayo-actions';
+import type { KayoAccountData } from './kayo-account';
 
 /** Screenshots: PNG, JPEG or WebP, under the serverless request cap. */
 export const KAYO_MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -145,7 +146,8 @@ export class KayoService {
       await this.prisma.kayoAttachment.updateMany({ where: { id: { in: attachments.map((a) => a.id) } }, data: { messageId: userMessage.id } });
     }
 
-    const answer = await this.answer(userId, brandId, snapshot, text, history.reverse(), attachments.map((a) => a.blobUrl));
+    const account = await Promise.resolve().then(() => this.context.accountData(brandId, text, page)).catch(() => null);
+    const answer = await this.answer(userId, brandId, snapshot, text, history.reverse(), attachments.map((a) => a.blobUrl), account);
     const reply = await this.prisma.kayoMessage.create({
       data: { conversationId: id, role: KayoMessageRole.ASSISTANT, content: answer.reply, actions: answer.actions },
     });
@@ -162,8 +164,8 @@ export class KayoService {
     };
   }
 
-  private async answer(userId: string, brandId: string, snapshot: KayoSnapshot, text: string, history: { role: KayoMessageRole; content: string }[], imageUrls: string[]) {
-    const messages = buildKayoMessages({ snapshot, question: text, history, imageUrls });
+  private async answer(userId: string, brandId: string, snapshot: KayoSnapshot, text: string, history: { role: KayoMessageRole; content: string }[], imageUrls: string[], account: KayoAccountData | null = null) {
+    const messages = buildKayoMessages({ snapshot, question: text, history, imageUrls, account });
     try {
       const raw = await this.ai.generateChat(imageUrls.length ? 'kayo support (vision)' : 'kayo support', messages, 700, brandId, userId, 25_000);
       if (raw) return { ...parseKayoReply(raw, snapshot), degraded: false };

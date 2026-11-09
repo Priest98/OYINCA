@@ -4,7 +4,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { BillingService } from '../billing/billing.service';
 import { deriveConnectionHealth } from '../oauth/connection-health';
 import { deriveTikTokCapabilities } from '../oauth/tiktok-capabilities';
+import { EntitlementsService } from '../billing/entitlements.service';
+import { analyzeVideoHistory } from '../metrics/video-insights';
 import type { KayoSnapshot } from './kayo-prompt';
+import { selectAccountSections, shapeBrain, shapeQueueItem, shapeResults, type KayoAccountData } from './kayo-account';
 
 const clip = (text: string | null | undefined, n: number) => {
   const t = (text || '').replace(/\s+/g, ' ').trim();
@@ -21,7 +24,85 @@ const clip = (text: string | null | undefined, n: number) => {
 export class KayoContextService {
   private readonly logger = new Logger(KayoContextService.name);
 
-  constructor(private readonly prisma: PrismaService, private readonly billing: BillingService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly billing: BillingService,
+    private readonly entitlements: EntitlementsService,
+  ) {}
+
+  /**
+   * The parts of this brand's data the question needs (see kayo-account.ts).
+   * Every query is filtered by the brandId the route guard verified. A part
+   * that fails to load is omitted, never guessed.
+   */
+  async accountData(brandId: string, question: string, page: string | null): Promise<KayoAccountData | null> {
+    const wanted = selectAccountSections(question, page);
+    if (wanted.length === 0) return null;
+    const data: KayoAccountData = {};
+    await Promise.all(wanted.map(async (section) => {
+      try {
+        if (section === 'results') data.results = await this.results(brandId);
+        else if (section === 'queue') data.queue = await this.queue(brandId);
+        else if (section === 'brain') data.brain = await this.brain(brandId);
+        else if (section === 'learned') data.learned = await this.learned(brandId);
+      } catch (e: any) {
+        this.logger.warn(`Kayo ${section} context unavailable: ${e?.message || e}`);
+      }
+    }));
+    return Object.keys(data).length ? data : null;
+  }
+
+  private async results(brandId: string) {
+    const [videos, brand] = await Promise.all([
+      this.prisma.platformVideo.findMany({
+        where: { brandId, platform: Platform.TIKTOK },
+        orderBy: { postedAt: 'desc' },
+        take: 120,
+        select: { platformVideoId: true, caption: true, postedAt: true, durationSec: true, views: true, likes: true, comments: true, shares: true, postTargetId: true },
+      }),
+      this.prisma.brand.findUnique({ where: { id: brandId }, select: { timezone: true } }),
+    ]);
+    let findings: string[] = [];
+    try {
+      const insights = analyzeVideoHistory(videos, brand?.timezone || 'UTC');
+      if (insights.hasEnoughData) findings = insights.findings;
+    } catch { /* findings are optional */ }
+    return shapeResults(videos, findings);
+  }
+
+  private async queue(brandId: string) {
+    const [drafts, scheduled, draftTotal, scheduledTotal] = await Promise.all([
+      this.prisma.post.findMany({ where: { brandId, status: PostStatus.NEEDS_APPROVAL }, orderBy: { scheduledAt: 'asc' }, take: 8, select: { status: true, caption: true, scheduledAt: true, targets: { select: { platform: true } } } }),
+      this.prisma.post.findMany({ where: { brandId, status: PostStatus.SCHEDULED }, orderBy: { scheduledAt: 'asc' }, take: 8, select: { status: true, caption: true, scheduledAt: true, targets: { select: { platform: true } } } }),
+      this.prisma.post.count({ where: { brandId, status: PostStatus.NEEDS_APPROVAL } }),
+      this.prisma.post.count({ where: { brandId, status: PostStatus.SCHEDULED } }),
+    ]);
+    return {
+      awaitingApproval: drafts.map((p, i) => shapeQueueItem(`D${i + 1}`, p)),
+      scheduled: scheduled.map((p, i) => shapeQueueItem(`S${i + 1}`, p)),
+      awaitingApprovalTotal: draftTotal,
+      scheduledTotal,
+    };
+  }
+
+  private async brain(brandId: string) {
+    const [brain, ent] = await Promise.all([
+      this.prisma.businessBrain.findUnique({ where: { brandId } }),
+      this.entitlements.getEntitlementsForBrand(brandId),
+    ]);
+    return shapeBrain(brain as any, ent.businessBrainLevel === 'advanced');
+  }
+
+  private async learned(brandId: string) {
+    const rows = await this.prisma.learnedInsight.findMany({
+      where: { brandId, status: 'ACTIVE' },
+      orderBy: { confidence: 'desc' },
+      take: 6,
+      select: { insight: true, confidence: true, evidenceCount: true },
+    });
+    if (!rows.length) return { note: 'Oyinca has not learned anything specific about this brand yet.' };
+    return rows.map((r) => ({ insight: r.insight.replace(/\s+/g, ' ').slice(0, 160), confidence: Math.round(r.confidence * 100) / 100, seenTimes: r.evidenceCount }));
+  }
 
   async snapshot(userId: string, brandId: string, page: string | null, postId?: string | null): Promise<KayoSnapshot> {
     const [user, brain, engine, accounts, counts, failed, failedMedia, focus, plan] = await Promise.all([
