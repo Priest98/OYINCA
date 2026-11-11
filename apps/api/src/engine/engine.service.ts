@@ -364,7 +364,7 @@ export class EngineService {
       const entitlements = await this.entitlementsService.getEntitlementsForBrand(brandId);
       if (entitlements.autopilotLevel !== 'advanced') {
         throw new ForbiddenException(
-          `Auto Approval is a Pro feature. Your ${entitlements.displayName} plan is limited to Manual Approval, so every post waits in the Approval Queue for you to review before it publishes. Upgrade to Pro to let Oyinca auto-publish at the AI-selected best time.`,
+          `Auto Approval is a Pro feature. Your ${entitlements.displayName} plan is limited to Manual Approval, so every post waits on the Review page until you approve it. Upgrade to Pro to let Oyinca auto-publish at the AI-selected best time.`,
         );
       }
     }
@@ -377,7 +377,7 @@ export class EngineService {
     await this.logEvent(brandId, EngineEventType.APPROVAL_MODE_CHANGED, {
       message: approvalMode === ApprovalMode.AUTO
         ? 'Auto Approval enabled. New posts will publish automatically at the AI-selected best time.'
-        : 'Manual Approval enabled. New posts will wait in the Approval Queue.',
+        : 'You approve each post. New posts wait on the Review page.',
     });
     return updated;
   }
@@ -981,8 +981,8 @@ export class EngineService {
         postId: post.id,
         mediaAssetId: asset.id,
         message: awaitsTikTokConsent
-          ? 'Autopilot prepared this post. TikTok needs your OK on each post: approve it in the Approval Queue and it posts at the planned time.'
-          : 'Post is ready for your review in the Approval Queue.',
+          ? 'Autopilot prepared this post. TikTok needs your OK on each post: approve it on the Review page and it posts at the planned time.'
+          : 'Post is ready for you to review.',
       }).catch(() => {});
     }
 
@@ -1240,8 +1240,8 @@ export class EngineService {
     await this.logEvent(brandId, EngineEventType.APPROVAL_QUEUED, {
       postId: post.id,
       message: dto.postType === 'CAROUSEL'
-        ? `Carousel post (${ids.length} items) is ready for your review in the Approval Queue.`
-        : 'Post is ready for your review in the Approval Queue.',
+        ? `Carousel post (${ids.length} items) is ready for you to review.`
+        : 'Post is ready for you to review.',
     }).catch(() => {});
 
     return post;

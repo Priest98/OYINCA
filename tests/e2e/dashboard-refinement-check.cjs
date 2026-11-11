@@ -1,4 +1,5 @@
 // Browser check for the dashboard UI refinements across widths and themes.
+const BASE = process.env.BASE || 'http://localhost:3000';
 const { chromium, expect } = require('@playwright/test');
 
 const entitlements = {
@@ -70,32 +71,14 @@ const WIDTHS = [320, 375, 390, 430, 768, 1280, 1440];
       };
 
       // Dashboard
-      await page.goto('http://localhost:3000/dashboard', { timeout: 120000 });
+      await page.goto(`${BASE}/dashboard`, { timeout: 120000 });
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30000 });
       await expect(page.getByText('Oyinca Active')).toHaveCount(0);
       await expect(page.getByText('Manual Approval')).toHaveCount(0);
-      const workflow = page.getByRole('button', { name: 'Publishing workflow' });
-      await expect(workflow).toHaveAttribute('aria-expanded', 'false');
-      await workflow.click();
-      await expect(workflow).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.getByRole('region', { name: 'Publishing workflow' })).toBeVisible();
-      await workflow.focus();
-      await page.keyboard.press('Enter');
-      await expect(workflow).toHaveAttribute('aria-expanded', 'false');
-      // The plan card has its own Manage (billing); TikTok's goes to Accounts.
-      const manage = page.locator('a[href="/dashboard/integrations"]', { hasText: 'Manage' });
-      await expect(manage).toHaveCount(1);
-      const tiktokHeading = page.getByRole('heading', { name: 'TikTok', exact: true });
-      await tiktokHeading.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(600);
-      const layout = await tiktokHeading.evaluate((el) => {
-        const row = el.parentElement;
-        return { row: getComputedStyle(row).alignItems, display: getComputedStyle(row).display, margin: getComputedStyle(el).margin, html: row.outerHTML.slice(0, 300) };
-      });
-      const [mBox, hBox] = [await manage.boundingBox(), await tiktokHeading.boundingBox()];
-      if (Math.abs((mBox.y + mBox.height / 2) - (hBox.y + hBox.height / 2)) > 12) console.log(JSON.stringify(layout));
-      if (Math.abs((mBox.y + mBox.height / 2) - (hBox.y + hBox.height / 2)) > 12) throw new Error(`Manage is not beside the TikTok heading: ${JSON.stringify({ mBox, hBox, headings: await page.getByRole('heading', { name: 'TikTok', exact: true }).count() })}`);
-      if (mBox.height < 44) throw new Error('Manage tap target under 44px');
+      // Home stays short: the workflow diagram, account card and paid-plan card are gone.
+      await expect(page.getByRole('button', { name: 'Publishing workflow' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'TikTok', exact: true })).toHaveCount(0);
+      await expect(page.locator('.oy-briefing .oy-briefing-cell')).toHaveCount(3);
       await noOverflow('dashboard');
       await page.setViewportSize({ width: 360, height: 800 });
       await page.screenshot({ path: `tests/e2e/dashboard-${theme}-360.png`, fullPage: true });
@@ -104,8 +87,8 @@ const WIDTHS = [320, 375, 390, 430, 768, 1280, 1440];
       await page.setViewportSize({ width: 390, height: 844 });
 
       // Autopilot toggle
-      await page.goto('http://localhost:3000/dashboard/engine', { timeout: 120000 });
-      const toggle = page.getByRole('switch', { name: 'Toggle Oyinca' });
+      await page.goto(`${BASE}/dashboard/engine`, { timeout: 120000 });
+      const toggle = page.getByRole('switch', { name: 'Turn Oyinca on or off' });
       await expect(toggle).toBeVisible({ timeout: 30000 });
       const before = await toggle.getAttribute('aria-checked');
       const box = await toggle.boundingBox();
@@ -119,19 +102,19 @@ const WIDTHS = [320, 375, 390, 430, 768, 1280, 1440];
       await toggle.screenshot({ path: `tests/e2e/toggle-${theme}.png` });
 
       // Intelligence message uses the real count
-      await page.goto('http://localhost:3000/dashboard/intelligence', { timeout: 120000 });
+      await page.goto(`${BASE}/dashboard/intelligence`, { timeout: 120000 });
       await expect(page.getByText('Publish 5 posts to unlock performance insights. 2 of 5 measured.')).toBeVisible({ timeout: 30000 });
       await expect(page.getByRole('progressbar', { name: 'Measured posts' })).toHaveAttribute('aria-valuenow', '2');
 
       // Analytics trimmed copy
-      await page.goto('http://localhost:3000/dashboard/analytics', { timeout: 120000 });
-      await expect(page.getByRole('heading', { name: 'Analytics', level: 1 })).toBeVisible({ timeout: 30000 });
+      await page.goto(`${BASE}/dashboard/analytics`, { timeout: 120000 });
+      await expect(page.getByRole('heading', { name: 'Activity', level: 1 })).toBeVisible({ timeout: 30000 });
       await expect(page.getByText('How your content is moving through Oyinca.')).toHaveCount(0);
       await noOverflow('analytics');
 
       // Media search is compact
-      await page.goto('http://localhost:3000/dashboard/media', { timeout: 120000 });
-      const search = page.getByRole('searchbox', { name: 'Search media' });
+      await page.goto(`${BASE}/dashboard/media`, { timeout: 120000 });
+      const search = page.getByRole('searchbox', { name: 'Search your uploads' });
       await expect(search).toBeVisible({ timeout: 30000 });
       for (const width of [375, 1440]) {
         await page.setViewportSize({ width, height: 900 });
@@ -144,7 +127,7 @@ const WIDTHS = [320, 375, 390, 430, 768, 1280, 1440];
       await noOverflow('media');
 
       // Settings: mobile list vs desktop tabs
-      await page.goto('http://localhost:3000/dashboard/settings', { timeout: 120000 });
+      await page.goto(`${BASE}/dashboard/settings`, { timeout: 120000 });
       const mobileNav = page.getByRole('navigation', { name: 'Settings sections' });
       await expect(mobileNav).toBeVisible({ timeout: 30000 });
       await expect(page.getByRole('tablist', { name: 'Settings sections' })).toBeHidden();

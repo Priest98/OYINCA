@@ -506,8 +506,8 @@ export default function ApprovalQueuePage() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       <SectionHeader
-        title="Approval queue"
-        subtitle="Check each draft, then approve it."
+        title="Review"
+        subtitle="Read each post, then approve it."
       />
 
       <AnimatePresence>

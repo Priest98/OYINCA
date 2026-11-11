@@ -534,7 +534,7 @@ export default function MediaLibraryPage() {
         method: 'POST',
         body: JSON.stringify({ mediaAssetIds: carouselItems.map((i) => i.id), postType: 'CAROUSEL' }),
       });
-      setComposeMessage({ text: `Carousel created with ${carouselItems.length} items. It’s in the Approval queue.`, type: 'success' });
+      setComposeMessage({ text: `Carousel created with ${carouselItems.length} items. It’s ready to review.`, type: 'success' });
       setCarouselItems([]);
       fetchMediaAssets();
     } catch (e) {
@@ -546,7 +546,7 @@ export default function MediaLibraryPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
-      <SectionHeader title="Create with Oyinca" subtitle="Upload photos and videos. Oyinca writes the captions and hashtags and suggests when to post." />
+      <SectionHeader title="Upload" subtitle="Add a video or photo. Oyinca writes the caption and picks a time." />
 
       {error && (
         <div className="p-3.5 rounded-[var(--radius-lg)] border text-xs font-semibold flex items-center space-x-2" style={{ backgroundColor: 'var(--accent-error-subtle)', borderColor: 'var(--accent-error)', color: 'var(--accent-error)' }}>
@@ -558,7 +558,7 @@ export default function MediaLibraryPage() {
       {/* Upload Dropzone Component */}
       <div data-tour="tour-upload-dropzone" className="exec-card card-pad space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Upload media</h2>
+          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>New post</h2>
 
           {/* Explicit Single Image / Carousel choice, per-upload -- this is
               the one place Oyinca decides "1 image = 1 post" vs "up to 10
@@ -590,11 +590,11 @@ export default function MediaLibraryPage() {
 
         {composerMode === 'single' ? (
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-            Each photo or video becomes its own post, with its own caption and hashtags.
+            Each file becomes its own post.
           </p>
         ) : (
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-            Combine 2 to 5 photos into one post with one caption. Upload them here or pick them from your library below.
+            2 to 5 photos become one post. Upload them here or pick from your uploads below.
           </p>
         )}
 
@@ -731,17 +731,17 @@ export default function MediaLibraryPage() {
       {/* Media Gallery */}
       <div className="exec-card p-5 sm:p-6 space-y-5">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Your media</h2>
+          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Your uploads</h2>
           <div className="flex items-center gap-3 w-full sm:w-auto">
             {assets.length > 0 && (
               <label className="relative flex-1 sm:flex-none sm:w-60">
-                <span className="sr-only">Search media</span>
+                <span className="sr-only">Search your uploads</span>
                 <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} />
                 <input
                   type="search"
                   value={librarySearch}
                   onChange={(e) => setLibrarySearch(e.target.value)}
-                  placeholder="Search media"
+                  placeholder="Search"
                   className="input-compact w-full h-10 rounded-[var(--radius-md)] border pl-8 pr-3 leading-none"
                   style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)', color: 'var(--text-primary)' }}
                 />
@@ -756,12 +756,12 @@ export default function MediaLibraryPage() {
         {loading ? (
           <SkeletonCardGrid count={10} />
         ) : libraryError ? (
-          <RetryPanel message="Your media library could not be loaded. Your files are safe." onRetry={() => { setLoading(true); void fetchMediaAssets(); }} label="Retry library" />
+          <RetryPanel message="Couldn’t load. Your files are safe." onRetry={() => { setLoading(true); void fetchMediaAssets(); }} label="Try again" />
         ) : assets.length === 0 ? (
           <EmptyState
             icon={<Upload className="h-6 w-6" />}
-            title="No media yet"
-            description="Files you upload appear here."
+            title="Nothing here yet"
+            description="Your uploads show up here."
           />
         ) : filteredAssets.length === 0 ? (
           <EmptyState

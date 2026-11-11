@@ -94,7 +94,7 @@ test('web: Drive entry points and claims are behind NEXT_PUBLIC_GOOGLE_DRIVE_ENA
   assert.doesNotMatch(media, /DrivePausedNotice|role="status"[^>]*>\s*<span>\{text\}/, 'no paused notice is rendered');
   assert.match(media, /localStorage\.removeItem\('amai_connected_google'\)/);
   assert.match(media, /<UploadDropzone/, 'direct upload stays on the page');
-  assert.match(web('app/dashboard/page.tsx'), /GOOGLE_DRIVE_ENABLED && bootstrap\?\.accounts\.googleDrive/);
+  assert.doesNotMatch(web('app/dashboard/page.tsx'), /Google Drive/, 'Home makes no Drive claim');
   assert.match(web('components/landing/Pricing.tsx'), /GOOGLE_DRIVE_ENABLED \? \["Google Drive folder sync"\] : \[\]/);
   assert.match(web('components/landing/faq-items.ts'), /GOOGLE_DRIVE_ENABLED\s*\?/);
   assert.match(web('components/onboarding/tourSteps.ts'), /GOOGLE_DRIVE_ENABLED\s*\?/);

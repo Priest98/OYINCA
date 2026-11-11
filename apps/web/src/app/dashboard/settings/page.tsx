@@ -16,7 +16,6 @@ import { useOnboarding } from '@/components/onboarding/OnboardingContext';
 import {
   User,
   Check,
-  Zap,
   LifeBuoy,
   RotateCcw,
   Brain,
@@ -26,7 +25,6 @@ import {
   X,
 } from 'lucide-react';
 
-type ApprovalMode = 'MANUAL' | 'AUTO';
 
 interface BusinessBrain {
   businessDescription: string | null;
@@ -169,11 +167,10 @@ function postLimitReachedMessage(billing: BillingSummary): string {
     : `You've reached your ${billing.usage.posts.limit}-post monthly limit. Your allowance resets at the start of your next billing period.`;
 }
 
-type SettingsTabId = 'publishing' | 'brain' | 'billing' | 'profile' | 'help';
+type SettingsTabId = 'brain' | 'billing' | 'profile' | 'help';
 const SETTINGS_TABS: { id: SettingsTabId; label: string; icon: React.ElementType }[] = [
-  { id: 'publishing', label: 'Publishing', icon: Zap },
-  { id: 'brain', label: 'Business Brain', icon: Brain },
-  { id: 'billing', label: 'Billing', icon: CreditCard },
+  { id: 'brain', label: 'Your business', icon: Brain },
+  { id: 'billing', label: 'Plan', icon: CreditCard },
   { id: 'profile', label: 'Profile', icon: User },
   { id: 'help', label: 'Help', icon: LifeBuoy },
 ];
@@ -183,7 +180,7 @@ const isSettingsTab = (value: string | null): value is SettingsTabId => !!value 
 export default function SettingsPage() {
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(isSettingsTab(tabParam) ? tabParam : 'publishing');
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(isSettingsTab(tabParam) ? tabParam : 'brain');
   // Links to ?tab=… (Kayo's actions, "Upgrade to Pro") arrive while this page
   // is already mounted, so follow the address, not just its first value.
   const [seenTabParam, setSeenTabParam] = useState(tabParam);
@@ -298,8 +295,7 @@ export default function SettingsPage() {
       setPortalLoading(false);
     }
   };
-  const [approvalMode, setApprovalModeState] = useState<ApprovalMode>('MANUAL');
-  const [globalPersona, setGlobalPersona] = useState<string>('Fashion Designer');
+  const [showMoreBrain, setShowMoreBrain] = useState(false);
   const [userEmail, setUserEmail] = useState('');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
@@ -336,14 +332,10 @@ export default function SettingsPage() {
       .catch(() => setDigestOn(null));
 
     Promise.all([
-      brandFetch<{ approvalMode: ApprovalMode; defaultTone: string }>('/engine/state'),
       brandFetch<BusinessBrain>('/business-brain'),
       brandFetch<MemoryEntry[]>('/business-brain/memory'),
     ])
-      .then(([cfg, brainData, memories]) => {
-        setApprovalModeState(cfg.approvalMode);
-        if (cfg.defaultTone) setGlobalPersona(cfg.defaultTone);
-
+      .then(([brainData, memories]) => {
         setBrain(brainData);
         setPersonalityText((brainData.brandPersonality || []).join(', '));
         setWritingSamplesText((brainData.writingSamples || []).join('\n\n'));
@@ -483,7 +475,7 @@ export default function SettingsPage() {
       <PageStatus
         className="page-shell space-y-6"
         title="Settings"
-        subtitle="Your brand knowledge, plan, profile and help."
+        subtitle="Your business, plan and profile."
         error={loadError ? 'Your settings couldn’t load. Your saved details are unchanged.' : null}
         onRetry={() => setRetrySettings((value) => value + 1)}
         retryLabel="Retry settings"
@@ -499,7 +491,7 @@ export default function SettingsPage() {
   // so it isn't duplicated here.
   return (
     <div className="page-shell space-y-6">
-      <SectionHeader title="Settings" subtitle="Your brand knowledge, plan, profile and help." />
+      <SectionHeader title="Settings" subtitle="Your business, plan and profile." />
 
       <AnimatePresence>
         {message && (
@@ -595,42 +587,13 @@ export default function SettingsPage() {
         })}
       </div>
 
-      {activeTab === 'publishing' && (
-        // Publishing mode, brand persona and posting schedule have one home:
-        // the Autopilot page. Two editable copies of the same settings (with
-        // different names and option lists) confused which one applied.
-        <div className="exec-card card-pad space-y-4">
-          <div>
-            <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Publishing</h3>
-            <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-              Approval mode, brand persona and posting schedule are set on the Autopilot page.
-            </p>
-          </div>
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="surface-tile p-4">
-              <dt className="text-caption" style={{ color: 'var(--text-muted)' }}>Approval</dt>
-              <dd className="text-body-sm font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>
-                {approvalMode === 'AUTO' ? 'Autopilot (TikTok posts still need your OK)' : 'You approve every post'}
-              </dd>
-            </div>
-            <div className="surface-tile p-4">
-              <dt className="text-caption" style={{ color: 'var(--text-muted)' }}>Brand persona</dt>
-              <dd className="text-body-sm font-semibold mt-1" style={{ color: 'var(--text-primary)' }}>{globalPersona || 'Not set'}</dd>
-            </div>
-          </dl>
-          <Link href="/dashboard/engine" className="btn-secondary touch-target inline-flex items-center gap-2 px-4 font-semibold">
-            Open Autopilot settings
-          </Link>
-        </div>
-      )}
-
       {activeTab === 'brain' && (
         <div className="space-y-6">
           <div className="exec-card card-pad space-y-5">
             <div>
-              <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Business Brain</h3>
+              <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Your business</h3>
               <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-                Tell Oyinca about your business once. Every caption uses it.
+                Tell Oyinca once. Every caption uses it.
               </p>
             </div>
 
@@ -716,6 +679,16 @@ export default function SettingsPage() {
                 </BrainField>
               </BrainSection>
 
+              {/* The two questions above are enough. Everything else is optional and stays folded until asked for. */}
+              <button
+                type="button"
+                aria-expanded={showMoreBrain}
+                onClick={() => setShowMoreBrain((v) => !v)}
+                className="btn-secondary touch-target px-4"
+              >
+                {showMoreBrain ? 'Show less' : 'Tell Oyinca more (optional)'}
+              </button>
+              <div hidden={!showMoreBrain} className="space-y-8">
               <BrainSection title="Your brand">
                 <BrainField id="bb-voice" label="Brand voice" optional helper="How should Oyinca sound when writing for you?">
                   <input
@@ -904,6 +877,7 @@ export default function SettingsPage() {
                   </ul>
                 )}
               </BrainSection>
+              </div>
             </div>
 
             {/* Content idea suggestions -- grounded in the Business Brain

@@ -6,24 +6,18 @@ import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { Logo, Monogram } from '@/components/logo';
 import {
   LayoutDashboard,
-  Zap,
-  Radio,
   Settings,
   LogOut,
   Menu,
   X,
   Sun,
   Moon,
-  Calendar as CalendarIcon,
   CalendarClock,
   CheckSquare,
-  CheckCircle2,
   BarChart3,
   Plus,
   Building2,
   Users,
-  Gem,
-  Lock,
   Layers,
   PanelLeftClose,
   PanelLeftOpen,
@@ -35,6 +29,7 @@ import { EngineEventsProvider } from '@/lib/EngineEventsContext';
 import { OnboardingProvider } from '@/components/onboarding/OnboardingContext';
 import NotificationsBell from '@/components/dashboard/NotificationsBell';
 import NotificationIsland from '@/components/dashboard/NotificationIsland';
+import SectionTabs, { type SectionTab } from '@/components/ui/SectionTabs';
 import ClientSwitcher from '@/components/dashboard/ClientSwitcher';
 import ProActivationModal from '@/components/dashboard/ProActivationModal';
 import { useTheme } from '@/lib/useTheme';
@@ -47,6 +42,8 @@ interface NavSubItem {
   label: string;
   href: string;
   icon: React.ElementType;
+  /** Other pages that belong to this menu item (they keep it highlighted). */
+  also?: string[];
 }
 
 interface NavSection {
@@ -54,10 +51,17 @@ interface NavSection {
   items: NavSubItem[];
 }
 
+// The menu follows the job in order: upload, review, see when it posts, see
+// how it did. Pages that overlap share one item and are linked by the tabs
+// in SECTION_TABS below, so nothing is removed, only grouped.
 const navSections: NavSection[] = [
   {
     items: [
       { label: 'Home', href: '/dashboard', icon: LayoutDashboard },
+      { label: 'Upload', href: '/dashboard/media', icon: Plus },
+      { label: 'Review', href: '/dashboard/approval-queue', icon: CheckSquare },
+      { label: 'Calendar', href: '/dashboard/calendar', icon: CalendarClock, also: ['/dashboard/scheduled'] },
+      { label: 'Results', href: '/dashboard/published', icon: BarChart3, also: ['/dashboard/analytics', '/dashboard/intelligence'] },
     ],
   },
   {
@@ -77,59 +81,35 @@ const navSections: NavSection[] = [
     ],
   },
   {
-    title: 'Your workflow',
     items: [
-      { label: 'Create', href: '/dashboard/media', icon: Plus },
-      { label: 'Approval queue', href: '/dashboard/approval-queue', icon: CheckSquare },
-      { label: 'Calendar', href: '/dashboard/calendar', icon: CalendarClock },
-      { label: 'Scheduled', href: '/dashboard/scheduled', icon: CalendarIcon },
-      { label: 'Published', href: '/dashboard/published', icon: CheckCircle2 },
-    ],
-  },
-  {
-    // Only TikTok is a live, user-facing connection for V1 -- the section
-    // is named after the one platform that's actually here rather than the
-    // generic "Integrations", which would otherwise read as if there were
-    // several to browse (see lib/featureFlags.ts; Instagram's entry point
-    // inside this page is hidden, not this whole section).
-    title: 'Manage',
-    items: [
-      { label: 'Accounts', href: '/dashboard/integrations', icon: Radio },
-      { label: 'Autopilot', href: '/dashboard/engine', icon: Zap },
-    ],
-  },
-  {
-    title: 'Workspace',
-    items: [
-      { label: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
-      // Pro/Agency only (analyticsLevel: 'advanced') -- shown to every plan
-      // per the "preview the magic" principle (Free should see the surface
-      // area of Oyinca, not have it hidden outright), with a lock badge
-      // rendered inline below for whichever plan doesn't have it yet. The
-      // page itself renders a real LockedFeature preview rather than 404ing.
-      { label: 'Intelligence', href: '/dashboard/intelligence', icon: Gem },
-      { label: 'Settings', href: '/dashboard/settings', icon: Settings },
+      { label: 'Settings', href: '/dashboard/settings', icon: Settings, also: ['/dashboard/integrations', '/dashboard/engine'] },
     ],
   },
 ];
 
-/** Nav items that render a small lock badge for plans without the matching entitlement -- keys are hrefs, values the plan-check to run against the fetched BillingSummary. */
-const LOCKED_NAV_HREFS = new Set(['/dashboard/intelligence']);
+/** Tabs shown above the pages that share a menu item. */
+const SECTION_TABS: { label: string; tabs: SectionTab[] }[] = [
+  { label: 'Calendar views', tabs: [{ label: 'Week', href: '/dashboard/calendar' }, { label: 'List', href: '/dashboard/scheduled' }] },
+  { label: 'Results', tabs: [{ label: 'Posts', href: '/dashboard/published' }, { label: 'Activity', href: '/dashboard/analytics' }, { label: 'What works', href: '/dashboard/intelligence' }] },
+  { label: 'Settings', tabs: [{ label: 'General', href: '/dashboard/settings' }, { label: 'TikTok', href: '/dashboard/integrations' }, { label: 'Autopilot', href: '/dashboard/engine' }] },
+];
 
-/** Browser tab titles for dashboard routes (client pages cannot export metadata). */
+const isNavActive = (item: NavSubItem, pathname: string) => pathname === item.href || (item.also?.includes(pathname) ?? false);
+
+/** Spotlight targets for the guided tour. TikTok now lives under Settings. */
 const NAV_TOUR_IDS: Record<string, string> = {
-  '/dashboard/integrations': 'nav-integrations',
+  '/dashboard/settings': 'nav-integrations',
   '/dashboard/media': 'nav-media',
   '/dashboard/approval-queue': 'nav-approval-queue',
-  '/dashboard/engine': 'nav-engine',
 };
 
-const mobileTabItems = [
+// Phone tab bar: the same five jobs. Settings is in the menu (top left).
+const mobileTabItems: NavSubItem[] = [
   { label: 'Home', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Autopilot', href: '/dashboard/engine', icon: Zap },
-  { label: 'Create', href: '/dashboard/media', icon: Plus },
-  { label: 'Queue', href: '/dashboard/approval-queue', icon: CheckSquare },
-  { label: 'Settings', href: '/dashboard/settings', icon: Settings },
+  { label: 'Review', href: '/dashboard/approval-queue', icon: CheckSquare },
+  { label: 'Upload', href: '/dashboard/media', icon: Plus },
+  { label: 'Calendar', href: '/dashboard/calendar', icon: CalendarClock, also: ['/dashboard/scheduled'] },
+  { label: 'Results', href: '/dashboard/published', icon: BarChart3, also: ['/dashboard/analytics', '/dashboard/intelligence'] },
 ];
 
 function DashboardShell({ children }: { children: React.ReactNode }) {
@@ -150,7 +130,6 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   // Drives the lock badge on the "Oyinca Intelligence" nav item (see
   // LOCKED_NAV_HREFS). Defaults to locked, same "hide until known" caution
   // as hasAgency above -- never briefly show an unlocked item to a Free user.
-  const [analyticsLocked, setAnalyticsLocked] = useState(true);
   const { isDark: isDarkMode, toggleTheme } = useTheme();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   // Gates rendering of the actual dashboard shell until the auth check has
@@ -197,8 +176,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     setHasAgency(b.entitlements.clientManagement === true);
     setHasCreator(b.entitlements.tier === 'CREATOR');
     setWorkspaceLabel(`${b.plan.charAt(0)}${b.plan.slice(1).toLowerCase()} workspace`);
-    setAnalyticsLocked(b.entitlements.analyticsLevel !== 'advanced');
   }, [bootstrap]);
+
+  const reviewCount = bootstrap?.stats.needsApprovalCount ?? 0;
+  const sectionTabs = SECTION_TABS.find((group) => group.tabs.some((tab) => tab.href === pathname));
 
   const visibleNavSections = navSections.filter((section) => {
     if (section.title === 'Agency') return hasAgency;
@@ -337,9 +318,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                         </p>
                       )}
                       {section.items.map((item) => {
-                        const isActive = pathname === item.href;
+                        const isActive = isNavActive(item, pathname);
                         const Icon = item.icon;
-                        const isLocked = LOCKED_NAV_HREFS.has(item.href) && analyticsLocked;
+                        const count = item.href === '/dashboard/approval-queue' ? reviewCount : 0;
                         return (
                           <Link
                             key={item.label}
@@ -359,7 +340,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                               <Icon className="h-4 w-4" style={{ color: isActive ? 'var(--accent-secondary)' : 'var(--text-muted)' }} />
                               <span>{item.label}</span>
                             </span>
-                            {isLocked && <Lock className="h-3 w-3" style={{ color: 'var(--text-muted)' }} />}
+                            {count > 0 && <span className="oy-nav-count" aria-label={`${count} to review`}>{count}</span>}
                           </Link>
                         );
                       })}
@@ -435,9 +416,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                       </p>
                     )}
                     {section.items.map((item) => {
-                      const isActive = pathname === item.href;
+                      const isActive = isNavActive(item, pathname);
                       const Icon = item.icon;
-                      const isLocked = LOCKED_NAV_HREFS.has(item.href) && analyticsLocked;
+                      const count = item.href === '/dashboard/approval-queue' ? reviewCount : 0;
                       return (
                         <Link
                           key={item.label}
@@ -468,7 +449,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                             <Icon className="h-4 w-4 flex-shrink-0" style={{ color: isActive ? 'var(--accent-secondary)' : 'var(--text-muted)' }} />
                             <span className={`truncate tracking-tight ${isSidebarCollapsed ? 'sr-only' : ''}`}>{item.label}</span>
                           </span>
-                          {isLocked && !isSidebarCollapsed && <Lock className="relative h-3 w-3 flex-shrink-0" style={{ color: 'var(--text-muted)' }} />}
+                          {count > 0 && !isSidebarCollapsed && <span className="oy-nav-count relative" aria-label={`${count} to review`}>{count}</span>}
                         </Link>
                       );
                     })}
@@ -501,6 +482,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             <PlanSelectionNotice dashboard />
             {/* each route settles in place (opacity + 6px); no exit wait, so navigation stays instant */}
             <motion.div key={pathname} initial={routeEnter.initial} animate={routeEnter.animate}>
+              {sectionTabs && <SectionTabs tabs={sectionTabs.tabs} label={sectionTabs.label} pathname={pathname} />}
               {children}
             </motion.div>
           </main>
@@ -525,7 +507,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         }}
       >
         {mobileTabItems.map((tab) => {
-          const isActive = pathname === tab.href;
+          const isActive = isNavActive(tab, pathname);
           const Icon = tab.icon;
           return (
             <Link

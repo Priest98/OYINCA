@@ -309,9 +309,9 @@ export default function ConnectedAccountsPage() {
   if (loading || loadError) {
     return (
       <PageStatus
-        title="Accounts"
-        subtitle="Connect your TikTok account to let Oyinca schedule and publish for you."
-        error={loadError ? 'Couldn’t check your accounts. Your connections are unchanged.' : null}
+        title="TikTok"
+        subtitle="Connect TikTok so Oyinca can post for you."
+        error={loadError ? 'Couldn’t load. Your connection is safe.' : null}
         onRetry={fetchAccounts}
         retryLabel="Retry connections"
       />
@@ -322,7 +322,7 @@ export default function ConnectedAccountsPage() {
     <div className="space-y-6 max-w-6xl mx-auto">
       {/* Header */}
       <SectionHeader
-        title="Accounts"
+        title="TikTok"
         subtitle={showInstagramCard ? 'Connect an account below.' : 'Connect your TikTok account to let Oyinca schedule and publish for you.'}
       />
 

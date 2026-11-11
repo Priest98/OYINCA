@@ -15,7 +15,7 @@ export const KAYO_ACTIONS = {
   reconnect_tiktok: { label: 'Reconnect TikTok', href: '/dashboard/integrations' },
   open_accounts: { label: 'Open Accounts', href: '/dashboard/integrations' },
   open_create: { label: 'Upload a video or photo', href: '/dashboard/media' },
-  open_approval_queue: { label: 'Open Approval queue', href: '/dashboard/approval-queue' },
+  open_approval_queue: { label: 'Open Review', href: '/dashboard/approval-queue' },
   open_failed_posts: { label: 'See posts that didn’t publish', href: '/dashboard/published' },
   open_scheduled: { label: 'Open Scheduled', href: '/dashboard/scheduled' },
   open_calendar: { label: 'Open Calendar', href: '/dashboard/calendar' },

@@ -674,6 +674,12 @@ input, select, textarea {
    their labels. */
 .oy-briefing { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0; overflow: hidden; }
 @media (min-width: 1024px) { .oy-briefing { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.oy-nav-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  background: var(--accent-warm-deep); color: var(--text-on-accent);
+}
 .oy-briefing-cell {
   display: flex; flex-direction: column; gap: 10px; min-height: 96px; padding: 18px 20px;
   color: var(--text-primary); text-decoration: none;
@@ -686,6 +692,11 @@ input, select, textarea {
   .oy-briefing-cell:nth-child(3) { border-left: 0; }
   .oy-briefing-cell:nth-child(n + 3) { border-top: 1px solid var(--card-border); }
 }
+.oy-briefing.oy-briefing-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.oy-briefing-3 .oy-briefing-cell:nth-child(n) { border-top: 0; }
+.oy-briefing-3 .oy-briefing-cell + .oy-briefing-cell { border-left: 1px solid var(--card-border); }
+.oy-briefing-label svg { flex-shrink: 0; }
+@media (max-width: 479px) { .oy-briefing-3 .oy-briefing-label svg { display: none; } }
 .oy-briefing-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 .oy-briefing-label svg { color: var(--text-muted); }
 .oy-briefing-value { font-size: clamp(26px, 3vw, 32px); font-weight: 700; line-height: 1; letter-spacing: -0.02em; }

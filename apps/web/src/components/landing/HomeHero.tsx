@@ -23,7 +23,7 @@ export default function HomeHero() {
         <div className="ls-hero-copy">
           <h1 id="hero-title">Your content. Handled.</h1>
           <p className="ls-hero-sub">
-            Plan, create, and manage your social media content with less repetitive work and more room to grow your business.
+            Upload your video. Oyinca writes the caption, picks the time and posts it to TikTok once you approve.
           </p>
           <div className="ls-hero-actions">
             <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Get started</Link>

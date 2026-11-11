@@ -153,8 +153,8 @@ export default function IntelligencePage() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
-        title="Oyinca Intelligence"
-        subtitle="What gets your videos more views, and what gets fewer, from everything you've posted."
+        title="What works"
+        subtitle="What gets your videos more views, and what gets fewer."
         badge={<Gem className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />}
       />
 

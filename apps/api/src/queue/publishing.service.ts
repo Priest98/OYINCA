@@ -797,7 +797,7 @@ export class PublishingService {
       await this.afterReturnedToApprovalQueue(target.postId, target.post.brandId);
       const event = await this.prisma.engineEvent.create({
         data: { brandId: target.post.brandId, type: EngineEventType.POST_EDITED, postId: target.postId,
-          message: 'This post was scheduled by Autopilot, which is now paused or off for it, so it moved to the Approval Queue instead of publishing.' },
+          message: 'This post was scheduled by Autopilot, which is now paused or off for it, so it moved to the Review page instead of publishing.' },
       }).catch(() => null);
       if (event) this.events.emit('engine.activity', event);
       return;

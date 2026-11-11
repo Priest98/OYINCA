@@ -52,8 +52,10 @@ test('no invented percentages or timers in the processing UI', () => {
 test('home shows placeholders, not "nothing to review" or "not connected", before data arrives', () => {
   const home = read('apps/web/src/app/dashboard/page.tsx');
   assert.match(home, /const firstLoad = bootstrapLoading && !bootstrap;/);
-  assert.match(home, /firstLoad \? \(\s*<SkeletonListRows count=\{3\} \/>\s*\) : pendingCount === 0/);
-  assert.match(home, /if \(firstLoad\) return <SkeletonListRows count=\{1\} \/>;\s*if \(tiktokAccounts\.length === 0\)/);
+  // The review list shows placeholders while loading and is hidden (not an empty claim) when there is nothing to review.
+  assert.match(home, /\{\(firstLoad \|\| pendingCount > 0\) && \(/);
+  assert.match(home, /firstLoad \? \(\s*<SkeletonListRows count=\{3\} \/>\s*\) : \(/);
+  assert.doesNotMatch(home, /Not connected|Nothing to review/);
   for (const page of ['approval-queue/page.tsx', 'calendar/page.tsx']) {
     assert.doesNotMatch(read(`apps/web/src/app/dashboard/${page}`), /animate-spin mr-2" \/> Loading…/, page);
   }

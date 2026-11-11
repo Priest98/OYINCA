@@ -14,7 +14,7 @@ const {chromium,expect}=require('@playwright/test');
  if(path.endsWith('/auth/onboarding')){writes.push({path,body:req.postDataJSON()});return reply({success:true})}
  return reply({message:'Controlled unavailable response'},503);
  });
- const page=await context.newPage();await page.goto('http://localhost:3000/dashboard',{timeout:90000});
+ const page=await context.newPage();await page.goto((process.env.BASE||'http://localhost:3000')+'/dashboard',{timeout:90000});
  const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible({timeout:30000});await dialog.getByRole('button',{name:/do this/}).click();
  await dialog.getByLabel('Business description').fill('We make durable bags.');await dialog.getByRole('button',{name:'Next',exact:true}).click();
  await expect(dialog.getByRole('alert')).toContainText('could not be saved');await expect(dialog.getByLabel('Business description')).toHaveValue('We make durable bags.');expect(writes.some(w=>w.path.endsWith('/auth/onboarding'))).toBe(false);
@@ -26,7 +26,7 @@ const {chromium,expect}=require('@playwright/test');
  await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeVisible();await expect(page.getByText('Oyinca Active',{exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Try again',exact:true}).click();await expect(page.getByRole('button',{name:'Try again',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
- onboarding=true;success=true;await page.reload();await expect(page.getByText('Upload a photo or video to begin.',{exact:true})).toBeVisible({timeout:30000});await expect(page.getByRole('link',{name:'Upload content',exact:true}).first()).toHaveAttribute('href','/dashboard/media');
+ onboarding=true;success=true;await page.reload();await expect(page.getByText('Upload a video to start.',{exact:true})).toBeVisible({timeout:30000});await expect(page.getByRole('link',{name:'Upload a video',exact:true}).first()).toHaveAttribute('href','/dashboard/media');
  for(const width of [1440,1280,1024,768,430,390,360]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false)}
  await page.screenshot({path:'tests/e2e/dashboard-360.png'});
  console.log('PASS onboarding failed save retains answers, retry persists only filled fields, completion ordering, focus containment, and dashboard unavailable/retry state');

@@ -421,10 +421,10 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
         </div>
 
         <p className="text-xs sm:text-sm font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
-          {touch ? "Choose photos or videos" : "Drag and drop videos or photos here"}
+          {touch ? "Choose photos or videos" : "Drop videos or photos here"}
         </p>
         <p className="text-[11px] sm:text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-          {touch ? "Up to 1 GB." : "Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 1 GB."}
+          {touch ? "Up to 1 GB." : "MP4, MOV, WebM, JPEG, PNG, WebP or GIF. Up to 1 GB."}
         </p>
 
         <div className="flex flex-wrap justify-center items-center gap-3">

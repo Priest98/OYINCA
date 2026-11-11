@@ -18,11 +18,11 @@ const BASE = process.env.BASE || 'http://localhost:3000';
   const page = await ctx.newPage(); const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(BASE + '/dashboard', { waitUntil: 'networkidle', timeout: 90000 });
-  // active pill sits on Home, then follows to Approval Queue
+  // active pill sits on Home, then follows to Review
   const pill = page.locator('aside [class*="absolute"][aria-hidden="true"]').first();
   await expect(pill).toBeVisible();
   const homeBox = await pill.boundingBox();
-  await page.locator('aside').getByRole('link', { name: 'Approval Queue' }).click();
+  await page.locator('aside').getByRole('link', { name: 'Review' }).click();
   await page.waitForURL('**/dashboard/approval-queue');
   await page.waitForTimeout(600);
   const qBox = await page.locator('aside [class*="absolute"][aria-hidden="true"]').first().boundingBox();

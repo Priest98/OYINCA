@@ -23,7 +23,7 @@ const BY_PAGE: [string, string[]][] = [
   ['/dashboard/scheduled', ['When will my post go out?', 'Where do I see it on TikTok?']],
   ['/dashboard/published', ['Why didn’t my post publish?', 'Where is my post on TikTok?']],
   ['/dashboard/calendar', ['How do I move a post?', 'Why didn’t my post publish?']],
-  ['/dashboard/engine', ['What’s the difference between Assistant mode and Autopilot?', 'How do I change my posting schedule?']],
+  ['/dashboard/engine', ['What changes if Oyinca posts for me?', 'How do I change my posting schedule?']],
   ['/dashboard/settings', ['How do I make captions sound like me?', 'What’s included in my plan?']],
   ['/dashboard/analytics', ['Why are my views not showing yet?', 'Which posts did best?']],
 ];

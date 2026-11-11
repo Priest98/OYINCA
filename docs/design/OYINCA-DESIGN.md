@@ -26,7 +26,7 @@ The mark is the Latch (`apps/web/src/components/logo.tsx`): an open cream ring o
 
 - Depth comes from layering, not from repeating one shadow everywhere. The landing page puts its sections on one sheet that rises over the hero. The product sits on the fixed sculpted wall.
 - Don't nest a card inside a card. For related values inside a panel (counts, health), use `.oy-strip`: one inset surface split by hairlines.
-- The overview has a single header holding the greeting, the status and the one next action. Today's briefing is one hairline-split surface (`.oy-briefing`) whose cells open their pages. The review list comes before secondary insight, and the publishing workflow sits at the end.
+- The overview has a single header holding the greeting, the status and the one next action. See "Simplicity pass" below for what Home shows.
 - Product pages share one content width (`max-w-6xl`); only the calendar is wider. Settings keeps its narrower reading measure.
 - No product text is set below 11px. Animated counts show the real value until they are seen, and screen readers always get the real value.
 
@@ -73,7 +73,7 @@ Tokens live in `app/globals.css` and are mirrored for Framer Motion in `lib/moti
 - Labels are sentence case. `text-overline` is a readable sentence-case group label, never tiny tracked capitals.
 - Platform enums are never shown raw: use `platformLabel()` (web) or `platformName()` (API messages) — "TikTok", not "TIKTOK".
 - Status must match the underlying state. A missing file is "No preview", not "Published"; a failed post is listed with its reason and a Retry action (`components/dashboard/FailedPosts.tsx`) on Home and Published.
-- One home per setting. Publishing mode, brand persona and posting schedule live on Autopilot; Settings shows a read-only summary that links there.
+- One home per setting. Who presses post, the kind of business and how often to post live on Autopilot, which is a tab of Settings.
 - A selected option in a choice group uses `.choice-active` (token-based), not per-control colour tints.
 - Hide controls that cannot complete their job (e.g. comment replies stay hidden while replies cannot be sent).
 
@@ -105,3 +105,13 @@ Apple-guideline pass (26 Oct 2026): the bottom bar shows tab names (11px minimum
 **App copy (26 Oct 2026): minimal.** Every line in /app does one job in as few words as it takes. Rules: a verb on every action ("Review", "Remove", "Keep"), and the result reuses it ("Approved", "Removed"); errors say what failed and what to do in one short line ("Couldn't load." with Retry, "Wrong email or password."); empty states are two to four words plus one action ("All clear", "New post"); no "your", "please" or "right now" unless the sentence needs it; numbers instead of sentences ("3 to review."); island titles fit the compact pill ("Writing caption", "Posting to TikTok", "Didn't publish").
 
 **Status island** (`components/mobile/StatusIsland.tsx`, `lib/island.ts`): a near-black pill at the top of every signed-in screen that shows what Oyinca is doing right now (uploading with a percentage ring, writing a caption, posting to TikTok) and how it ended (ready for review, posted, didn't publish, offline). Tap to expand it for one more line and an action. It reads live engine events itself; pages report local moments with `showIsland()`. One activity at a time: failures beat work in progress beat finished notes. It is hidden when nothing is happening, and on the Create screen for upload steps that screen already shows. On iOS it must not sit around the real Dynamic Island (Apple: "Don't add elements to your app that draw attention to the Dynamic Island").
+
+## Simplicity pass (11 Nov 2026)
+
+The test for every screen: could a first-time user tell what to do without being told?
+
+- **Menu: five jobs and Settings.** Home, Upload, Review, Calendar, Results, then Settings. Pages that overlap share one item and are linked by tabs the shell renders above the page (`SECTION_TABS` in `DashboardShell.tsx`, `components/ui/SectionTabs.tsx`): Calendar = Week + List; Results = Posts + Activity + What works; Settings = General + TikTok + Autopilot. Routes are unchanged, so old links still work. Creator and Agency sections still appear for those plans. The phone tab bar shows the same five jobs; Settings is in the menu.
+- **Review carries its count** in the menu (`.oy-nav-count`), so "what needs me" is visible from every page.
+- **Home is one column** (`max-w-3xl`) and shows only what needs the user: problems (connection, failed posts), the first-run checklist, the drafts to review, the next post, and three counts. Cards with nothing to say are not rendered: no empty "performance" or "recommends" placeholders, no TikTok card when the connection is healthy, no plan card for paid plans. The workflow diagram lives on Autopilot.
+- **Autopilot** opens with the on/off switch, then the live steps, "Who presses post?", the kind of business and how often to post. Counts, system checks and the activity list sit behind "Show details".
+- **Words.** Page names say the job (Upload, Review, Results, What works). Prefer "post", "approve", "OK" over "publish", "approval queue", "workflow", "persona", "mode". Never describe Oyinca as creating content: it works on videos the user already made. Errors are one line: what failed and what to do ("Couldn’t load. Your posts are safe.").

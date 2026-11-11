@@ -249,8 +249,8 @@ export default function CalendarPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
-        title="Publishing calendar"
-        subtitle="Your next seven days of posts. Drag a post to another day, or click it to edit."
+        title="Calendar"
+        subtitle="Drag a post to move it. Click it to edit."
         action={loadError ? undefined : (
           <Badge variant="success">
             <span className="flex items-center space-x-1">

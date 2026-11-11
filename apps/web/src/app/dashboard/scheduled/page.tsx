@@ -51,8 +51,8 @@ export default function ScheduledPostsPage() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
-        title="Scheduled posts"
-        subtitle="Approved posts, in the order they go out."
+        title="Scheduled"
+        subtitle="In the order they go out."
         action={error ? undefined : (
           <Badge variant="purple">
             <span className="flex items-center space-x-1">

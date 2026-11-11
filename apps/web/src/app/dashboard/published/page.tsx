@@ -1,5 +1,6 @@
 "use client";
 
+import { platformLabel } from '@/lib/platform';
 import React, { useState, useEffect, useCallback } from 'react';
 import SectionHeader from '@/components/ui/SectionHeader';
 import FailedPosts from '@/components/dashboard/FailedPosts';
@@ -69,8 +70,8 @@ export default function PublishedPostsPage() {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
-        title="Published posts"
-        subtitle="Every post Oyinca has published for you."
+        title="Results"
+        subtitle="Your published posts and how they did."
         action={error ? undefined : (
           <Badge variant="success">
             <span className="flex items-center space-x-1">
@@ -122,7 +123,7 @@ export default function PublishedPostsPage() {
                       <span className="text-body-sm font-bold" style={{ color: 'var(--text-primary)' }}>
                         {post.publishedAt ? new Date(post.publishedAt).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Just now'}
                       </span>
-                      <span className="text-caption font-mono uppercase" style={{ color: 'var(--text-muted)' }}>{platform}</span>
+                      <span className="text-caption" style={{ color: 'var(--text-muted)' }}>{platformLabel(platform)}</span>
                     </div>
                     <p className="text-body-sm mt-1 line-clamp-2" style={{ color: 'var(--text-secondary)' }}>{post.caption}</p>
                     {snapshot && (

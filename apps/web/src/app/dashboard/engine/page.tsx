@@ -68,6 +68,7 @@ export default function AmaiEnginePage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
   const [loadError, setLoadError] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [showAutoConfirm, setShowAutoConfirm] = useState(false);
   const [activity, setActivity] = useState<EngineEvent[]>([]);
   const [billing, setBilling] = useState<BillingSummary | null>(null);
@@ -204,11 +205,11 @@ export default function AmaiEnginePage() {
   if (loading || loadError || !config) {
     return (
       <PageStatus
-        title="Oyinca Autopilot"
-        subtitle="Control how Oyinca prepares, reviews and publishes your content."
-        error={!loading ? 'Autopilot status couldn’t load. Your settings are unchanged.' : null}
+        title="Autopilot"
+        subtitle="Choose how Oyinca posts for you."
+        error={!loading ? 'Couldn’t load. Your settings are safe.' : null}
         onRetry={() => void load()}
-        retryLabel="Retry status"
+        retryLabel="Try again"
       />
     );
   }
@@ -217,14 +218,13 @@ export default function AmaiEnginePage() {
 
   return (
     <div className="oy-engine-console space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
-      <SectionHeader title="Oyinca Autopilot" subtitle="Control how Oyinca prepares, reviews and publishes your content." />
+      <SectionHeader title="Autopilot" subtitle="Choose how Oyinca posts for you." />
 
       {/* Live pipeline + subsystem health. Placed directly under the
           heading because "is Oyinca working right now" is the first question
           this page exists to answer. */}
       {saving && <p className="text-body-sm" role="status">Saving…</p>}
       {!billing && <p role="status" className="text-sm">Your plan didn’t load. Reload the page before turning on Autopilot.</p>}
-      <ControlCenter />
 
       <AnimatePresence>
         {message && (
@@ -237,28 +237,18 @@ export default function AmaiEnginePage() {
         )}
       </AnimatePresence>
 
-      {/* ── Oyinca live workflow — the product's visual centerpiece ── */}
-      <div data-tour="tour-engine-activity">
-        <EngineWorkflowVisualization />
-      </div>
-
-      {/* ── Main Engine State Card ──
-          Kept intentionally compact: ControlCenter directly above this
-          already states "AutoPilot running/paused" plus what that means
-          for the approval queue, so a second full paragraph here was just
-          restating the same idea. This card's actual job is the one thing
-          ControlCenter can't do -- the toggle itself. */}
+      {/* On/off first: the one switch that decides whether anything happens. */}
       <div className="exec-card p-5 sm:p-6 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div
             className="h-10 w-10 rounded-[var(--radius-md)] flex items-center justify-center shrink-0"
-            style={{ backgroundColor: isActive ? 'rgba(0,230,118,0.12)' : 'rgba(255,255,255,0.06)' }}
+            style={{ backgroundColor: 'var(--surface-recessed)' }}
           >
-            {isActive ? <Zap className="h-5 w-5 text-[var(--accent-success)]" /> : <Pause className="h-5 w-5 text-slate-400" />}
+            {isActive ? <Zap className="h-5 w-5 text-[var(--accent-success)]" /> : <Pause className="h-5 w-5" style={{ color: 'var(--text-muted)' }} />}
           </div>
           <div>
-            <p className="text-caption">Workflow status</p>
-            <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>{isActive ? 'Active' : 'Paused'}</h2>
+            <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>{isActive ? 'Oyinca is on' : 'Oyinca is paused'}</h2>
+            <p className="text-caption">{isActive ? 'It prepares what you upload.' : 'Turn it on to prepare your uploads.'}</p>
           </div>
         </div>
 
@@ -269,14 +259,19 @@ export default function AmaiEnginePage() {
         />
       </div>
 
+      {/* What Oyinca is doing right now, as seven plain steps. */}
+      <div data-tour="tour-engine-activity">
+        <EngineWorkflowVisualization />
+      </div>
+
       {/* ── Oyinca Autopilot: exactly two modes, matching the real
           ApprovalMode enum (MANUAL | AUTO) -- no third "semi-auto" option
           is implied anywhere here. ── */}
       <div data-tour="tour-engine-mode" className="exec-card p-5 sm:p-6 space-y-4">
         <div>
-          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Publishing mode</h3>
+          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Who presses post?</h3>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-            Choose whether you review each post or Oyinca publishes on its own.
+            Pick one. You can change it any time.
           </p>
         </div>
 
@@ -291,11 +286,11 @@ export default function AmaiEnginePage() {
             style={{ backgroundColor: config?.approvalMode === 'MANUAL' ? undefined : 'var(--bg-surface-raised)', borderColor: config?.approvalMode === 'MANUAL' ? undefined : 'var(--card-border)' }}
           >
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-sm font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>Assistant mode</span>
+              <span className="text-sm font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>I approve each post</span>
               {config?.approvalMode === 'MANUAL' && <CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-success)' }} />}
             </div>
             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              Oyinca prepares each post. You approve it before it goes out.
+              Nothing goes out until you say yes.
             </p>
           </button>
 
@@ -309,7 +304,7 @@ export default function AmaiEnginePage() {
             style={{ backgroundColor: config?.approvalMode === 'AUTO' ? undefined : 'var(--bg-surface-raised)', borderColor: config?.approvalMode === 'AUTO' ? undefined : 'var(--card-border)' }}
           >
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-sm font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>Autopilot</span>
+              <span className="text-sm font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>Oyinca posts for me</span>
               {autopilotLocked ? (
                 <span
                   className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider"
@@ -324,17 +319,16 @@ export default function AmaiEnginePage() {
             </div>
             <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               {autopilotLocked
-                ? 'Oyinca schedules and publishes for you. Available on Pro.'
-                : 'Oyinca schedules and publishes on your rules. TikTok posts still wait for your OK.'}
+                ? 'Oyinca picks the time and posts. On Pro.'
+                : 'Oyinca picks the time and posts. TikTok still asks for your OK.'}
             </p>
           </button>
         </div>
 
         {autopilotLocked && (
           <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
-            Your Free plan uses Assistant mode.{' '}
             <Link href="/dashboard/settings?tab=billing" className="underline font-semibold">Upgrade to Pro</Link>{' '}
-            to let Oyinca publish automatically.
+            to let Oyinca post for you.
           </p>
         )}
       </div>
@@ -342,9 +336,9 @@ export default function AmaiEnginePage() {
       {/* ── Persona / Tone ── */}
       <div className="exec-card p-5 sm:p-6 space-y-4">
         <div>
-          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Brand persona</h3>
+          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Your kind of business</h3>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-            Sets the tone, words and hashtags in your captions.
+            Captions are written to fit it.
           </p>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -370,9 +364,9 @@ export default function AmaiEnginePage() {
         <div className="flex items-center space-x-2">
           <CalendarClock className="h-4 w-4 text-blue-400" />
           <div>
-            <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Posting schedule</h3>
+            <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>How often to post</h3>
             <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-              How many posts go out each day, and when. Oyinca fills the calendar as you upload.
+              Oyinca fills your calendar as you upload.
             </p>
           </div>
         </div>
@@ -395,12 +389,11 @@ export default function AmaiEnginePage() {
               );
             })}
           </div>
-          <p className="text-[11px] mt-1.5" style={{ color: 'var(--text-muted)' }}>Up to 5 posts a day.</p>
         </div>
 
         {/* Start scheduling from */}
         <div>
-          <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Start scheduling from</label>
+          <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Start from</label>
           <div className="grid grid-cols-3 gap-2 mt-2">
             {(['TODAY', 'TOMORROW', 'CUSTOM'] as ScheduleStartOption[]).map((opt) => {
               const active = config?.scheduleStartFrom === opt;
@@ -449,7 +442,7 @@ export default function AmaiEnginePage() {
             schedulingPlatform is already INSTAGRAM or BOTH from before this
             flag existed keeps working exactly as configured; this only
             controls what a user can newly pick. */}
-        <div>
+        <div hidden={!INSTAGRAM_ENABLED}>
           <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Platforms</label>
           {INSTAGRAM_ENABLED ? (
             <>
@@ -472,23 +465,32 @@ export default function AmaiEnginePage() {
                 “Both” alternates between Instagram and TikTok posting times.
               </p>
             </>
-          ) : (
-            <div className="mt-2 py-2.5 px-3 rounded-xl border text-xs font-semibold" style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}>
-              TikTok
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
+
+      {/* Counts, system checks and the activity list: there when wanted, out of the way otherwise. */}
+      <button
+        type="button"
+        aria-expanded={showDetails}
+        onClick={() => setShowDetails((v) => !v)}
+        className="btn-secondary touch-target px-4"
+      >
+        {showDetails ? 'Hide details' : 'Show details'}
+      </button>
+      {showDetails && (
+        <>
+      <ControlCenter />
 
       {/* ── Activity history ── */}
       <div className="exec-card p-5 sm:p-6 space-y-3">
         <div className="flex items-center space-x-2">
           <Activity className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />
-          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>Recent activity</h3>
+          <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>What happened</h3>
         </div>
         {activity.length === 0 ? (
           <p className="text-body-sm py-4 text-center" style={{ color: 'var(--text-secondary)' }}>
-            Nothing yet. Upload a video or photo to start.
+            Nothing yet.
           </p>
         ) : (
           <ul className="space-y-1 max-h-80 overflow-y-auto">
@@ -510,7 +512,7 @@ export default function AmaiEnginePage() {
                     <span>{e.message || e.type}</span>
                   </span>
                   <span className="shrink-0 text-caption font-mono" style={{ color: 'var(--text-muted)' }}>
-                    {new Date(e.createdAt).toLocaleTimeString()}
+                    {new Date(e.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                   </span>
                 </li>
               );
@@ -519,13 +521,16 @@ export default function AmaiEnginePage() {
         )}
       </div>
 
-      <Modal open={showAutoConfirm} onClose={() => { if (!saving) setShowAutoConfirm(false); }} title="Turn on Autopilot?">
-        <p className="text-body-sm mb-4">New posts publish on your schedule without review. TikTok posts still wait for your OK. You can switch back to Assistant mode any time.</p>
-        <p className="text-sm mb-4">Schedule: {config.postsPerDay} posts per day · {config.timeZone} · {config.schedulingPlatform}</p>
+        </>
+      )}
+
+      <Modal open={showAutoConfirm} onClose={() => { if (!saving) setShowAutoConfirm(false); }} title="Let Oyinca post for you?">
+        <p className="text-body-sm mb-4">New posts publish on your schedule without review. TikTok posts still wait for your OK. You can switch back any time.</p>
+        <p className="text-sm mb-4">{config.postsPerDay} {config.postsPerDay === 1 ? 'post' : 'posts'} a day · {config.timeZone.replace(/_/g, ' ')}</p>
         {message && <p role="status" className="text-sm mb-4">{message}</p>}
         <div className="flex flex-wrap justify-end gap-3">
           <button disabled={saving} onClick={() => setShowAutoConfirm(false)} className="btn-secondary touch-target px-4">Cancel</button>
-          <button disabled={saving} aria-busy={saving} onClick={() => applyApprovalMode('AUTO')} className="btn-primary-gradient touch-target px-4">{saving ? 'Saving…' : 'Turn on Autopilot'}</button>
+          <button disabled={saving} aria-busy={saving} onClick={() => applyApprovalMode('AUTO')} className="btn-primary-gradient touch-target px-4">{saving ? 'Saving…' : 'Yes, post for me'}</button>
         </div>
       </Modal>
     </div>

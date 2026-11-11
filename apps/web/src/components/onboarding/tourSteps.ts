@@ -56,7 +56,7 @@ export const TOUR_STEPS: TourStep[] = [
     route: '/dashboard/engine',
     target: 'tour-engine-mode',
     title: 'Choose how much to review',
-    body: 'In Assistant mode you approve every post. On Autopilot, Oyinca schedules and publishes for you, and TikTok posts still wait for your OK. Start with Assistant mode.',
+    body: 'Approve each post yourself, or let Oyinca post for you. TikTok always asks for your OK. Start by approving each one.',
   },
   {
     step: 7,

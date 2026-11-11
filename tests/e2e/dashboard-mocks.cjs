@@ -51,6 +51,7 @@ function responseFor(url, method) {
   if (p.endsWith('/engine/control-center')) return { state: 'ACTIVE', approvalMode: 'MANUAL', pipeline: { prepared: 1, scheduled: 1, awaitingApproval: 2, failed: 1, publishedLast24h: 1 }, nextScheduledAt: iso(6), connections: [account], health: { ai: { status: 'ok', detail: null }, connections: { status: 'ok', detail: null }, publishing: { status: 'ok', detail: null }, scheduler: { status: 'ok', detail: null } } };
   if (p.endsWith('/engine/calendar-insights')) return { windowDays: 30, totalScheduled: 3, categoryCounts: {}, pillarCounts: {}, uncoveredPillars: [], backToBackRepeats: [] };
   if (p.endsWith('/posts/content-intelligence')) return { hasEnoughData: false, measuredCount: 3, minRequired: 5 };
+  if (p.endsWith('/insights/history')) return { locked: false, videoCount: 0, sync: { connectedAccounts: 0 } };
   if (p.endsWith('/posts/performance-summary')) return { hasData: false };
   if (p.endsWith('/posts/stats')) return stats;
   if (p.endsWith('/posts')) { const s = u.searchParams.get('status'); return s ? posts.filter((x) => x.status === s) : posts; }
@@ -60,6 +61,7 @@ function responseFor(url, method) {
   if (p.endsWith('/oauth/accounts')) return { socialAccounts: [account], googleDrive: null };
   if (p.includes('/creator-info')) return { creator_nickname: 'Studio Amara', creator_avatar_url: null, privacy_level_options: ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'SELF_ONLY'], comment_disabled: false, duet_disabled: false, stitch_disabled: false, max_video_post_duration_sec: 600 };
   if (p.includes('/notifications')) return [];
+  if (p.endsWith('/business-brain/memory')) return [];
   if (p.includes('/business-brain')) return {};
   return {};
 }

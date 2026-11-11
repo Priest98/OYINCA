@@ -1,57 +1,42 @@
 "use client";
-import Link from 'next/link';
 import React, { useState, useEffect, useCallback } from 'react';
 import PageStatus from '@/components/ui/PageStatus';
 import { brandFetch } from '@/lib/api';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { useEngineEvents, EngineEvent } from '@/lib/useEngineEvents';
-import StatCard from '@/components/ui/StatCard';
 import EmptyState from '@/components/ui/EmptyState';
-import { SkeletonListRows } from '@/components/ui/Skeleton';
 import { Reveal } from '@/components/ui/Reveal';
-import { CheckCircle2, XCircle, CalendarClock, Clock, Activity } from 'lucide-react';
+import { Activity } from 'lucide-react';
 
 const EVENT_LABEL: Record<string, string> = {
-  MEDIA_UPLOADED: 'Media uploaded',
-  ANALYSIS_STARTED: 'Analysing content',
-  CAPTION_GENERATED: 'Caption generated',
-  HASHTAGS_GENERATED: 'Hashtags generated',
-  BEST_TIME_DETERMINED: 'Best time determined',
+  MEDIA_UPLOADED: 'Uploaded',
+  ANALYSIS_STARTED: 'Looking at it',
+  CAPTION_GENERATED: 'Caption written',
+  HASHTAGS_GENERATED: 'Hashtags added',
+  BEST_TIME_DETERMINED: 'Time picked',
   APPROVAL_QUEUED: 'Sent for review',
-  AUTO_SCHEDULED: 'Auto-scheduled',
-  POST_APPROVED: 'Post approved',
-  POST_REJECTED: 'Post rejected',
-  POST_EDITED: 'Post edited',
+  AUTO_SCHEDULED: 'Scheduled',
+  POST_APPROVED: 'Approved',
+  POST_REJECTED: 'Rejected',
+  POST_EDITED: 'Edited',
   PUBLISH_SUCCEEDED: 'Published',
-  PUBLISH_FAILED: 'Publish failed',
-  ACCOUNT_CONNECTED: 'Account connected',
-  ACCOUNT_DISCONNECTED: 'Account disconnected',
-  ENGINE_STATE_CHANGED: 'Engine state changed',
-  APPROVAL_MODE_CHANGED: 'Approval mode changed',
+  PUBLISH_FAILED: 'Didn’t publish',
+  ACCOUNT_CONNECTED: 'TikTok connected',
+  ACCOUNT_DISCONNECTED: 'TikTok disconnected',
+  ENGINE_STATE_CHANGED: 'Oyinca turned on or off',
+  APPROVAL_MODE_CHANGED: 'Posting choice changed',
 };
 
 export default function AnalyticsPage() {
-  const [counts, setCounts] = useState({ pending: 0, scheduled: 0, published: 0, failed: 0 });
   const [logs, setLogs] = useState<EngineEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activityLoading, setActivityLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError(false);
     setLoading(true);
-
-    // Activity is useful context, but it should never delay the headline
-    // publishing metrics or the next-action recommendation.
-    setActivityLoading(true);
-    void brandFetch<EngineEvent[]>('/engine/activity')
-      .then(setLogs)
-      .catch(() => {})
-      .finally(() => setActivityLoading(false));
-
     try {
-      const stats = await brandFetch<{needsApprovalCount:number; scheduledCount:number; publishedCount:number; failedCount:number}>('/posts/stats');
-      setCounts({ pending: stats.needsApprovalCount, scheduled: stats.scheduledCount, published: stats.publishedCount, failed: stats.failedCount });
+      setLogs(await brandFetch<EngineEvent[]>('/engine/activity'));
     } catch {
       setLoadError(true);
     } finally {
@@ -62,15 +47,14 @@ export default function AnalyticsPage() {
   useEffect(() => { load(); }, [load]);
   useEngineEvents((event) => {
     setLogs((prev) => [event, ...prev.filter((entry) => entry.id !== event.id)].slice(0, 50));
-    if (['POST_APPROVED', 'POST_REJECTED', 'APPROVAL_QUEUED', 'AUTO_SCHEDULED', 'PUBLISH_SUCCEEDED', 'PUBLISH_FAILED'].includes(event.type)) void load();
   });
 
   if (loading || loadError) {
     return (
       <PageStatus
-        title="Analytics"
-        subtitle="What’s published, what’s waiting and what needs you."
-        error={loadError ? 'Analytics couldn’t load.' : null}
+        title="Activity"
+        subtitle="Everything Oyinca has done for you."
+        error={loadError ? 'Couldn’t load.' : null}
         onRetry={() => { setLoading(true); void load(); }}
         retryLabel="Retry analytics"
       />
@@ -79,37 +63,14 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-24 sm:pb-12">
-      <SectionHeader title="Analytics" subtitle="What’s published, what’s waiting and what needs you." />
-
-      <section className="border-y py-5 space-y-3" style={{ borderColor: 'var(--card-border)' }}>
-        <h2 className="text-h3">{counts.failed > 1 ? 'Some posts need attention' : counts.failed === 1 ? 'A post needs attention' : counts.pending > 0 ? 'Drafts are ready' : counts.scheduled > 0 ? 'Posts are scheduled' : 'Nothing posted yet'}</h2>
-        <p className="text-body-sm">{counts.failed > 0 ? `${counts.failed} ${counts.failed === 1 ? 'post' : 'posts'} failed. Check why before you retry.` : counts.pending > 0 ? `${counts.pending} ${counts.pending === 1 ? 'post is' : 'posts are'} waiting for approval.` : counts.scheduled > 0 ? `${counts.scheduled} ${counts.scheduled === 1 ? 'post is' : 'posts are'} scheduled.` : 'Upload a video or photo to start.'}</p>
-        <Link className="touch-target inline-flex underline font-semibold" href={counts.failed > 0 ? '/dashboard/calendar' : counts.pending > 0 ? '/dashboard/approval-queue' : counts.scheduled > 0 ? '/dashboard/calendar' : '/dashboard/media'}>{counts.failed > 0 ? 'Review calendar' : counts.pending > 0 ? 'Review posts' : counts.scheduled > 0 ? 'View calendar' : 'Upload content'}</Link>
-      </section>
-
-      <section aria-labelledby="publishing-summary-title" className="space-y-3">
-        <h2 id="publishing-summary-title" className="text-h3">Publishing summary</h2>
-        <Reveal className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <StatCard icon={<Clock className="h-4 w-4" style={{ color: 'var(--accent-warning)' }} />} label="Awaiting approval" value={String(counts.pending)} />
-          <StatCard icon={<CalendarClock className="h-4 w-4" style={{ color: 'var(--accent-secondary)' }} />} label="Scheduled" value={String(counts.scheduled)} />
-          <StatCard icon={<CheckCircle2 className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />} label="Published" value={String(counts.published)} />
-          <StatCard icon={<XCircle className="h-4 w-4" style={{ color: 'var(--accent-error)' }} />} label="Failed" value={String(counts.failed)} helperText={counts.failed > 0 ? 'Needs attention' : undefined} />
-        </Reveal>
-      </section>
+      <SectionHeader title="Activity" subtitle="Everything Oyinca has done for you." />
 
       <Reveal delay={0.1} className="exec-card overflow-hidden">
-        <div className="p-5 border-b flex items-center space-x-2" style={{ borderColor: 'var(--card-border)' }}>
-          <Activity className="h-4 w-4" style={{ color: 'var(--accent-success)' }} />
-          <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>Activity log</h2>
-        </div>
-
-        {activityLoading ? (
-          <div className="p-5"><SkeletonListRows count={4} /></div>
-        ) : logs.length === 0 ? (
+        {logs.length === 0 ? (
           <EmptyState
             icon={<Activity className="h-6 w-6" />}
             title="No activity yet"
-            description="Upload a video or photo and its progress shows here."
+            description="Upload a video and its progress shows here."
           />
         ) : (
           <>
@@ -128,15 +89,15 @@ export default function AnalyticsPage() {
               <table className="w-full text-sm text-left">
               <thead className="text-overline sticky top-0" style={{ backgroundColor: 'var(--bg-surface-sunken)', color: 'var(--text-muted)' }}>
                 <tr>
-                  <th scope="col" className="px-6 py-3 font-medium">Time</th>
-                  <th scope="col" className="px-6 py-3 font-medium">Event</th>
+                  <th scope="col" className="px-6 py-3 font-medium">When</th>
+                  <th scope="col" className="px-6 py-3 font-medium">What</th>
                   <th scope="col" className="px-6 py-3 font-medium">Details</th>
                 </tr>
               </thead>
               <tbody>
                 {logs.map((log) => (
                   <tr key={log.id} className="border-t" style={{ borderColor: 'var(--card-border)' }}>
-                    <td className="px-6 py-3 text-caption font-mono whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{new Date(log.createdAt).toLocaleString()}</td>
+                    <td className="px-6 py-3 text-caption font-mono whitespace-nowrap" style={{ color: 'var(--text-muted)' }}>{new Date(log.createdAt).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</td>
                     <td className="px-6 py-3 text-body-sm font-semibold whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{EVENT_LABEL[log.type] || log.type}</td>
                     <td className="px-6 py-3 text-body-sm" style={{ color: 'var(--text-secondary)' }}>{log.message}</td>
                   </tr>

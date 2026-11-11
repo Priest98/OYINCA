@@ -15,7 +15,7 @@ export const FAQ_ITEMS: { q: string; a: string }[] = [
   },
   {
     q: "Do I approve posts before they go live?",
-    a: "Yes. Every post waits in your approval queue until you approve it. You can edit the caption, choose who can view it and turn comments, duets and stitches on or off first.",
+    a: "Yes. Every post waits until you approve it. You can edit the caption, choose who can view it and turn comments, duets and stitches on or off first.",
   },
   {
     q: "Can Oyinca post without asking me?",

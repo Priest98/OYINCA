@@ -62,18 +62,19 @@ test('expiry wording uses time remaining, never "Expires today"', () => {
   assert.doesNotMatch(read('apps/web/src/app/dashboard/integrations/page.tsx'), /Token renewal due/);
 });
 
-test('dashboard: status badges removed, collapsible workflow, Manage beside TikTok', () => {
+test('dashboard: status badges removed, Home stays short, workflow lives on Autopilot', () => {
   const page = read('apps/web/src/app/dashboard/page.tsx');
   assert.doesNotMatch(page, /Oyinca Active|Manual Approval|Auto Approval/);
-  assert.match(page, /<CollapsibleSection title="Publishing workflow">/);
-  assert.doesNotMatch(page, /Manage →/);
-  assert.equal((page.match(/>\s*Manage\s*</g) || []).length + (page.match(/\n\s*Manage\n/g) || []).length >= 1, true);
+  // Home answers "what needs me": no workflow diagram, account card or plan card for paid users.
+  assert.doesNotMatch(page, /EngineWorkflowVisualization|Publishing workflow|Manage →/);
+  assert.match(page, /billing\.plan === 'FREE'/);
+  assert.match(read('apps/web/src/app/dashboard/engine/page.tsx'), /<EngineWorkflowVisualization \/>/);
   const collapsible = read('apps/web/src/components/ui/CollapsibleSection.tsx');
   assert.match(collapsible, /aria-expanded=\{open\}/);
   assert.match(collapsible, /aria-controls=\{bodyId\}/);
   assert.match(collapsible, /ChevronDown/);
   assert.match(collapsible, /motion-reduce:transition-none/);
-  assert.match(page, /ChevronRight/, 'Manage uses a different chevron than the workflow');
+  assert.match(page, /ChevronRight/);
 });
 
 test('Share label, compact search, conventional toggle, concise analytics, mobile settings nav', () => {
@@ -83,7 +84,7 @@ test('Share label, compact search, conventional toggle, concise analytics, mobil
   assert.match(queue, /onClick=\{\(\) => handlePublishNow\(post\.id\)\}/, 'Share still runs the publish flow');
 
   const media = read('apps/web/src/app/dashboard/media/page.tsx');
-  assert.match(media, /placeholder="Search media"/);
+  assert.match(media, /placeholder="Search"/);
   assert.match(media, /input-compact w-full h-10/);
   assert.match(read('apps/web/src/app/globals.css'), /input\.input-compact \{ font-size: 14px !important; \}/);
 

@@ -24,54 +24,54 @@ export const KAYO_KNOWLEDGE: KnowledgeSection[] = [
     id: 'overview',
     title: 'What Oyinca does',
     keywords: [],
-    body: `Oyinca is an AI social media manager for TikTok. The user uploads a video or photo; Oyinca looks at it, writes a caption and hashtags, suggests a posting time and puts a draft in the Approval queue. The user reviews and approves it; then it is scheduled and sent to TikTok. Nothing goes to TikTok without the user's approval.
-Menu pages: Home, Create (upload), Approval queue, Calendar, Scheduled, Published, Accounts (connections), Autopilot, Analytics, Intelligence, Settings. Settings has tabs: Publishing, Business Brain, Billing, Profile, Help.`,
+    body: `Oyinca is an AI social media manager for TikTok. The user uploads a video or photo; Oyinca looks at it, writes a caption and hashtags, suggests a posting time and puts a draft on the Review page. The user reviews and approves it; then it is scheduled and sent to TikTok. Nothing goes to TikTok without the user's approval.
+Menu pages: Home, Upload, Review, Calendar, Results, Settings. Review holds the drafts waiting for approval. Calendar has tabs Week and List (scheduled posts). Results has tabs Posts, Activity and What works. Settings has tabs General, TikTok and Autopilot; General holds Your business, Plan, Profile and Help.`,
   },
   {
     id: 'account',
     title: 'Sign-up, sign-in and passwords',
     keywords: ['sign in', 'signin', 'login', 'log in', 'password', 'verify', 'verification', 'email', 'locked', 'reset', 'sign up', 'signup', 'account', 'delete account'],
-    body: `Sign-up is with email and password or with TikTok. Email sign-ups must click the verification link before they can sign in; the verification page can resend it (there is a short wait between resends). Forgot password: the sign-in page has "Forgot password?", which emails a reset link; links expire and work once. Signing in with TikTok proves identity only; it does not let Oyinca post. Posting needs the separate Connect TikTok step on the Accounts page.
+    body: `Sign-up is with email and password or with TikTok. Email sign-ups must click the verification link before they can sign in; the verification page can resend it (there is a short wait between resends). Forgot password: the sign-in page has "Forgot password?", which emails a reset link; links expire and work once. Signing in with TikTok proves identity only; it does not let Oyinca post. Posting needs the separate Connect TikTok step in Settings, TikTok tab.
 Deleting the account and downloading data are in Settings > Profile. A paid plan must be cancelled first.`,
   },
   {
     id: 'connect',
     title: 'Connecting TikTok',
     keywords: ['connect', 'connection', 'reconnect', 'tiktok', 'disconnect', 'permission', 'expired', 'token', 'accounts', 'authorize', 'authorise', 'login with tiktok'],
-    body: `Connect TikTok from the Accounts page ("Connect TikTok"). TikTok opens, the user allows access, and TikTok sends them back to Oyinca. If they deny access or close TikTok, nothing is connected and they can try again.
-Oyinca renews short-lived TikTok access on its own. A connection only needs the user when the status snapshot says it needs reconnecting (or is expiring soon); then they use "Reconnect" on the Accounts page. Reconnecting does not delete posts or settings. Disconnecting stops publishing to that account; drafts stay.
+    body: `Connect TikTok from Settings, TikTok tab ("Connect TikTok"). TikTok opens, the user allows access, and TikTok sends them back to Oyinca. If they deny access or close TikTok, nothing is connected and they can try again.
+Oyinca renews short-lived TikTok access on its own. A connection only needs the user when the status snapshot says it needs reconnecting (or is expiring soon); then they use "Reconnect" in Settings, TikTok tab. Reconnecting does not delete posts or settings. Disconnecting stops publishing to that account; drafts stay.
 A connection started in one browser must be finished in the same browser.`,
   },
   {
     id: 'upload',
     title: 'Uploading media',
     keywords: ['upload', 'file', 'video', 'photo', 'image', 'size', 'large', 'format', 'mp4', 'mov', 'storage', 'carousel', 'stuck', 'processing', 'create'],
-    body: `Upload on the Create page (drag and drop or "Choose files"). Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 1 GB. For videos over 64 MB, Oyinca first makes a small low-quality copy just for the AI to watch (a few minutes for a big file), then writes the caption from it; if that copy cannot be made, the caption comes from the file name and your brand details. Storage space depends on the plan (see the status snapshot); deleting media frees space.
-After upload Oyinca analyses the file, writes the caption and hashtags and picks a time. The Create page shows each step as it happens. If caption writing fails, the file is kept and Oyinca retries on its own; the user can also press "Retry caption" without uploading again.
+    body: `Upload on the Upload page (drag and drop or "Choose files"). Photos: JPEG, PNG, WebP, GIF. Videos: MP4, MOV, WebM up to 1 GB. For videos over 64 MB, Oyinca first makes a small low-quality copy just for the AI to watch (a few minutes for a big file), then writes the caption from it; if that copy cannot be made, the caption comes from the file name and your brand details. Storage space depends on the plan (see the status snapshot); deleting media frees space.
+After upload Oyinca analyses the file, writes the caption and hashtags and picks a time. The Upload page shows each step as it happens. If caption writing fails, the file is kept and Oyinca retries on its own; the user can also press "Retry caption" without uploading again.
 A carousel combines 2 to 5 photos into one post. TikTok does not allow mixing photos and videos in one post, or more than one video per post.`,
   },
   {
     id: 'review',
     title: 'Reviewing and approving drafts',
     keywords: ['approve', 'approval', 'draft', 'review', 'caption', 'hashtag', 'edit', 'reject', 'queue', 'privacy', 'who can view', 'comment', 'duet', 'stitch', 'branded', 'disclosure'],
-    body: `Drafts wait in the Approval queue. Each draft has "Approve", which schedules it at the suggested time, and "Reject", which removes it. To change it first, press "Edit": change the caption, hashtags, date or time, then press "Schedule" to post at that time or "Share" to send it to TikTok straight away; "Save changes" keeps the edit without approving. For TikTok the user also chooses who can view the post and which interactions to allow (TikTok decides which options exist for their account), and declares promotional content if it applies.
+    body: `Drafts wait on the Review page. Each draft has "Approve", which schedules it at the suggested time, and "Reject", which removes it. To change it first, press "Edit": change the caption, hashtags, date or time, then press "Schedule" to post at that time or "Share" to send it to TikTok straight away; "Save changes" keeps the edit without approving. For TikTok the user also chooses who can view the post and which interactions to allow (TikTok decides which options exist for their account), and declares promotional content if it applies.
 Before a post leaves the queue, Oyinca checks it has a caption, media and a working TikTok connection; if not, it explains what is missing and the post stays in the queue.`,
   },
   {
     id: 'publish',
     title: 'Scheduling and publishing to TikTok',
     keywords: ['publish', 'posted', 'post', 'schedule', 'scheduled', 'live', 'move', 'reschedule', 'calendar', 'change time', 'another day', 'inbox', 'notification', 'only me', 'private', 'public', 'visible', 'direct', 'failed', 'fail', 'error', 'retry', 'not showing', 'missing'],
-    body: `Approved posts go to Scheduled and are sent at their time. How TikTok receives them depends on the account's capabilities in the status snapshot:
+    body: `Approved posts go to the Calendar and are sent at their time. How TikTok receives them depends on the account's capabilities in the status snapshot:
 - Inbox upload: Oyinca sends the video to the user's TikTok inbox; the post is not live until they open the TikTok notification and finish posting there. "Sent to TikTok" is not the same as posted.
 - Direct Post: Oyinca posts it for them, with the visibility the user picks on the post (Everyone, Followers, Friends or Only me). If the snapshot says direct_private, TikTok has not finished reviewing Oyinca yet and posts can only be "Only me"; direct_public means every option is available.
 To move a post: on the Calendar, on a computer, drag a scheduled post or draft to another day (it keeps its time). Clicking or tapping a post edits its caption, hashtags or time; changing the day needs the drag, so on a phone it can't be done yet.
-If publishing fails, the post appears under "didn't publish" on Home and Published with the reason, and Retry or Delete. Some errors are temporary and Oyinca retries on its own. Before retrying a post the user should check TikTok in case it went live anyway; retrying blindly can create a duplicate.`,
+If publishing fails, the post appears under "didn't publish" on Home and Results with the reason, and Retry or Delete. Some errors are temporary and Oyinca retries on its own. Before retrying a post the user should check TikTok in case it went live anyway; retrying blindly can create a duplicate.`,
   },
   {
     id: 'autopilot',
-    title: 'Assistant mode and Autopilot',
+    title: 'Approving each post, or letting Oyinca post',
     keywords: ['autopilot', 'assistant', 'automatic', 'automation', 'mode', 'pause', 'paused', 'schedule settings', 'posts per day', 'time zone', 'timezone'],
-    body: `The Autopilot page sets the mode and the posting schedule. Assistant mode: the user approves every post. Autopilot (Pro and up): Oyinca schedules and publishes on the user's rules, but TikTok posts still wait for the user's OK. Up to 5 posts a day; the schedule uses the brand's time zone. The on/off switch pauses all Oyinca work for the brand.`,
+    body: `The Autopilot page (Settings, Autopilot tab) sets who presses post and how often. "I approve each post": the user approves every post. "Oyinca posts for me" (Pro and up, also called Autopilot): Oyinca schedules and publishes on the user's rules, but TikTok posts still wait for the user's OK. Up to 5 posts a day; the schedule uses the brand's time zone. The on/off switch pauses all Oyinca work for the brand.`,
   },
   {
     id: 'brain',
@@ -87,9 +87,9 @@ If publishing fails, the post appears under "didn't publish" on Home and Publish
   },
   {
     id: 'analytics',
-    title: 'Analytics and Intelligence',
+    title: 'Results: Activity and What works',
     keywords: ['analytics', 'views', 'likes', 'stats', 'performance', 'engagement', 'intelligence', 'insights', 'best time', 'results'],
-    body: `Analytics shows what is published, waiting and failed, plus an activity log. Results (views, likes, comments, shares) come from TikTok after posts are published and synced, so new posts take time to show numbers. Intelligence (Pro and up) shows the best format, topic and posting time once enough published posts have results.`,
+    body: `Results, Activity tab lists everything Oyinca has done. Results (views, likes, comments, shares) come from TikTok after posts are published and synced, so new posts take time to show numbers. What works (Results tab, Pro and up) shows the best format, topic and posting time once enough published posts have results.`,
   },
   {
     id: 'kayo-changes',
