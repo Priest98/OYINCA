@@ -115,3 +115,11 @@ The test for every screen: could a first-time user tell what to do without being
 - **Home is one column** (`max-w-3xl`) and shows only what needs the user: problems (connection, failed posts), the first-run checklist, the drafts to review, the next post, and three counts. Cards with nothing to say are not rendered: no empty "performance" or "recommends" placeholders, no TikTok card when the connection is healthy, no plan card for paid plans. The workflow diagram lives on Autopilot.
 - **Autopilot** opens with the on/off switch, then the live steps, "Who presses post?", the kind of business and how often to post. Counts, system checks and the activity list sit behind "Show details".
 - **Words.** Page names say the job (Upload, Review, Results, What works). Prefer "post", "approve", "OK" over "publish", "approval queue", "workflow", "persona", "mode". Never describe Oyinca as creating content: it works on videos the user already made. Errors are one line: what failed and what to do ("Couldn’t load. Your posts are safe.").
+
+## Calendar moves (11 Nov 2026)
+
+- **Two views.** Week (seven day columns) and Day (one day by the hour). A day's heading opens it by the hour. The same card is used in both, with a shared layout id, so it glides to its new place instead of jumping.
+- **Dragging uses pointer events**, so it works with a mouse and with touch. With a mouse the whole card can be picked up after a few pixels of travel; on touch only the grip starts a drag, so the rest of the card still scrolls the page. A plain click or tap opens the post. Near the top or bottom edge the page scrolls.
+- **Drop targets** carry `data-drop`: `day:YYYY-MM-DD` keeps the post's time of day, `slot:YYYY-MM-DD:HH` sets the hour on the brand's clock. Hours that have passed are not targets.
+- **The server decides.** After a drop the card sits in its new slot marked "Saving…". "Moved to …" is shown only when the scheduling API has answered; a refusal shows the reason and the card returns to where the server still has it.
+- Check: `tests/e2e/calendar-drag-check.cjs` (mouse and touch, day and hour, slow and refused responses, no overflow at 360 to 1440).

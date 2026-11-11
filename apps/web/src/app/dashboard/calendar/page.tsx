@@ -4,7 +4,9 @@ import { LoadingStatus, SkeletonWeek } from '@/components/ui/Skeleton';
 import Modal from "@/components/ui/Modal";
 import TikTokPostSettings, { type TikTokPanelState } from "@/components/tiktok/TikTokPostSettings";
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { motion, LayoutGroup } from 'framer-motion';
+import { spring } from '@/lib/motion';
 import SectionHeader from '@/components/ui/SectionHeader';
 import Badge from '@/components/ui/Badge';
 import CalendarInsights from '@/components/calendar/CalendarInsights';
@@ -58,6 +60,20 @@ const STATUS_COLOR: Record<PostStatus, string> = {
 };
 
 const DAYS_VISIBLE = 7;
+/** Day view shows these hours, plus any earlier hour that already holds a post. */
+const DAY_FIRST_HOUR = 6;
+const DAY_LAST_HOUR = 23;
+
+/** The hour (0-23) of an instant on the brand's clock. */
+function hourIn(date: Date, timeZone: string): number {
+  const h = new Intl.DateTimeFormat('en-US', { timeZone, hour12: false, hour: '2-digit' }).formatToParts(date).find((p) => p.type === 'hour')?.value ?? '0';
+  return Number(h) % 24;
+}
+
+/** "9 AM" for an hour of the day, in the viewer's locale. */
+function hourLabel(hour: number): string {
+  return new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' });
+}
 
 function civilKey(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
@@ -101,7 +117,23 @@ export default function CalendarPage() {
   const [message, setMessage] = useState('');
   const [messageTone, setMessageTone] = useState<'success' | 'warning' | 'error'>('success');
   const [loadError, setLoadError] = useState('');
-  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+  // Week shows seven days; Day shows one day by the hour, so a post can be dropped on a time.
+  const [view, setView] = useState<'week' | 'day'>('week');
+  const [dayDate, setDayDate] = useState(() => new Date());
+  // Dragging works with mouse and touch (pointer events). `dropKey` is the slot under the pointer.
+  const [dragging, setDragging] = useState<CalendarPost | null>(null);
+  const [dropKey, setDropKey] = useState<string | null>(null);
+  // A move waiting for the server. The card sits in its new slot marked "Saving" and only
+  // counts as moved once the scheduling API confirms; a refusal sends it back.
+  const [pendingMove, setPendingMove] = useState<{ id: string; iso: string } | null>(null);
+  // The clock the day view uses to grey out hours that have passed; refreshed each minute.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const suppressClick = useRef(false);
   const [editPost, setEditPost] = useState<CalendarPost | null>(null);
   const [tiktokState, setTikTokState] = useState<TikTokPanelState | null>(null);
   const [editCaption, setEditCaption] = useState('');
@@ -145,7 +177,8 @@ export default function CalendarPage() {
 
   const postsByDay = useMemo(() => {
     const map: Record<string, CalendarPost[]> = {};
-    for (const p of posts) {
+    const shown = pendingMove ? posts.map((p) => (p.id === pendingMove.id ? { ...p, scheduledAt: pendingMove.iso } : p)) : posts;
+    for (const p of shown) {
       if (!p.scheduledAt) continue;
       const key = civilKey(new Date(p.scheduledAt), timeZone);
       if (!map[key]) map[key] = [];
@@ -155,19 +188,97 @@ export default function CalendarPage() {
       map[key].sort((a, b) => new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime());
     }
     return map;
-  }, [posts, timeZone]);
+  }, [posts, timeZone, pendingMove]);
 
-  const rescheduleToDay = async (post: CalendarPost, targetDayKey: string) => {
-    if (post.status !== 'SCHEDULED' && post.status !== 'NEEDS_APPROVAL') return;
-    const newDate = retimeToDay(new Date(post.scheduledAt!), targetDayKey, timeZone);
-    setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, scheduledAt: newDate.toISOString() } : p)));
+  const canMove = (post: CalendarPost) => post.status === 'SCHEDULED' || post.status === 'NEEDS_APPROVAL';
+
+  /** Moves a post to a drop target: "day:YYYY-MM-DD" keeps its time, "slot:YYYY-MM-DD:HH" sets the hour. */
+  const moveTo = async (post: CalendarPost, target: string) => {
+    if (!canMove(post) || !post.scheduledAt || pendingMove) return;
+    const [kind, dayKey, hour] = target.split(':');
+    const [y, m, d] = dayKey.split('-').map(Number);
+    const newDate = kind === 'slot'
+      ? zonedTimeToUtc(y, m, d, Number(hour), 0, timeZone)
+      : retimeToDay(new Date(post.scheduledAt), dayKey, timeZone);
+    if (newDate.getTime() === new Date(post.scheduledAt).getTime()) return;
+    // eslint-disable-next-line react-hooks/purity -- runs when a post is dropped, never while rendering
+    if (newDate.getTime() <= Date.now()) { flash('That time has passed. Pick a later one.', 'warning'); return; }
+    const iso = newDate.toISOString();
+    setMessage('');
+    setPendingMove({ id: post.id, iso });
     try {
-      await brandFetch(`/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: newDate.toISOString() }) });
-      flash('Post moved.');
+      await brandFetch(`/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify({ scheduledAt: iso }) });
+      setPosts((prev) => prev.map((p) => (p.id === post.id ? { ...p, scheduledAt: iso } : p)));
+      flash(`Moved to ${newDate.toLocaleString(undefined, { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`);
     } catch (e) {
-      flash(errorText(e) || 'Couldn’t move this post. Try again.', 'error');
-      load();
+      // Not moved: the card goes back to where the server still has it.
+      flash(errorText(e) || 'Couldn’t move this post. It’s still at its old time.', 'error');
+      void load();
+    } finally {
+      setPendingMove(null);
     }
+  };
+
+  /**
+   * Starts a drag from a pointer (mouse anywhere on the card, touch on the grip so
+   * the page still scrolls). Nothing moves until the pointer has travelled a few
+   * pixels, so a plain click or tap still opens the post.
+   */
+  const beginDrag = (e: React.PointerEvent, post: CalendarPost, fromGrip: boolean) => {
+    if (!canMove(post) || pendingMove) return;
+    if (e.pointerType === 'mouse' ? e.button !== 0 : !fromGrip) return;
+    const start = { x: e.clientX, y: e.clientY };
+    let active = false;
+    let over: string | null = null;
+    let last = start;
+    let frame = 0;
+
+    const place = () => {
+      const ghost = ghostRef.current;
+      if (ghost) ghost.style.transform = `translate3d(${last.x + 12}px, ${last.y + 12}px, 0)`;
+      const el = document.elementFromPoint(last.x, last.y);
+      const key = el?.closest<HTMLElement>('[data-drop]')?.dataset.drop ?? null;
+      if (key !== over) { over = key; setDropKey(key); }
+    };
+    // Near the top or bottom edge the page scrolls, so a far-off day can be reached on a phone.
+    const tick = () => {
+      const edge = 90;
+      if (last.y < edge) window.scrollBy(0, -10);
+      else if (last.y > window.innerHeight - edge) window.scrollBy(0, 10);
+      place();
+      frame = requestAnimationFrame(tick);
+    };
+    const onMove = (ev: PointerEvent) => {
+      last = { x: ev.clientX, y: ev.clientY };
+      if (!active) {
+        if (Math.hypot(last.x - start.x, last.y - start.y) < 6) return;
+        active = true;
+        setDragging(post);
+        document.body.style.userSelect = 'none';
+        window.getSelection()?.removeAllRanges();
+        frame = requestAnimationFrame(tick);
+      }
+      ev.preventDefault();
+    };
+    const finish = (drop: boolean) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      cancelAnimationFrame(frame);
+      document.body.style.userSelect = '';
+      if (!active) return;
+      // the click that follows a drag must not open the editor
+      suppressClick.current = true;
+      setTimeout(() => { suppressClick.current = false; }, 0);
+      setDragging(null);
+      setDropKey(null);
+      if (drop && over) void moveTo(post, over);
+    };
+    const onUp = () => finish(true);
+    const onCancel = () => finish(false);
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
   };
 
   const openEdit = (post: CalendarPost) => {
@@ -244,13 +355,84 @@ export default function CalendarPage() {
     ? (tiktokState?.ready ? null : tiktokState?.blockReason || 'Loading your TikTok account…')
     : null;
 
+  const todayKey = civilKey(new Date(), timeZone);
+  const dayKey = civilKey(dayDate, timeZone);
+  const dayHours = useMemo(() => {
+    const earliest = Math.min(DAY_FIRST_HOUR, ...(postsByDay[dayKey] || []).map((p) => hourIn(new Date(p.scheduledAt!), timeZone)));
+    return Array.from({ length: DAY_LAST_HOUR - earliest + 1 }, (_, i) => earliest + i);
+  }, [postsByDay, dayKey, timeZone]);
+
+  /** One post, the same card in both views, so it glides between slots (layoutId) instead of jumping. */
+  const renderCard = (post: CalendarPost) => {
+    const movable = canMove(post);
+    const saving = pendingMove?.id === post.id;
+    const lifted = dragging?.id === post.id;
+    const thumb = post.media?.[0]?.asset;
+    const isVideo = thumb?.mimeType?.startsWith('video/');
+    const timeLabel = post.scheduledAt
+      ? new Date(post.scheduledAt).toLocaleTimeString(undefined, { timeZone, hour: 'numeric', minute: '2-digit' })
+      : '';
+    return (
+      <motion.button
+        key={post.id}
+        layout="position"
+        layoutId={`cal-${post.id}`}
+        transition={spring.gentle}
+        type="button"
+        aria-busy={saving}
+        onPointerDown={(e) => beginDrag(e, post, false)}
+        onClick={() => { if (!suppressClick.current && !saving) openEdit(post); }}
+        className="w-full text-left rounded-[var(--radius-md)] border p-2 space-y-1.5 hover:border-[var(--accent-secondary)]"
+        style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', boxShadow: 'var(--elevation-1)', opacity: lifted ? 0.4 : saving ? 0.7 : 1 }}
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded border ${STATUS_COLOR[post.status]}`}>
+            {saving ? 'Saving…' : STATUS_LABEL[post.status]}
+          </span>
+          {movable && (
+            // Touch drags start here only, so the rest of the card still scrolls the page.
+            <span
+              aria-hidden="true"
+              onPointerDown={(e) => { e.stopPropagation(); beginDrag(e, post, true); }}
+              className="-m-2 p-2 shrink-0 inline-flex items-center justify-center min-h-[36px] min-w-[36px] cursor-grab"
+              style={{ touchAction: 'none' }}
+            >
+              <GripVertical className="h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} />
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {thumb?.blobUrl && !isVideo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={thumb.blobUrl} alt="" draggable={false} className="h-8 w-8 rounded object-cover shrink-0" />
+          ) : (
+            <div className="h-8 w-8 rounded shrink-0 flex items-center justify-center" style={{ backgroundColor: 'var(--bg-surface)' }}>
+              {isVideo ? <Video className="h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} /> : <ImageIcon className="h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} />}
+            </div>
+          )}
+          <p className="text-[11px] leading-snug line-clamp-2" style={{ color: 'var(--text-primary)' }}>{post.caption}</p>
+        </div>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1">
+            {(post.targets || []).map((t) => (
+              <Video key={t.platform} className="h-3 w-3 text-cyan-400" />
+            ))}
+          </div>
+          <span className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>{timeLabel}</span>
+        </div>
+      </motion.button>
+    );
+  };
+
   const totalVisible = days.reduce((sum, d) => sum + (postsByDay[civilKey(d, timeZone)]?.length || 0), 0);
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-24 sm:pb-12">
       <SectionHeader
         title="Calendar"
-        subtitle="Drag a post to move it. Click it to edit."
+        subtitle="Drag a post to a new day or time. Tap it to edit."
         action={loadError ? undefined : (
           <Badge variant="success">
             <span className="flex items-center space-x-1">
@@ -270,19 +452,37 @@ export default function CalendarPage() {
 
       <CalendarInsights />
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
-          onClick={() => setWeekStart((d) => addDays(d, -DAYS_VISIBLE))}
+          onClick={() => (view === 'week' ? setWeekStart((d) => addDays(d, -DAYS_VISIBLE)) : setDayDate((d) => addDays(d, -1)))}
           className="surface-tile px-3 py-2 text-xs font-bold flex items-center gap-1.5 touch-target"
           style={{ color: 'var(--text-primary)' }}
         >
           <ChevronLeft className="h-3.5 w-3.5" /> Previous
         </button>
-        <span className="text-caption" style={{ color: 'var(--text-secondary)' }}>
-          {days[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – {days[DAYS_VISIBLE - 1].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ({timeZone})
-        </span>
+        <div className="flex flex-col items-center gap-2 order-last sm:order-none w-full sm:w-auto">
+          <div role="group" aria-label="Calendar view" className="inline-flex gap-1 rounded-full border p-1" style={{ borderColor: 'var(--border-subtle)', background: 'var(--surface-panel)' }}>
+            {(['week', 'day'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={`min-h-[36px] px-4 rounded-full text-body-sm font-semibold ${view === v ? 'choice-active' : ''}`}
+                style={view === v ? undefined : { color: 'var(--text-secondary)' }}
+              >
+                {v === 'week' ? 'Week' : 'Day'}
+              </button>
+            ))}
+          </div>
+          <span className="text-caption" style={{ color: 'var(--text-secondary)' }}>
+            {view === 'week'
+              ? `${days[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${days[DAYS_VISIBLE - 1].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+              : dayDate.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })} ({timeZone.replace(/_/g, ' ')})
+          </span>
+        </div>
         <button
-          onClick={() => setWeekStart((d) => addDays(d, DAYS_VISIBLE))}
+          onClick={() => (view === 'week' ? setWeekStart((d) => addDays(d, DAYS_VISIBLE)) : setDayDate((d) => addDays(d, 1)))}
           className="surface-tile px-3 py-2 text-xs font-bold flex items-center gap-1.5 touch-target"
           style={{ color: 'var(--text-primary)' }}
         >
@@ -295,98 +495,84 @@ export default function CalendarPage() {
       ) : loading ? (
         <LoadingStatus label="Loading your calendar…"><SkeletonWeek /></LoadingStatus>
       ) : (
-        <Reveal className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
-          {days.map((day) => {
-            const key = civilKey(day, timeZone);
-            const dayPosts = postsByDay[key] || [];
-            const isToday = key === civilKey(new Date(), timeZone);
-            const isDragOver = dragOverKey === key;
-
-            return (
-              <div
-                key={key}
-                onDragOver={(e) => { e.preventDefault(); setDragOverKey(key); }}
-                onDragLeave={() => setDragOverKey((k) => (k === key ? null : k))}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragOverKey(null);
-                  const postId = e.dataTransfer.getData('text/post-id');
-                  const post = posts.find((p) => p.id === postId);
-                  if (post) rescheduleToDay(post, key);
-                }}
-                className="rounded-[var(--radius-lg)] border p-2.5 min-h-[180px] space-y-2 transition-all duration-200"
-                style={{
-                  backgroundColor: isDragOver ? 'var(--accent-secondary-subtle)' : 'var(--bg-surface)',
-                  borderColor: isDragOver ? 'var(--accent-secondary)' : 'var(--card-border)',
-                }}
-              >
-                <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[11px] font-bold uppercase tracking-wide" style={{ color: isToday ? 'var(--accent-secondary)' : 'var(--text-muted)' }}>
-                    {day.toLocaleDateString(undefined, { weekday: 'short' })}
-                  </span>
-                  <span className="text-xs font-extrabold" style={{ color: isToday ? 'var(--accent-secondary)' : 'var(--text-primary)' }}>
-                    {day.getDate()}
-                  </span>
-                </div>
-
-                {dayPosts.length === 0 ? (
-                  <div className="py-6 text-center text-[11px]" style={{ color: 'var(--text-muted)' }}>No posts</div>
-                ) : (
-                  dayPosts.map((post) => {
-                    const draggable = post.status === 'SCHEDULED' || post.status === 'NEEDS_APPROVAL';
-                    const thumb = post.media?.[0]?.asset;
-                    const isVideo = thumb?.mimeType?.startsWith('video/');
-                    const timeLabel = post.scheduledAt
-                      ? new Date(post.scheduledAt).toLocaleTimeString(undefined, { timeZone, hour: 'numeric', minute: '2-digit' })
-                      : '';
-
-                    return (
-                      <button
-                        key={post.id}
-                        draggable={draggable}
-                        onDragStart={(e) => { e.dataTransfer.setData('text/post-id', post.id); }}
-                        onClick={() => openEdit(post)}
-                        className="w-full text-left rounded-[var(--radius-md)] border p-2 space-y-1.5 transition-all duration-200 hover:-translate-y-0.5"
-                        style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)', boxShadow: 'var(--elevation-1)' }}
-                        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--accent-secondary)'; e.currentTarget.style.boxShadow = 'var(--elevation-2)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--card-border)'; e.currentTarget.style.boxShadow = 'var(--elevation-1)'; }}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded border ${STATUS_COLOR[post.status]}`}>
-                            {STATUS_LABEL[post.status]}
-                          </span>
-                          {draggable && <GripVertical className="h-3 w-3 shrink-0" style={{ color: 'var(--text-muted)' }} />}
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          {thumb?.blobUrl && !isVideo ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={thumb.blobUrl} alt="" className="h-8 w-8 rounded object-cover shrink-0" />
-                          ) : (
-                            <div className="h-8 w-8 rounded shrink-0 flex items-center justify-center" style={{ backgroundColor: 'var(--bg-surface)' }}>
-                              {isVideo ? <Video className="h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} /> : <ImageIcon className="h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} />}
-                            </div>
-                          )}
-                          <p className="text-[11px] leading-snug line-clamp-2" style={{ color: 'var(--text-primary)' }}>{post.caption}</p>
-                        </div>
-
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1">
-                            {(post.targets || []).map((t) => (
-                              <Video key={t.platform} className="h-3 w-3 text-cyan-400" />
-                            ))}
-                          </div>
-                          <span className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>{timeLabel}</span>
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            );
-          })}
-        </Reveal>
+        <LayoutGroup>
+          {view === 'week' ? (
+            <Reveal className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7 gap-3">
+              {days.map((day) => {
+                const key = civilKey(day, timeZone);
+                const dayPosts = postsByDay[key] || [];
+                const isToday = key === todayKey;
+                const isOver = dropKey === `day:${key}`;
+                return (
+                  <div
+                    key={key}
+                    data-drop={`day:${key}`}
+                    className="rounded-[var(--radius-lg)] border p-2.5 min-h-[180px] space-y-2 transition-colors duration-200"
+                    style={{
+                      backgroundColor: isOver ? 'var(--accent-secondary-subtle)' : 'var(--bg-surface)',
+                      borderColor: isOver ? 'var(--accent-secondary)' : 'var(--card-border)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => { setDayDate(day); setView('day'); }}
+                      aria-label={`Open ${day.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} by the hour`}
+                      className="w-full flex items-center justify-between px-0.5 min-h-[28px] rounded-[var(--radius-sm)] hover:underline"
+                    >
+                      <span className="text-[11px] font-bold uppercase tracking-wide" style={{ color: isToday ? 'var(--accent-secondary)' : 'var(--text-muted)' }}>
+                        {day.toLocaleDateString(undefined, { weekday: 'short' })}
+                      </span>
+                      <span className="text-xs font-extrabold" style={{ color: isToday ? 'var(--accent-secondary)' : 'var(--text-primary)' }}>
+                        {day.getDate()}
+                      </span>
+                    </button>
+                    {dayPosts.length === 0
+                      ? <div className="py-6 text-center text-[11px]" style={{ color: 'var(--text-muted)' }}>No posts</div>
+                      : dayPosts.map((post) => renderCard(post))}
+                  </div>
+                );
+              })}
+            </Reveal>
+          ) : (
+            <div className="exec-card overflow-hidden" role="list" aria-label={`Posts on ${dayDate.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}, by the hour`}>
+              {dayHours.map((hour) => {
+                const slotPosts = (postsByDay[dayKey] || []).filter((p) => hourIn(new Date(p.scheduledAt!), timeZone) === hour);
+                const slot = `slot:${dayKey}:${hour}`;
+                const isOver = dropKey === slot;
+                const [y, m, d] = dayKey.split('-').map(Number);
+                const past = zonedTimeToUtc(y, m, d, hour, 0, timeZone).getTime() <= now;
+                return (
+                  <div
+                    key={hour}
+                    role="listitem"
+                    data-drop={past ? undefined : slot}
+                    className="flex gap-3 border-t first:border-t-0 px-3 sm:px-4 py-2 min-h-[56px] transition-colors duration-200"
+                    style={{ borderColor: 'var(--card-border)', backgroundColor: isOver ? 'var(--accent-secondary-subtle)' : 'transparent', opacity: past && slotPosts.length === 0 ? 0.55 : 1 }}
+                  >
+                    <span className="w-14 shrink-0 pt-1.5 text-caption text-numeric" style={{ color: 'var(--text-muted)' }}>{hourLabel(hour)}</span>
+                    <div className="min-w-0 flex-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {slotPosts.map((post) => renderCard(post))}
+                      {dragging && isOver && slotPosts.length === 0 && (
+                        <span className="self-center text-caption font-semibold" style={{ color: 'var(--accent-secondary)' }}>Drop to post at {hourLabel(hour)}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </LayoutGroup>
       )}
+
+      {/* What is being carried, following the pointer. Moved by transform only. */}
+      <div
+        ref={ghostRef}
+        aria-hidden="true"
+        className="fixed left-0 top-0 z-[120] pointer-events-none max-w-[220px] rounded-[var(--radius-md)] border px-3 py-2 text-caption font-semibold line-clamp-2"
+        style={{ display: dragging ? 'block' : 'none', backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--accent-secondary)', color: 'var(--text-primary)', boxShadow: 'var(--elevation-3)' }}
+      >
+        {dragging?.caption}
+      </div>
 
       {/* ── Edit modal ── */}
       {editPost && (

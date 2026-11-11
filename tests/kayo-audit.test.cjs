@@ -106,7 +106,9 @@ test('FP-07: Kayo knows how to move a post, and the question routes to that answ
   assert.match(publish, /Calendar[^.]*drag/);
   const ids = selectKnowledge('How do I move a post?', '/dashboard/calendar').map((s) => s.id);
   assert.ok(ids.includes('publish'));
-  assert.match(read('apps/web/src/app/dashboard/calendar/page.tsx'), /rescheduleToDay/);
+  const calendar = read('apps/web/src/app/dashboard/calendar/page.tsx');
+  assert.match(calendar, /const moveTo = async/);
+  assert.match(calendar, /touchAction: 'none'/, 'the grip lets a phone drag');
 });
 
 test('FP-08: the snapshot never loads access tokens (and inputs stay 16px through the global rule)', () => {

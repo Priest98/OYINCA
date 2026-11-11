@@ -89,7 +89,7 @@ const navSections: NavSection[] = [
 
 /** Tabs shown above the pages that share a menu item. */
 const SECTION_TABS: { label: string; tabs: SectionTab[] }[] = [
-  { label: 'Calendar views', tabs: [{ label: 'Week', href: '/dashboard/calendar' }, { label: 'List', href: '/dashboard/scheduled' }] },
+  { label: 'Calendar views', tabs: [{ label: 'Calendar', href: '/dashboard/calendar' }, { label: 'List', href: '/dashboard/scheduled' }] },
   { label: 'Results', tabs: [{ label: 'Posts', href: '/dashboard/published' }, { label: 'Activity', href: '/dashboard/analytics' }, { label: 'What works', href: '/dashboard/intelligence' }] },
   { label: 'Settings', tabs: [{ label: 'General', href: '/dashboard/settings' }, { label: 'TikTok', href: '/dashboard/integrations' }, { label: 'Autopilot', href: '/dashboard/engine' }] },
 ];

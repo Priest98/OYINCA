@@ -64,7 +64,7 @@ Before a post leaves the queue, Oyinca checks it has a caption, media and a work
     body: `Approved posts go to the Calendar and are sent at their time. How TikTok receives them depends on the account's capabilities in the status snapshot:
 - Inbox upload: Oyinca sends the video to the user's TikTok inbox; the post is not live until they open the TikTok notification and finish posting there. "Sent to TikTok" is not the same as posted.
 - Direct Post: Oyinca posts it for them, with the visibility the user picks on the post (Everyone, Followers, Friends or Only me). If the snapshot says direct_private, TikTok has not finished reviewing Oyinca yet and posts can only be "Only me"; direct_public means every option is available.
-To move a post: on the Calendar, on a computer, drag a scheduled post or draft to another day (it keeps its time). Clicking or tapping a post edits its caption, hashtags or time; changing the day needs the drag, so on a phone it can't be done yet.
+To move a post: on the Calendar, drag a scheduled post or draft to another day (it keeps its time). On a phone, drag it by the small grip at the top right of the card. To pick a time as well, switch the Calendar to Day (or tap a day's heading) and drop the post on an hour. The post shows "Saving" until Oyinca confirms the move; if it can't be moved it goes back and says why. Clicking or tapping a post edits its caption, hashtags or time.
 If publishing fails, the post appears under "didn't publish" on Home and Results with the reason, and Retry or Delete. Some errors are temporary and Oyinca retries on its own. Before retrying a post the user should check TikTok in case it went live anyway; retrying blindly can create a duplicate.`,
   },
   {
