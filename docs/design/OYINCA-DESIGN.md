@@ -123,3 +123,9 @@ The test for every screen: could a first-time user tell what to do without being
 - **Drop targets** carry `data-drop`: `day:YYYY-MM-DD` keeps the post's time of day, `slot:YYYY-MM-DD:HH` sets the hour on the brand's clock. Hours that have passed are not targets.
 - **The server decides.** After a drop the card sits in its new slot marked "Saving…". "Moved to …" is shown only when the scheduling API has answered; a refusal shows the reason and the card returns to where the server still has it.
 - Check: `tests/e2e/calendar-drag-check.cjs` (mouse and touch, day and hour, slow and refused responses, no overflow at 360 to 1440).
+
+## Results, Oyinca Brain and Kayo (11 Nov 2026)
+
+- **Results opens with three answers** (`components/intelligence/ResultsStory.tsx`): are my posts doing better (typical views per video in the last two finished months, rule in `lib/results-story.ts`), the best posts, and the strongest finding. Too little data reads "Oyinca is still learning". Free plans, unconnected accounts and failed loads show nothing there. Chart columns rise once (`.oy-col-rise`).
+- **Oyinca Brain** (`/dashboard/brain`, a Settings tab): four groups that open, Brand, Audience, Content and Performance. Every line is something the owner typed or a stored memory entry (`lib/brain-groups.ts`), with where it came from and how sure Oyinca is in three plain words. Repeated per-draft entries are counted, not listed; wording written for the model is never shown. A learned line leaves only after the server confirms. No decorative network.
+- **Kayo has five moods** (`lib/kayo-mood.ts`): idle, welcome, working, success, concern, set by real engine events through `useKayoMood`. Idle is still. Reactions play once and are transform-only. The landing figure breathes with the separate `scale` property so it never fights GSAP. `KayoAvatar` is the one place his motion lives; `docs/design/KAYO-ASSET-BRIEF.md` describes the Rive character that could replace the image.

@@ -9,6 +9,8 @@ import { API_BASE, brandFetch, getBrandId, getCurrentUser, logout } from '@/lib/
 import { capture } from '@/lib/posthog';
 import { canListen, canSpeak, listen, speak, stopSpeaking } from '@/lib/kayoVoice';
 import { suggestionsFor, KAYO_OPEN_EVENT, type KayoOpenDetail } from '@/lib/kayo';
+import { KayoAvatar } from '@/components/kayo/Kayo';
+import { useKayoMood } from '@/lib/useKayoMood';
 
 interface Action { id: string; label: string; href?: string }
 interface Proposal { id: string; action: string; summary: string; status: 'pending' | 'done' | 'failed' | 'expired' | 'dismissed'; needsNotPublishedCheck: boolean; result: string | null }
@@ -32,6 +34,7 @@ let localSeq = 0;
  * the panel never interrupts work.
  */
 export default function KayoHelp() {
+  const mood = useKayoMood();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<'chat' | 'history'>('chat');
@@ -294,8 +297,8 @@ export default function KayoHelp() {
           aria-label="Help with Kayo"
           onClick={(e) => { openerRef.current = e.currentTarget; setView('chat'); setOpen(true); capture('kayo_opened', { from: 'button', page: pathname }); }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element -- small decorative avatar */}
-          <img src="/kayo/kayo-avatar.webp" alt="" aria-hidden="true" width={44} height={44} />
+          {/* He reacts to real events (a post approved, published or failed) and is otherwise still. */}
+          <KayoAvatar size={44} mood={mood} />
           <span className="kayo-fab-label">Help</span>
         </button>
 

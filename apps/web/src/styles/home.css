@@ -199,6 +199,13 @@
 }
 .ls-kayo-card-actions span[data-primary] { background: var(--ls-navy); color: var(--text-on-accent); }
 
+/* Kayo breathes on the landing page: a slow, barely-there rise of the chest.
+   It uses the separate `scale` property so it never fights the transforms
+   GSAP sets, and only runs once the landing motion is live (never under
+   reduced motion, where that class is not added). */
+.oy-motion-live .ls-kayo-figure { transform-origin: 50% 100%; animation: ls-kayo-breathe 6.5s ease-in-out infinite; }
+@keyframes ls-kayo-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.008; } }
+
 /* ---- Journey card: upload -> caption -> approve -> posted ----
    Static it shows the review moment. LandingMotion animates transforms,
    opacity and the --f fill only; the card never changes size. */

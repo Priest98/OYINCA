@@ -1,8 +1,13 @@
 import React from 'react';
 import '@/styles/kayo.css';
+import type { KayoMood } from '@/lib/kayo-mood';
 
 /**
- * Kayo, Oyinca's guide. Two pieces only:
+ * Kayo, Oyinca's guide. Three pieces:
+ *  - KayoAvatar: his head and shoulders with a mood. The one place Kayo's
+ *    motion lives: today the mood drives small CSS moves on the image
+ *    (styles/kayo.css); a Rive character can replace the <img> here later
+ *    without touching the screens that show him.
  *  - KayoSays: his avatar beside one short line. The line carries the
  *    meaning; the image is decorative, so the UI reads the same if it
  *    fails to load.
@@ -11,6 +16,13 @@ import '@/styles/kayo.css';
  * /kayo/kayo-hero-crop.webp (head to mid-thigh). Both come from the
  * approved render; replace in place when new expressions exist.
  */
+export function KayoAvatar({ size = 44, mood = 'idle', className = '' }: { size?: number; mood?: KayoMood; className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- small static decorative render
+    <img src="/kayo/kayo-avatar.webp" alt="" aria-hidden="true" width={size} height={size} data-kayo-mood={mood} className={className} />
+  );
+}
+
 export function KayoSays({ children, size = 44, live = false, className = '' }: {
   children: React.ReactNode;
   size?: number;

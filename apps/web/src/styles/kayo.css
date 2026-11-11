@@ -137,3 +137,19 @@
 @keyframes kayo-pulse { 50% { box-shadow: 0 0 0 6px rgba(180,50,45,.2); } }
 @media (prefers-reduced-motion: reduce) { .kayo-listening { animation: none; } }
 .kayo-readaloud { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 0; }
+
+/* ---- Kayo's moods ----
+   Small moves on the one image, set by data-kayo-mood (lib/kayo-mood.ts).
+   He is still when idle: a companion, not an advert. Each reaction plays
+   once. Transforms only; nothing moves under reduced motion. */
+[data-kayo-mood] { transform-origin: 50% 85%; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-kayo-mood="welcome"] { animation: kayo-nod 1.4s cubic-bezier(0.4, 0, 0.2, 1) 1; }
+  [data-kayo-mood="success"] { animation: kayo-cheer 1.3s cubic-bezier(0.16, 1, 0.3, 1) 1; }
+  [data-kayo-mood="concern"] { animation: kayo-concern 1.8s cubic-bezier(0.4, 0, 0.2, 1) 1; }
+  [data-kayo-mood="working"] { animation: kayo-breathe 2.6s ease-in-out infinite; }
+  @keyframes kayo-nod { 0%, 100% { transform: none; } 25% { transform: rotate(-7deg) translateY(1px); } 55% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
+  @keyframes kayo-cheer { 0%, 100% { transform: none; } 30% { transform: translateY(-5px) scale(1.08); } 60% { transform: translateY(0) scale(0.98); } }
+  @keyframes kayo-concern { 0%, 100% { transform: none; } 30%, 70% { transform: rotate(-6deg) translateY(1px) scale(0.97); } }
+  @keyframes kayo-breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.045); } }
+}
