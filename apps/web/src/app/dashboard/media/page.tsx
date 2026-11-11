@@ -379,6 +379,8 @@ export default function MediaLibraryPage() {
   // "Create carousel" -- that's what makes "upload 5 files" mean ONE
   // post with 5 items instead of 5 separate posts.
   const [composerMode, setComposerMode] = useState<'single' | 'carousel'>('single');
+  // The Single / Carousel switch stays out of the way until a carousel is asked for.
+  const [showPostType, setShowPostType] = useState(false);
   const [carouselItems, setCarouselItems] = useState<CarouselItem[]>([]);
   const [composing, setComposing] = useState(false);
   const [composeMessage, setComposeMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -560,39 +562,36 @@ export default function MediaLibraryPage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <h2 className="text-h3" style={{ color: 'var(--text-primary)' }}>New post</h2>
 
-          {/* Explicit Single Image / Carousel choice, per-upload -- this is
-              the one place Oyinca decides "1 image = 1 post" vs "up to 10
-              images = 1 post, one caption, one hashtag set". Never inferred
-              from how many files get dropped at once. */}
-          <div className="inline-flex rounded-xl border p-1 gap-1" style={{ backgroundColor: 'var(--bg-surface-sunken)', borderColor: 'var(--card-border)' }}>
-            <button
-              type="button"
-              aria-pressed={composerMode === 'single'}
-              onClick={() => setComposerMode('single')}
-              className={`touch-target px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition ${composerMode === 'single' ? 'btn-emerald-cta' : ''}`}
-              style={composerMode !== 'single' ? { color: 'var(--text-secondary)' } : undefined}
-            >
-              <ImageIcon className="h-3.5 w-3.5" />
-              <span>Single post</span>
-            </button>
-            <button
-              type="button"
-              aria-pressed={composerMode === 'carousel'}
-              onClick={() => setComposerMode('carousel')}
-              className={`touch-target px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition ${composerMode === 'carousel' ? 'btn-emerald-cta' : ''}`}
-              style={composerMode !== 'carousel' ? { color: 'var(--text-secondary)' } : undefined}
-            >
-              <Images className="h-3.5 w-3.5" />
-              <span>Carousel</span>
-            </button>
-          </div>
+          {/* One file = one post is the default and needs no choice. The
+              Single / Carousel switch only appears once someone asks for a
+              carousel (below), so a first upload has one thing to press. */}
+          {showPostType && (
+            <div className="inline-flex rounded-xl border p-1 gap-1" style={{ backgroundColor: 'var(--bg-surface-sunken)', borderColor: 'var(--card-border)' }}>
+              <button
+                type="button"
+                aria-pressed={composerMode === 'single'}
+                onClick={() => setComposerMode('single')}
+                className={`touch-target px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition ${composerMode === 'single' ? 'btn-emerald-cta' : ''}`}
+                style={composerMode !== 'single' ? { color: 'var(--text-secondary)' } : undefined}
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+                <span>Single post</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={composerMode === 'carousel'}
+                onClick={() => setComposerMode('carousel')}
+                className={`touch-target px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1.5 transition ${composerMode === 'carousel' ? 'btn-emerald-cta' : ''}`}
+                style={composerMode !== 'carousel' ? { color: 'var(--text-secondary)' } : undefined}
+              >
+                <Images className="h-3.5 w-3.5" />
+                <span>Carousel</span>
+              </button>
+            </div>
+          )}
         </div>
 
-        {composerMode === 'single' ? (
-          <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
-            Each file becomes its own post.
-          </p>
-        ) : (
+        {composerMode === 'carousel' && (
           <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
             2 to 5 photos become one post. Upload them here or pick from your uploads below.
           </p>
@@ -604,6 +603,16 @@ export default function MediaLibraryPage() {
           mode={composerMode}
           onCarouselAssetReady={handleCarouselAssetReady}
         />
+
+        {!showPostType && (
+          <button
+            type="button"
+            onClick={() => { setShowPostType(true); setComposerMode('carousel'); }}
+            className="touch-target text-body-sm font-semibold link-neutral hover:underline"
+          >
+            Put several photos in one post
+          </button>
+        )}
 
         {composerMode === 'carousel' && (
           <div className="rounded-xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-surface-raised)', borderColor: 'var(--card-border)' }}>

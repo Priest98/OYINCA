@@ -19,7 +19,6 @@ export default function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -42,11 +41,6 @@ export default function RegisterPage() {
     e.preventDefault();
     if (!fullName || !email || !password) {
       setError("Fill in every field.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("The passwords don’t match.");
       return;
     }
 
@@ -204,26 +198,6 @@ export default function RegisterPage() {
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
-            </div>
-          </div>
-
-          <div className="oy-auth-field">
-            <label htmlFor="register-confirm-password" className="oy-auth-label">
-              Confirm password
-            </label>
-            <div className="oy-auth-input-wrap">
-              <Lock className="oy-auth-input-icon w-4 h-4" />
-              <input
-                id="register-confirm-password"
-                name="confirmPassword"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                required
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="Repeat password"
-                className="oy-auth-input"
-              />
             </div>
           </div>
 

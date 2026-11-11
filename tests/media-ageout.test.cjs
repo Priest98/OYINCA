@@ -68,7 +68,11 @@ test('age-out picks the right criteria: file + 30 days old + not in flight', () 
   // never NULL-blob a file that is still waiting to publish
   assert.match(src, /NOT: \{ postMedia: \{ some: \{ post: \{ status: \{ in: \[PostStatus\.SCHEDULED, PostStatus\.PUBLISHING, PostStatus\.PUBLISHED\]/);
   // the "abandoned" statuses
-  assert.match(src, /PostStatus\.REJECTED, PostStatus\.NEEDS_APPROVAL, PostStatus\.DRAFT/);
+  assert.match(src, /PostStatus\.REJECTED, PostStatus\.FAILED, PostStatus\.NEEDS_APPROVAL, PostStatus\.DRAFT/);
+  // failed uploads and failed/rejected posts get a short grace instead of a month
+  assert.match(src, /FAILED_GRACE_DAYS = 2/);
+  assert.match(src, /updatedAt: \{ lt: failedCutoff \}, status: MediaStatus\.FAILED/);
+  assert.match(src, /updatedAt: \{ lt: failedCutoff \}, postMedia: \{ some: \{\}, every: \{ post: \{ status: \{ in: \[PostStatus\.REJECTED, PostStatus\.FAILED\]/);
   // only looks at assets that still have a file
   assert.match(src, /blobUrl: \{ not: null \}/);
   // batches so a long run can't hog the function budget

@@ -44,7 +44,7 @@ test('Apple pass: appearance follows the phone, removal asks first, island is mo
   assert.match(review, /onClick=\{\(\) => setConfirmRemove\(true\)\}/);
   assert.match(review, /role="dialog" aria-modal="true"/);
   assert.match(read('apps/web/src/components/mobile/MobileShell.tsx'), /<StatusIsland \/>/);
-  assert.match(read('apps/web/src/components/media/UploadDropzone.tsx'), /\{!touch && <button/);
+  assert.match(read('apps/web/src/components/media/UploadDropzone.tsx'), /\{!touch && !coarse && <button/);
 });
 
 test('the app has its own fonts; the website keeps Playfair Display and Inter', () => {

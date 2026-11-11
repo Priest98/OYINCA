@@ -11,6 +11,7 @@ import { pageContainer, pageItem } from '@/lib/motion';
 import { brandFetch, getCurrentUser } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { ConnectionAttention, FirstRunChecklist } from '@/components/kayo/FirstRun';
+import { firstRunChecklist } from '@/lib/setup-flow';
 import { useDashboardData, type DashboardPostPreview } from '@/lib/DashboardDataContext';
 import UsageBar from '@/components/billing/UsageBar';
 import {
@@ -164,6 +165,17 @@ export default function DashboardPage() {
   });
 
   const tiktokAccounts = connectedAccounts.filter((a) => a.platform === 'TIKTOK');
+  const firstRunFacts = {
+    tiktokConnected: tiktokAccounts.some((a) => a.status === 'CONNECTED'),
+    hasMedia: mediaCount > 0,
+    hasApproved: scheduledCount + publishedCount + (bootstrap?.stats.failedCount ?? 0) > 0,
+    pendingCount,
+    describedBusiness,
+  };
+  // The next unfinished setup step (describe, connect or upload), once the real state is known.
+  const setupStep = bootstrapReady ? firstRunChecklist(firstRunFacts).find((item) => !item.done && item.key !== 'review') : undefined;
+  // A brand-new account has nothing to count: three zeros say nothing.
+  const nothingYet = bootstrapReady && pendingCount + scheduledCount + publishedCount === 0;
 
   // Time-of-day greeting for the "AI manager briefing" framing (Oyinca
   // spec: "Good morning. I've been working on your TikTok."). Computed
@@ -202,23 +214,18 @@ export default function DashboardPage() {
             {greeting}{firstName ? `, ${firstName}` : ''}.
           </h1>
           <p className="text-body-sm mt-2" style={{ color: 'var(--text-secondary)' }}>
-            {bootstrapLoading ? 'Loading…' : pendingCount > 0 ? `${pendingCount} ${pendingCount === 1 ? 'post needs' : 'posts need'} your OK.` : scheduledCount > 0 ? `${scheduledCount} ${scheduledCount === 1 ? 'post is' : 'posts are'} scheduled.` : 'Upload a video to start.'}
+            {bootstrapLoading ? 'Loading…' : pendingCount > 0 ? `${pendingCount} ${pendingCount === 1 ? 'post needs' : 'posts need'} your OK.` : scheduledCount > 0 ? `${scheduledCount} ${scheduledCount === 1 ? 'post is' : 'posts are'} scheduled.` : setupStep ? 'Let’s get your first post out.' : 'Upload a video to start.'}
           </p>
         </div>
-        <Link className="btn-primary-gradient touch-target px-5 py-3 shrink-0 self-start sm:self-auto" href={pendingCount > 0 ? '/dashboard/approval-queue' : scheduledCount > 0 ? '/dashboard/calendar' : '/dashboard/media'}>
-          {pendingCount > 0 ? 'Review posts' : scheduledCount > 0 ? 'View calendar' : 'Upload a video'}
+        {/* The one next action. During setup it is the checklist's next step, so the two never disagree. */}
+        <Link className="btn-primary-gradient touch-target px-5 py-3 shrink-0 self-start sm:self-auto" href={pendingCount > 0 ? '/dashboard/approval-queue' : scheduledCount > 0 ? '/dashboard/calendar' : setupStep ? setupStep.href : '/dashboard/media'}>
+          {pendingCount > 0 ? 'Review posts' : scheduledCount > 0 ? 'View calendar' : setupStep?.key === 'describe' ? 'Tell Oyinca about your business' : setupStep?.key === 'connect' ? 'Connect TikTok' : 'Upload a video'}
         </Link>
       </header>
 
       <ConnectionAttention accounts={connectedAccounts} />
       {bootstrapReady && (
-        <FirstRunChecklist facts={{
-          tiktokConnected: tiktokAccounts.some((a) => a.status === 'CONNECTED'),
-          hasMedia: mediaCount > 0,
-          hasApproved: scheduledCount + publishedCount + (bootstrap?.stats.failedCount ?? 0) > 0,
-          pendingCount,
-          describedBusiness,
-        }} />
+        <FirstRunChecklist facts={firstRunFacts} />
       )}
 
       <FailedPosts onChange={() => void refreshStats()} />
@@ -251,8 +258,8 @@ export default function DashboardPage() {
         </motion.section>
       )}
 
-      {/* Three counts, each opening its page. */}
-      <section aria-labelledby="briefing-title" className="exec-card oy-briefing oy-briefing-3">
+      {/* Three counts, each opening its page. Hidden until there is something to count. */}
+      {!nothingYet && <section aria-labelledby="briefing-title" className="exec-card oy-briefing oy-briefing-3">
         <h2 id="briefing-title" className="sr-only">Your posts</h2>
         {[
           { label: 'To review', value: pendingCount, href: '/dashboard/approval-queue', icon: <Clock className="h-4 w-4" aria-hidden /> },
@@ -264,7 +271,7 @@ export default function DashboardPage() {
             <span className="oy-briefing-value text-numeric">{bootstrapLoading ? '—' : <CountUp value={stat.value} />}</span>
           </Link>
         ))}
-      </section>
+      </section>}
 
       {/* This week's results, only once there are real numbers. The detail lives under Results. */}
       {performance && !('locked' in performance) && performance.hasData && (

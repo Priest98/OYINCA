@@ -1,7 +1,7 @@
 "use client";
 
 import { errorText } from '@/lib/errors';
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { upload } from "@vercel/blob/client";
 import { uploadToR2 } from "@/lib/r2-upload";
 import {
@@ -45,6 +45,12 @@ type MediaApiBody = { message?: string | string[]; status?: string; lastErrorMes
 
 /** A registered upload still untouched after this long is re-requested once. */
 const QUEUE_STALL_MS = 30_000;
+
+function subscribeCoarse(onChange: () => void) {
+  const query = window.matchMedia('(pointer: coarse)');
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
 
 // File type, size limits and error wording live in lib/upload-file.ts.
 // How many files upload+register+trigger concurrently. Registration is now
@@ -192,6 +198,8 @@ interface UploadDropzoneProps {
 export default function UploadDropzone({ onUploaded, mode = 'single', onCarouselAssetReady, onDraftReady, touch = false }: UploadDropzoneProps) {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
+  // Phones and tablets: no drag-and-drop wording, no folder picker (they can't pick folders).
+  const coarse = useSyncExternalStore(subscribeCoarse, () => window.matchMedia('(pointer: coarse)').matches, () => false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
 
@@ -421,29 +429,30 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
         </div>
 
         <p className="text-xs sm:text-sm font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
-          {touch ? "Choose photos or videos" : "Drop videos or photos here"}
+          {touch || coarse ? "Add a video or photo" : "Drop a video or photo here"}
         </p>
         <p className="text-[11px] sm:text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-          {touch ? "Up to 1 GB." : "MP4, MOV, WebM, JPEG, PNG, WebP or GIF. Up to 1 GB."}
+          Videos up to 1 GB.
         </p>
 
-        <div className="flex flex-wrap justify-center items-center gap-3">
+        <div className="flex flex-col justify-center items-center gap-2">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="px-4 rounded-[var(--radius-md)] text-xs font-semibold transition flex items-center space-x-1.5 touch-target btn-primary-gradient"
+            className="px-5 py-3 rounded-[var(--radius-md)] text-sm font-semibold transition flex items-center space-x-2 touch-target btn-primary-gradient"
           >
-            <FileUp className="h-3.5 w-3.5" />
-            <span>Choose files</span>
+            <FileUp className="h-4 w-4" />
+            <span>Choose a video or photo</span>
           </button>
 
-          {!touch && <button
+{/* Folder picking is a computer-only extra, kept as a quiet link. */}
+          {!touch && !coarse && <button
             type="button"
             onClick={() => folderInputRef.current?.click()}
-            className="px-4 rounded-[var(--radius-md)] text-xs font-semibold transition flex items-center space-x-1.5 touch-target btn-secondary"
+            className="touch-target text-xs font-semibold link-neutral hover:underline flex items-center space-x-1.5"
           >
             <FolderUp className="h-3.5 w-3.5" />
-            <span>Choose folder</span>
+            <span>or upload a whole folder</span>
           </button>}
         </div>
 

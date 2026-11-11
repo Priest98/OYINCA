@@ -28,8 +28,9 @@ const fs = require('fs');
      await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.locator('.oy-auth-card [role=alert]')).toContainText('Invalid');
      await expect(page.getByLabel('Email address',{exact:true})).toHaveValue('qa@example.com');
     } else {
-     await page.getByLabel('Full name').fill('QA User');await page.getByLabel('Confirm password',{exact:true}).fill('different');
-     await page.locator('button[type=submit]').click();await expect(page.locator('.oy-auth-card [role=alert]')).toContainText('The passwords don’t match');
+     await page.getByLabel('Full name').fill('QA User');await page.getByLabel('Password',{exact:true}).fill('short');
+     await expect(page.getByLabel('Confirm password')).toHaveCount(0);
+     await page.locator('button[type=submit]').click();await expect(page.locator('.oy-auth-card [role=alert]')).toContainText('at least 8 characters');
     }
    }
    results.push({width,path,...geometry});
