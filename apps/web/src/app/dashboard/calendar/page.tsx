@@ -507,7 +507,7 @@ export default function CalendarPage() {
                   <div
                     key={key}
                     data-drop={`day:${key}`}
-                    className="rounded-[var(--radius-lg)] border p-2.5 min-h-[180px] space-y-2 transition-colors duration-200"
+                    className="rounded-[var(--radius-lg)] border p-2.5 min-h-[96px] sm:min-h-[180px] space-y-2 transition-colors duration-200"
                     style={{
                       backgroundColor: isOver ? 'var(--accent-secondary-subtle)' : 'var(--bg-surface)',
                       borderColor: isOver ? 'var(--accent-secondary)' : 'var(--card-border)',

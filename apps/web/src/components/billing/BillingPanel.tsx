@@ -377,7 +377,7 @@ function limitLines(e: PlanEntitlements): string[] {
   const n = (v: number, one: string, many: string) => (v === -1 ? `Unlimited ${many}` : `${v.toLocaleString('en-US')} ${v === 1 ? one : many}`);
   const lines: string[] = [];
   if (e.clientManagement) lines.push(n(e.maxBrands, 'client workspace', 'client workspaces'));
-  else lines.push(n(e.maxBrands, 'managed account', 'managed accounts'));
+  else lines.push(n(e.maxBrands, 'brand', 'brands'));
   if (e.maxTeamMembers > 1) lines.push(n(e.maxTeamMembers, 'team member', 'team members'));
   lines.push(`${n(e.maxMonthlyPosts, 'post', 'posts')} a month`);
   lines.push(`${formatBytes(e.maxStorageBytes)} storage`);

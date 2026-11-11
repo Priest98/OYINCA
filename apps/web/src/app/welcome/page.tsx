@@ -201,7 +201,7 @@ function Welcome() {
             </button>
             <BackButton onClick={() => setStep('hello')} />
           </div>
-          <p className="welcome-hint">You can add more detail any time in Settings, under Business Brain.</p>
+          <p className="welcome-hint">You can add more detail any time in Settings, under Your business.</p>
         </form>
       )}
 
