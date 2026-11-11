@@ -22,7 +22,6 @@ import {
   CreditCard,
   Wand2,
   Lock,
-  X,
 } from 'lucide-react';
 
 
@@ -44,16 +43,6 @@ interface BusinessBrain {
   hashtagCount: number;
   useEmojis: boolean;
   ctaStyle: string | null;
-}
-
-interface MemoryEntry {
-  id: string;
-  type: string;
-  key: string;
-  value: string;
-  confidence: number;
-  source: string | null;
-  createdAt: string;
 }
 
 const EMPTY_BRAIN: BusinessBrain = {
@@ -320,7 +309,6 @@ export default function SettingsPage() {
   const [contentIdeas, setContentIdeas] = useState<{ pillar: string | null; idea: string; why: string }[] | null>(null);
   const [ideasLoading, setIdeasLoading] = useState(false);
   const [ideasMessage, setIdeasMessage] = useState('');
-  const [memoryEntries, setMemoryEntries] = useState<MemoryEntry[]>([]);
 
   useEffect(() => {
     setLoading(true);
@@ -333,9 +321,8 @@ export default function SettingsPage() {
 
     Promise.all([
       brandFetch<BusinessBrain>('/business-brain'),
-      brandFetch<MemoryEntry[]>('/business-brain/memory'),
     ])
-      .then(([brainData, memories]) => {
+      .then(([brainData]) => {
         setBrain(brainData);
         setPersonalityText((brainData.brandPersonality || []).join(', '));
         setWritingSamplesText((brainData.writingSamples || []).join('\n\n'));
@@ -344,7 +331,6 @@ export default function SettingsPage() {
         setAvoidText((brainData.avoidTopics || []).join(', '));
         setBannedPhrasesText((brainData.bannedPhrases || []).join(', '));
         setCompetitorHandlesText((brainData.competitorHandles || []).join(', '));
-        setMemoryEntries(memories);
       })
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
@@ -429,18 +415,6 @@ export default function SettingsPage() {
     } catch (error) {
       flash(errorText(error) || "Couldn't delete your account.");
       setPrivacyAction(null);
-    }
-  };
-
-  const dismissMemory = async (id: string) => {
-    const previous = memoryEntries;
-    setMemoryEntries((entries) => entries.filter((entry) => entry.id !== id));
-    try {
-      await brandFetch(`/business-brain/memory/${id}/dismiss`, { method: 'POST', body: JSON.stringify({}) });
-      flash('Removed. Oyinca won’t use it again.');
-    } catch {
-      setMemoryEntries(previous);
-      flash("Couldn't remove that memory. Try again.");
     }
   };
 
@@ -850,33 +824,10 @@ export default function SettingsPage() {
                 <ProductsManager />
               </BrainSection>
 
-              <BrainSection title="What Oyinca has learned">
-                <p className="text-body-sm -mt-2" style={{ color: 'var(--text-secondary)' }}>
-                  What Oyinca picked up from your edits and approvals. Remove anything that no longer applies.
-                </p>
-                {memoryEntries.length === 0 ? (
-                  <div className="surface-tile p-4 text-body-sm" style={{ color: 'var(--text-muted)' }}>
-                    Nothing yet. Oyinca learns when you edit, approve or reject drafts.
-                  </div>
-                ) : (
-                  <ul className="space-y-2">
-                    {memoryEntries.map((entry) => (
-                      <li key={entry.id} className="surface-tile p-3.5 flex items-start gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-caption font-bold uppercase" style={{ color: 'var(--accent-secondary)' }}>{entry.type.replaceAll('_', ' ')}</span>
-                            <span className="text-caption" style={{ color: 'var(--text-muted)' }}>{Math.round(entry.confidence * 100)}% confidence</span>
-                          </div>
-                          <p className="text-body-sm mt-1 break-words" style={{ color: 'var(--text-primary)' }}>{entry.value}</p>
-                        </div>
-                        <button type="button" onClick={() => dismissMemory(entry.id)} className="btn-icon-glass h-9 w-9 shrink-0 flex items-center justify-center" aria-label="Remove learned preference">
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </BrainSection>
+              <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+                To see what Oyinca has learned from your edits and results, open{' '}
+                <Link href="/dashboard/brain" className="underline font-semibold">Oyinca Brain</Link>.
+              </p>
               </div>
             </div>
 

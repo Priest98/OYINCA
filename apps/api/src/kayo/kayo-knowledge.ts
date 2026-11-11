@@ -25,7 +25,7 @@ export const KAYO_KNOWLEDGE: KnowledgeSection[] = [
     title: 'What Oyinca does',
     keywords: [],
     body: `Oyinca is an AI social media manager for TikTok. The user uploads a video or photo; Oyinca looks at it, writes a caption and hashtags, suggests a posting time and puts a draft on the Review page. The user reviews and approves it; then it is scheduled and sent to TikTok. Nothing goes to TikTok without the user's approval.
-Menu pages: Home, Upload, Review, Calendar, Results, Settings. Review holds the drafts waiting for approval. Calendar has tabs Week and List (scheduled posts). Results has tabs Posts, Activity and What works. Settings has tabs General, TikTok and Autopilot; General holds Your business, Plan, Profile and Help.`,
+Menu pages: Home, Upload, Review, Calendar, Results, Settings. Review holds the drafts waiting for approval. Calendar has tabs Week and List (scheduled posts). Results has tabs Posts, Activity and What works. Settings has tabs General, TikTok, Autopilot and Oyinca Brain; General holds Your business, Plan, Profile and Help. Oyinca Brain shows what Oyinca knows about the brand in four groups (Brand, Audience, Content, Performance); learned items can be removed there.`,
   },
   {
     id: 'account',

@@ -82,7 +82,7 @@ const navSections: NavSection[] = [
   },
   {
     items: [
-      { label: 'Settings', href: '/dashboard/settings', icon: Settings, also: ['/dashboard/integrations', '/dashboard/engine'] },
+      { label: 'Settings', href: '/dashboard/settings', icon: Settings, also: ['/dashboard/integrations', '/dashboard/engine', '/dashboard/brain'] },
     ],
   },
 ];
@@ -91,7 +91,7 @@ const navSections: NavSection[] = [
 const SECTION_TABS: { label: string; tabs: SectionTab[] }[] = [
   { label: 'Calendar views', tabs: [{ label: 'Calendar', href: '/dashboard/calendar' }, { label: 'List', href: '/dashboard/scheduled' }] },
   { label: 'Results', tabs: [{ label: 'Posts', href: '/dashboard/published' }, { label: 'Activity', href: '/dashboard/analytics' }, { label: 'What works', href: '/dashboard/intelligence' }] },
-  { label: 'Settings', tabs: [{ label: 'General', href: '/dashboard/settings' }, { label: 'TikTok', href: '/dashboard/integrations' }, { label: 'Autopilot', href: '/dashboard/engine' }] },
+  { label: 'Settings', tabs: [{ label: 'General', href: '/dashboard/settings' }, { label: 'TikTok', href: '/dashboard/integrations' }, { label: 'Autopilot', href: '/dashboard/engine' }, { label: 'Oyinca Brain', href: '/dashboard/brain' }] },
 ];
 
 const isNavActive = (item: NavSubItem, pathname: string) => pathname === item.href || (item.also?.includes(pathname) ?? false);
