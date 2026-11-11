@@ -135,7 +135,7 @@ test('R2: "how do I move a post" has a working destination: an Open Calendar act
   assert.equal(KAYO_ACTIONS.open_calendar.href, '/dashboard/calendar');
   assert.match(require('../apps/api/src/kayo/kayo-prompt').KAYO_RULES, /open_calendar/);
   const publish = KAYO_KNOWLEDGE.find((s) => s.id === 'publish').body;
-  assert.match(publish, /on a computer, drag/);
+  assert.match(publish, /On a phone, drag it by the small grip/);
 });
 
 test('R3: Settings tab clicks write ?tab= so a later link to the same tab is still seen', () => {
