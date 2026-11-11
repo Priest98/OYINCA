@@ -35,3 +35,13 @@ Do not import landing treatments into dashboard components. Glass, glow, oversiz
 ## Search landing pages (2026-10-27)
 
 `SeoLanding.tsx` renders the search pages from `seo-pages.ts` (`/tiktok-scheduler`, `/tiktok-caption-generator`, `/ai-social-media-manager`, `/tiktok-marketing-nigeria`): campaign hero with a breadcrumb, the four real steps (the only numbered sequence), plain sections on the alternating sculpted walls, a visible FAQ (also FAQPage data), links to the other guides, one Start free action. Each page carries WebPage, BreadcrumbList and FAQPage JSON-LD, its own canonical and social preview, and is listed in `sitemap.ts`, the footer and `public/llms.txt`. Claims must stay true of the product: no invented numbers, ratings or quotes, and no feature claim before it works in production. After deploying page changes, run `node scripts/indexnow.cjs` to notify Bing.
+
+## Journey card (2026-11-11)
+
+The hero's card now tells the product's whole story in one place. Server-rendered it shows the "Ready for your review" moment with a four-part rail (upload, write, approve, post). When motion is allowed, `LandingMotion.tsx` (`buildJourney`) plays the trip on a loop of about eleven seconds: the video uploads, the caption arrives word by word, Approve is pressed, a tick draws and the post goes live. Rules:
+
+- It only shows what the product really does, in order. It never shows Oyinca making a video.
+- Transforms, opacity and the `--f` fill only; the card's size never changes (checked across a full loop).
+- It has a pause control (anything that moves for more than five seconds needs one), rests while the hero is off screen, and is cleaned up with the rest of the landing motion. Reduced motion: no loop, no control, the static review moment.
+- The moving text is hidden from assistive tech; the group label describes the journey.
+- Wide screens only for now: below 900px the card is hidden, as before.

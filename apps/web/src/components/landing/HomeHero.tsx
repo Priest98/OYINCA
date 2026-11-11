@@ -1,3 +1,4 @@
+import type React from "react";
 import Link from "next/link";
 
 /**
@@ -11,7 +12,8 @@ import Link from "next/link";
  * actions sit over the lower part of it; copy is cut to the essentials.
  *
  * Server-rendered and complete without JavaScript. LandingMotion adds the
- * entrance; prefers-reduced-motion leaves everything static.
+ * entrance and plays the journey card; prefers-reduced-motion leaves
+ * everything static.
  * Asset: /kayo/kayo-hero-crop.webp (head to mid-thigh, 496×1112), a transparent
  * cut-out of the official render (the full figure is /kayo/kayo-hero.webp).
  * Replace in place with a larger render when available.
@@ -45,17 +47,57 @@ export default function HomeHero() {
             fetchPriority="high"
             decoding="async"
           />
-          <div className="ls-kayo-card" role="group" aria-label="Example: a TikTok draft Oyinca prepared, waiting for review">
-            <div className="ls-kayo-card-head">
-              <strong>Ready for your review</strong>
-              <span>TikTok draft</span>
+          {/* The journey card. Server-rendered at the "ready for your review"
+              moment, which is a complete picture on its own. When motion is
+              allowed, LandingMotion plays the whole trip on a loop: the video
+              uploads, Oyinca writes the caption, the creator approves, it is
+              scheduled and posted. The text inside changes while it plays, so
+              it is hidden from assistive tech and the group label says it all. */}
+          <div
+            className="ls-kayo-card ls-journey"
+            role="group"
+            aria-label="Example: a video goes from upload to posted. Oyinca writes the caption and hashtags, you approve, and it posts to TikTok at the planned time."
+          >
+            <div className="ls-journey-body" data-journey="body" aria-hidden="true">
+              <div className="ls-journey-rail">
+                <span style={{ "--f": 1 } as React.CSSProperties} />
+                <span style={{ "--f": 1 } as React.CSSProperties} />
+                <span style={{ "--f": 1 } as React.CSSProperties} />
+                <span style={{ "--f": 0 } as React.CSSProperties} />
+              </div>
+              <div className="ls-journey-clip">
+                <span className="ls-journey-thumb">
+                  <svg viewBox="0 0 12 12" width="10" height="10"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor" /></svg>
+                </span>
+                <span className="ls-journey-file">
+                  <b>new-drop.mp4</b>
+                  <i><em data-journey="progress" /></i>
+                </span>
+              </div>
+              <div className="ls-kayo-card-head">
+                <strong data-journey="title">Ready for your review</strong>
+                <span data-journey="meta">TikTok draft</span>
+              </div>
+              <p className="ls-kayo-card-caption" data-journey="caption">New drop, same Lagos energy. Which colourway are you taking?</p>
+              <p className="ls-kayo-card-tags" data-journey="tags">#sneakers #lagosstyle #ootd</p>
+              <div className="ls-journey-foot">
+                <div className="ls-kayo-card-actions" data-journey="actions">
+                  <span>Edit</span>
+                  <span data-primary="" data-journey="approve">Approve</span>
+                </div>
+                <div className="ls-journey-done" data-journey="done">
+                  <svg viewBox="0 0 20 20" width="20" height="20">
+                    <circle cx="10" cy="10" r="9" fill="currentColor" opacity="0.14" />
+                    <path data-journey="check" d="M5.8 10.4l2.8 2.8 5.6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" pathLength={1} />
+                  </svg>
+                  <span data-journey="done-text">Posts Thu 6:30 PM</span>
+                </div>
+              </div>
             </div>
-            <p className="ls-kayo-card-caption">New drop, same Lagos energy. Which colourway are you taking?</p>
-            <p className="ls-kayo-card-tags">#sneakers #lagosstyle #ootd</p>
-            <div className="ls-kayo-card-actions" aria-hidden="true">
-              <span>Edit</span>
-              <span data-primary="">Approve</span>
-            </div>
+            {/* Shown by LandingMotion only while the loop exists. */}
+            <button type="button" className="ls-journey-toggle" data-journey="toggle" hidden aria-label="Pause the example">
+              <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path data-journey="toggle-icon" d="M3 2h2v8H3zM7 2h2v8H7z" fill="currentColor" /></svg>
+            </button>
           </div>
         </div>
       </div>

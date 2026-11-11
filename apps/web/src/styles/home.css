@@ -199,6 +199,37 @@
 }
 .ls-kayo-card-actions span[data-primary] { background: var(--ls-navy); color: var(--text-on-accent); }
 
+/* ---- Journey card: upload -> caption -> approve -> posted ----
+   Static it shows the review moment. LandingMotion animates transforms,
+   opacity and the --f fill only; the card never changes size. */
+.ls-journey-rail { display: flex; gap: 4px; margin-bottom: 12px; }
+.ls-journey-rail span { position: relative; flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--ls-ink) 12%, transparent); }
+.ls-journey-rail span::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--accent-warm-deep); transform: scaleX(var(--f, 0)); transform-origin: left center; }
+.ls-journey-clip { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.ls-journey-thumb {
+  flex: none; display: grid; place-items: center; width: 30px; height: 40px; border-radius: 8px; color: var(--accent-cream, #F2EBDD);
+  background: linear-gradient(160deg, #3D5148, #24322C); box-shadow: var(--elevation-1);
+}
+.ls-journey-file { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.ls-journey-file b { font-size: 12.5px; font-weight: 600; color: var(--ls-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-journey-file i { display: block; height: 3px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--ls-ink) 12%, transparent); }
+.ls-journey-file em { display: block; height: 100%; border-radius: inherit; background: var(--ls-ready); transform-origin: left center; }
+.ls-journey .ls-kayo-card-caption { min-height: 2.9em; }
+.ls-journey-foot { position: relative; margin-top: 12px; min-height: 34px; }
+.ls-journey-foot .ls-kayo-card-actions { margin-top: 0; }
+.ls-journey-done {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; visibility: hidden; opacity: 0;
+  font-size: 13.5px; font-weight: 600; color: var(--ls-ready-text);
+}
+.ls-journey-done path { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.ls-journey-toggle {
+  position: absolute; top: -12px; right: -12px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.6); color: var(--ls-ink-2); cursor: pointer;
+  background: var(--ls-paper) var(--panel-fill); box-shadow: var(--panel-sheen), var(--elevation-2);
+}
+.ls-journey-toggle::before { content: ""; position: absolute; inset: -8px; } /* 44px touch area */
+.ls-journey-toggle[hidden] { display: none; }
+
 @media (min-width: 900px) {
   .ls-hero-grid { grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 40px; }
   /* Kayo large and close: the crop runs past the hero's lower edge (the hero
