@@ -212,17 +212,35 @@ export class CronController {
     // Kayo screenshots past their 30-day retention.
     const cleanup = await this.kayo.deleteExpiredAttachments().catch((error: any) => { this.logger.warn(`kayo attachment cleanup failed: ${error?.message || error}`); return null; });
     if (cleanup) this.logger.log(`kayo-attachments-expired: deleted ${cleanup.deleted}`);
-    // Delete uploads older than 30 days that never made it to a live post.
-    // Phase 0 of the R2 migration: stops failed/orphaned files piling up
-    // and warns before Vercel Blob's Hobby cap locks us out for 30 days.
-    const ageOut = await this.mediaAgeOut.run(false).catch((error: any) => { this.logger.warn(`media age-out failed: ${error?.message || error}`); return null; });
-    if (ageOut) this.logger.log(`media-ageout: ${JSON.stringify(ageOut)}`);
-    // Published posts free their files when they publish; this catches any that were missed.
-    const published = await this.mediaCleanup.cleanupPublishedLeftovers(false).catch((error: any) => { this.logger.warn(`published media cleanup failed: ${error?.message || error}`); return null; });
-    if (published) this.logger.log(`media-cleanup-published: ${JSON.stringify(published)}`);
     const storage = await this.storageUsage.checkAndAlert().catch((error: any) => { this.logger.warn(`storage usage check failed: ${error?.message || error}`); return null; });
     if (storage) this.logger.log(`storage-usage: ${JSON.stringify(storage)}`);
     return { success: true };
+  }
+
+  /**
+   * Daily storage cleanup, on its own schedule so a slow report never skips it:
+   *  - media of failed uploads and failed/rejected posts that were not retried (2 days),
+   *  - unused uploads and abandoned drafts (30 days),
+   *  - files a published post left behind.
+   * Scheduled, publishing and awaiting-approval posts are never touched.
+   */
+  private async runMediaCleanup(authHeader?: string) {
+    this.assertAuthorized(authHeader);
+    const ageOut = await this.mediaAgeOut.run(false).catch((error: any) => { this.logger.warn(`media age-out failed: ${error?.message || error}`); return null; });
+    if (ageOut) this.logger.log(`media-ageout: ${JSON.stringify(ageOut)}`);
+    const published = await this.mediaCleanup.cleanupPublishedLeftovers(false).catch((error: any) => { this.logger.warn(`published media cleanup failed: ${error?.message || error}`); return null; });
+    if (published) this.logger.log(`media-cleanup-published: ${JSON.stringify(published)}`);
+    return { success: true, ageOut, published };
+  }
+
+  @Get('media-cleanup')
+  async mediaCleanupGet(@Headers('authorization') authHeader?: string) {
+    return this.runMediaCleanup(authHeader);
+  }
+
+  @Post('media-cleanup')
+  async mediaCleanupPost(@Headers('authorization') authHeader?: string) {
+    return this.runMediaCleanup(authHeader);
   }
 
   @Get('daily-report')

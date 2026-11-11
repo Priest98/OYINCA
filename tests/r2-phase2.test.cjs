@@ -210,3 +210,42 @@ test('the dashboard may render R2 media and the file route is not rate limited',
   assert.match(read('apps/api/src/media/media-r2-file.controller.ts'), /@SkipThrottle\(\)/);
   assert.match(read('apps/api/src/storage/r2-provider.ts'), /new URL\(process\.env\.R2_ENDPOINT[^)]*\)\.origin/);
 });
+
+test('server-written files go to R2 first, fall back to Blob, and nested paths stay in Blob', async () => {
+  const blobPuts = [];
+  const make = (r2Handler) => {
+    const svc = new StorageService();
+    const { client, sent } = stubClient(r2Handler);
+    svc.r2 = new R2StorageProvider(client);
+    svc.provider = { isConfigured: () => true, owns: () => false, put: async (pathname) => { blobPuts.push(pathname); return { url: `https://blob.example/${pathname}` }; } };
+    return { svc, sent };
+  };
+
+  // R2 is configured: the file lands there and its URL is on our own domain.
+  let { svc, sent } = make(() => ({}));
+  let out = await svc.uploadBuffer(Buffer.from('x'), 'optimized-tiktok.mp4', 'video/mp4', 'brand1');
+  assert.match(out.url, /^https:\/\/oyinca\.com\/api\/media\/r2\/brand1\//);
+  assert.equal(sent.length, 1);
+  assert.equal(blobPuts.length, 0);
+
+  // R2 refuses the write: Blob takes it, the upload still succeeds.
+  ({ svc } = make(() => { throw new Error('R2 down'); }));
+  out = await svc.uploadFile({ originalname: 'a.jpg', buffer: Buffer.from('x'), mimetype: 'image/jpeg', size: 1 }, 'brand1');
+  assert.match(out.url, /^https:\/\/blob\.example\/brand1\//);
+  assert.equal(blobPuts.length, 1);
+
+  // Kayo screenshots use a nested path and stay in Blob.
+  ({ svc, sent } = make(() => ({})));
+  out = await svc.uploadBuffer(Buffer.from('x'), 'screenshot.png', 'image/png', 'support/brand1');
+  assert.match(out.url, /^https:\/\/blob\.example\/support\/brand1\//);
+  assert.equal(sent.length, 0);
+
+  // The switch: R2_SERVER_WRITES=off sends everything back to Blob.
+  process.env.R2_SERVER_WRITES = 'off';
+  try {
+    ({ svc, sent } = make(() => ({})));
+    out = await svc.uploadBuffer(Buffer.from('x'), 'a.mp4', 'video/mp4', 'brand1');
+    assert.match(out.url, /^https:\/\/blob\.example\//);
+    assert.equal(sent.length, 0);
+  } finally { delete process.env.R2_SERVER_WRITES; }
+});
