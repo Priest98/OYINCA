@@ -1,6 +1,7 @@
 "use client";
 
 import { platformLabel } from '@/lib/platform';
+import ResultsStory from '@/components/intelligence/ResultsStory';
 import React, { useState, useEffect, useCallback } from 'react';
 import SectionHeader from '@/components/ui/SectionHeader';
 import FailedPosts from '@/components/dashboard/FailedPosts';
@@ -83,6 +84,8 @@ export default function PublishedPostsPage() {
       />
 
       <FailedPosts />
+
+      <ResultsStory />
 
       {loading ? (
         <SkeletonListRows count={5} />

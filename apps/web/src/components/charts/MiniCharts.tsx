@@ -45,29 +45,31 @@ export function BarList({ data, format = (v) => String(v), showShare = false, em
 }
 
 /** Vertical columns for a series over time (days, months). */
-export function ColumnChart({ data, height = 120, format = (v) => String(v), label }: {
+export function ColumnChart({ data, height = 120, format = (v) => String(v), label, showTotal = true }: {
   data: Datum[];
   height?: number;
   format?: (v: number) => string;
   label: string;
+  /** Off for series where a sum means nothing (medians, rates). */
+  showTotal?: boolean;
 }) {
   const max = Math.max(...data.map((d) => d.value), 1);
   const total = data.reduce((s, d) => s + d.value, 0);
   return (
     <figure className="m-0">
       <div className="flex items-end gap-[3px]" style={{ height }} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${format(d.value)}`).join(', ')}`}>
-        {data.map((d) => (
+        {data.map((d, index) => (
           <div key={d.label} className="flex-1 min-w-0 h-full flex flex-col justify-end" title={`${d.label}: ${format(d.value)}`}>
             <div
-              className="w-full rounded-t-[3px]"
-              style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value > 0 ? 3 : 1, background: d.value > 0 ? TONE[d.tone ?? 'neutral'] : 'var(--bg-surface-sunken)' }}
+              className="w-full rounded-t-[3px] oy-col-rise"
+              style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value > 0 ? 3 : 1, background: d.value > 0 ? TONE[d.tone ?? 'neutral'] : 'var(--bg-surface-sunken)', animationDelay: `${index * 40}ms` }}
             />
           </div>
         ))}
       </div>
       <figcaption className="mt-2 flex justify-between text-caption" style={{ color: 'var(--text-muted)' }}>
         <span>{data[0]?.label}</span>
-        <span>{total ? `Total ${format(total)}` : ''}</span>
+        <span>{showTotal && total ? `Total ${format(total)}` : ''}</span>
         <span>{data[data.length - 1]?.label}</span>
       </figcaption>
     </figure>
