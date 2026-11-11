@@ -1,5 +1,5 @@
 "use client";
-import { errorText } from '@/lib/errors';
+import { errorText, plainFailure } from '@/lib/errors';
 import { currentStepLabel, stageFromAsset } from '@/lib/processing-stages';
 import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -465,7 +465,7 @@ export default function MediaLibraryPage() {
       const updated = await brandFetch<MediaAsset>(`/media/assets/${asset.id}/process`, { method: 'POST' });
       setAssets((prev) => prev.map((item) => item.id === asset.id ? { ...item, ...updated } : item));
       if (updated.status === 'FAILED') {
-        setError(updated.lastErrorMessage || 'Your file is saved, but captions are unavailable right now. Try again in a few minutes.');
+        setError(plainFailure(updated.lastErrorMessage) || 'Your file is saved, but captions are unavailable right now. Try again in a few minutes.');
       }
     } catch (e) {
       setAssets((prev) => prev.map((item) => item.id === asset.id
@@ -874,7 +874,7 @@ export default function MediaLibraryPage() {
 
                   {asset.status === 'FAILED' && asset.lastErrorMessage && (
                     <div className="absolute bottom-0 inset-x-0 bg-black/70 px-2 py-1">
-                      <p className="text-[11px] text-[var(--accent-error)] truncate">{asset.lastErrorMessage}</p>
+                      <p className="text-[11px] text-[var(--accent-error)] truncate">{plainFailure(asset.lastErrorMessage)}</p>
                     </div>
                   )}
 

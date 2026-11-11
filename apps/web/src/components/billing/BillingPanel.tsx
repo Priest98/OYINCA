@@ -187,7 +187,7 @@ function SubscriptionSummary({ billing, latestPaid, onManage, portalLoading, pos
           note={postsStage === 'reached' ? postLimitMessage : postsStage === 'near' ? 'You’re close to this month’s post limit.' : null}
         />
         <UsageRow
-          label="Social accounts"
+          label="TikTok accounts"
           used={accounts.used}
           limit={accounts.limit}
           note={accountsFull ? `All ${accounts.limit} account slot${accounts.limit === 1 ? '' : 's'} on ${tier} ${accounts.limit === 1 ? 'is' : 'are'} in use. A larger plan adds more.` : null}
@@ -197,7 +197,7 @@ function SubscriptionSummary({ billing, latestPaid, onManage, portalLoading, pos
         )}
         <dl className="grid grid-cols-2 gap-4 text-body-sm">
           <div>
-            <dt className="text-caption" style={{ color: 'var(--text-muted)' }}>AI generations</dt>
+            <dt className="text-caption" style={{ color: 'var(--text-muted)' }}>Captions written this month</dt>
             <dd className="mt-1 tabular-nums" style={{ color: 'var(--text-primary)' }}>
               {billing.usage.aiGenerations.used.toLocaleString('en-US')} of {billing.usage.aiGenerations.limit === -1 ? 'unlimited' : billing.usage.aiGenerations.limit.toLocaleString('en-US')}
             </dd>

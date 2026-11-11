@@ -102,9 +102,9 @@ export default function EngineWorkflowVisualization() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h3 className="text-h3" style={{ color: "var(--text-primary)" }}>
-            Oyinca
+            What Oyinca is doing
           </h3>
-          <p className="text-caption mt-0.5">Live progress</p>
+          <p className="text-caption mt-0.5">Each step lights up as it happens.</p>
         </div>
         <div className="flex items-center gap-1.5">
           <span
@@ -116,7 +116,7 @@ export default function EngineWorkflowVisualization() {
             }}
           />
           <span className="text-overline" style={{ color: isLive ? "var(--accent-success)" : "var(--text-muted)" }}>
-            {isLive ? "Live" : "Idle"}
+            {isLive ? "Working" : "Waiting"}
           </span>
         </div>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { errorText } from '@/lib/errors';
+import { errorText, plainFailure } from '@/lib/errors';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { upload } from "@vercel/blob/client";
 import { uploadToR2 } from "@/lib/r2-upload";
@@ -169,7 +169,7 @@ async function triggerProcessing(brandId: string, assetId: string, automatic = f
     throw new Error(Array.isArray(message) ? message.join(", ") : message);
   }
   if (body?.status === "FAILED") {
-    throw new Error(body.lastErrorMessage || "The caption didn’t generate. Retry it.");
+    throw new Error(plainFailure(body.lastErrorMessage) || "The caption didn’t generate. Retry it.");
   }
   return body;
 }
@@ -292,7 +292,7 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
             if (!asset) return item;
             if (asset.status === "FAILED") {
               const autoRetryAt = asset.processingNextAttemptAt ? new Date(asset.processingNextAttemptAt).getTime() : undefined;
-              return { ...item, status: "error", error: asset.lastErrorMessage || "Processing failed. Retry it.", autoRetryAt };
+              return { ...item, status: "error", error: plainFailure(asset.lastErrorMessage) || "Something went wrong. Try again.", autoRetryAt };
             }
             if (asset.status === "PENDING" || asset.status === "PROCESSING") {
               if (item.status === "error") return { ...item, status: "processing", error: undefined, autoRetryAt: undefined, stage: "queued" };

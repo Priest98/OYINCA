@@ -165,7 +165,7 @@ test('failMediaAttempt records the cause and always releases the AI reservation'
   assert.equal(writes[0].where.processingAttempts, 1, 'a late failure cannot overwrite a newer attempt');
   assert.equal(writes[0].data.status, 'FAILED');
   assert.equal(writes[0].data.processingNextAttemptAt, null);
-  assert.match(writes[0].data.lastErrorMessage, /credentials/);
+  assert.match(writes[0].data.lastErrorMessage, /can’t write captions right now/);
   assert.deepEqual(released, [['v1', 1]]);
 
   engine.prisma = { mediaAsset: { updateMany: async () => { throw new Error('db down'); } } };

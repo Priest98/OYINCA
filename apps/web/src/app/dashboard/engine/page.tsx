@@ -259,11 +259,6 @@ export default function AmaiEnginePage() {
         />
       </div>
 
-      {/* What Oyinca is doing right now, as seven plain steps. */}
-      <div data-tour="tour-engine-activity">
-        <EngineWorkflowVisualization />
-      </div>
-
       {/* ── Oyinca Autopilot: exactly two modes, matching the real
           ApprovalMode enum (MANUAL | AUTO) -- no third "semi-auto" option
           is implied anywhere here. ── */}
@@ -467,6 +462,11 @@ export default function AmaiEnginePage() {
             </>
           ) : null}
         </div>
+      </div>
+
+      {/* What Oyinca is doing right now, as seven plain steps. It sits below the choices: it is something to watch, not something to do. */}
+      <div data-tour="tour-engine-activity">
+        <EngineWorkflowVisualization />
       </div>
 
       {/* Counts, system checks and the activity list: there when wanted, out of the way otherwise. */}

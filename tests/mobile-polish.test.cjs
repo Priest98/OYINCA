@@ -80,3 +80,12 @@ test('dark mode: hashtags and Sign out use the lighter tones (contrast ≥ 4.5:1
   assert.match(css, /\.dark \.m-tags \{ color: var\(--m-terra\); \}/);
   assert.match(css, /\.dark \.m-setting\[data-tone="danger"\] \{ color: #F2A29A; \}/);
 });
+
+test('failure messages reach the screen without the support reference', () => {
+  const errors = read('apps/web/src/lib/errors.ts');
+  const strip = new Function('message', `return (message || '').replace(${errors.match(/\.replace\((\/.*?\/), ''\)/)[1]}, '').trim();`);
+  assert.equal(strip('Oyinca is busy right now. (ref: gemini/gemini-flash-latest 503 UNAVAILABLE)'), 'Oyinca is busy right now.');
+  assert.equal(strip('Plain message.'), 'Plain message.');
+  assert.equal(strip(null), '');
+  assert.match(read('apps/web/src/app/dashboard/media/page.tsx'), /plainFailure\(asset\.lastErrorMessage\)/);
+});

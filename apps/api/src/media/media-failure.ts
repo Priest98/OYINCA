@@ -29,20 +29,20 @@ export function describeMediaFailure(category: AiFailureCategory): string {
     case 'rate_limit':
     case 'provider_unavailable':
     case 'timeout':
-      return 'The video AI provider is busy right now. Oyinca will retry automatically, or you can retry now.';
+      return 'Oyinca is busy right now. It will try again by itself, or you can try again now.';
     case 'invalid_output':
     case 'internal':
-      return 'The video AI returned an unusable answer. Oyinca will retry automatically, or you can retry now.';
+      return 'Oyinca couldn’t write this caption. It will try again by itself, or you can try again now.';
     case 'quota':
-      return 'The video AI usage limit has been reached. Retry after the provider quota resets.';
+      return 'Oyinca can’t write captions right now. Try again in a few hours.';
     case 'auth':
-      return 'The video AI provider rejected Oyinca’s credentials. An administrator needs to update the API key.';
+      return 'Oyinca can’t write captions right now. Your file is saved. Try again later, or ask Kayo for help.';
     case 'unsupported_model':
-      return 'The configured video AI model is unavailable. An administrator needs to update the model setting.';
+      return 'Oyinca can’t write captions right now. Your file is saved. Try again later, or ask Kayo for help.';
     case 'invalid_media':
-      return 'This video could not be analyzed. Re-export it as an MP4 (H.264) under 64 MB and upload again.';
+      return 'Oyinca couldn’t read this video. Save it again as an MP4 and upload it again.';
     case 'not_configured':
-      return 'Video analysis is not configured. An administrator needs to add a video AI provider.';
+      return 'Oyinca can’t write captions right now. Your file is saved. Try again later, or ask Kayo for help.';
   }
 }
 
