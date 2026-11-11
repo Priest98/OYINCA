@@ -10,6 +10,7 @@ import { MetricsService } from '../metrics/metrics.service';
 import { LearningService } from '../metrics/learning.service';
 import { OyincaBrainService } from '../business-brain/oyinca-brain.service';
 import { MediaAgeOutService } from '../admin/media-ageout.service';
+import { MediaCleanupService } from '../admin/media-cleanup.service';
 import { StorageUsageService } from '../admin/storage-usage.service';
 
 /**
@@ -59,6 +60,7 @@ export class CronController {
     private readonly oyincaBrain: OyincaBrainService,
     private readonly kayo: KayoService,
     private readonly mediaAgeOut: MediaAgeOutService,
+    private readonly mediaCleanup: MediaCleanupService,
     private readonly storageUsage: StorageUsageService,
   ) {}
 
@@ -215,6 +217,9 @@ export class CronController {
     // and warns before Vercel Blob's Hobby cap locks us out for 30 days.
     const ageOut = await this.mediaAgeOut.run(false).catch((error: any) => { this.logger.warn(`media age-out failed: ${error?.message || error}`); return null; });
     if (ageOut) this.logger.log(`media-ageout: ${JSON.stringify(ageOut)}`);
+    // Published posts free their files when they publish; this catches any that were missed.
+    const published = await this.mediaCleanup.cleanupPublishedLeftovers(false).catch((error: any) => { this.logger.warn(`published media cleanup failed: ${error?.message || error}`); return null; });
+    if (published) this.logger.log(`media-cleanup-published: ${JSON.stringify(published)}`);
     const storage = await this.storageUsage.checkAndAlert().catch((error: any) => { this.logger.warn(`storage usage check failed: ${error?.message || error}`); return null; });
     if (storage) this.logger.log(`storage-usage: ${JSON.stringify(storage)}`);
     return { success: true };

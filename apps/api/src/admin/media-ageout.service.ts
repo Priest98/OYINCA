@@ -27,8 +27,14 @@ import { deleteStoredFiles, storedFileUrls } from '../media/stored-files';
 export class MediaAgeOutService {
   private readonly logger = new Logger(MediaAgeOutService.name);
 
-  /** Files older than this with no live use are deleted. */
+  /** Files older than this with no live use (abandoned drafts, quiet approvals) are deleted. */
   static readonly AGE_OUT_DAYS = 30;
+  /**
+   * Media of a failed upload or a failed/rejected post is deleted after this
+   * grace period. A retry moves the post back to SCHEDULED/PUBLISHING, which
+   * is never touched, so only media that was not retried is removed.
+   */
+  static readonly FAILED_GRACE_DAYS = 2;
   /** Hard cap per run, so one long run can't hog the function's budget. */
   static readonly BATCH = 200;
 
@@ -36,17 +42,20 @@ export class MediaAgeOutService {
 
   async run(dryRun: boolean): Promise<{ dryRun: boolean; freed: number; files: number; bytes: number; skippedShared: number }> {
     const cutoff = new Date(Date.now() - MediaAgeOutService.AGE_OUT_DAYS * 86_400_000);
+    const failedCutoff = new Date(Date.now() - MediaAgeOutService.FAILED_GRACE_DAYS * 86_400_000);
     // Candidates: still holding a file, old enough, and not currently in
     // flight. A post that is cancelled or needs approval and has gone quiet
     // for a month is treated as abandoned.
     const assets = await this.prisma.mediaAsset.findMany({
       where: {
         blobUrl: { not: null },
-        updatedAt: { lt: cutoff },
         OR: [
-          { postMedia: { none: {} } },
-          { status: MediaStatus.FAILED },
-          { postMedia: { every: { post: { status: { in: [PostStatus.REJECTED, PostStatus.NEEDS_APPROVAL, PostStatus.DRAFT] } } } } },
+          // Failed upload, or every post it was on failed or was rejected: short grace.
+          { updatedAt: { lt: failedCutoff }, status: MediaStatus.FAILED },
+          { updatedAt: { lt: failedCutoff }, postMedia: { some: {}, every: { post: { status: { in: [PostStatus.REJECTED, PostStatus.FAILED] } } } } },
+          // Anything else unused (never attached, awaiting approval, draft): a month.
+          { updatedAt: { lt: cutoff }, postMedia: { none: {} } },
+          { updatedAt: { lt: cutoff }, postMedia: { every: { post: { status: { in: [PostStatus.REJECTED, PostStatus.FAILED, PostStatus.NEEDS_APPROVAL, PostStatus.DRAFT] } } } } },
         ],
         NOT: { postMedia: { some: { post: { status: { in: [PostStatus.SCHEDULED, PostStatus.PUBLISHING, PostStatus.PUBLISHED] } } } } },
       },

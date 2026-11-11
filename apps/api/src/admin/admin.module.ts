@@ -28,6 +28,6 @@ import { CustomerActionsService } from './customer-actions.service';
   // AuditLogService is also consumed by BillingModule's PricingAdminService
   // (admin pricing dashboard changes are exactly the kind of privileged,
   // consequential action this audit trail exists for).
-  exports: [ErrorCaptureService, AuditLogService, MediaAgeOutService, StorageUsageService],
+  exports: [ErrorCaptureService, AuditLogService, MediaAgeOutService, MediaCleanupService, StorageUsageService],
 })
 export class AdminModule {}
