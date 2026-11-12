@@ -6,6 +6,7 @@ import { R2_ROUTE, isSafeR2Key } from '../storage/r2-urls';
 
 /** Raster images and the video types Oyinca accepts; never HTML, SVG or scripts. */
 const SERVABLE_CONTENT_TYPE = /^(image\/(jpeg|png|gif|webp)|video\/(mp4|quicktime|webm))(;|$)/;
+const VIDEO_EXT = /\.(mp4|mov|m4v|webm)$/i;
 const RANGE = /^bytes=\d*-\d*$/;
 
 /**
@@ -26,6 +27,22 @@ export class MediaR2FileController {
     const idx = req.originalUrl.indexOf(R2_ROUTE);
     const key = idx >= 0 ? req.originalUrl.slice(idx + R2_ROUTE.length).split('?')[0] : '';
     if (!isSafeR2Key(key) || !this.storage.r2.isConfigured()) throw new NotFoundException();
+
+    // A browser playing a video in the dashboard is sent straight to a short-lived
+    // signed R2 link, so the video bytes do not pass through (and bill against)
+    // the web host. TikTok and the AI providers do not send this header and are
+    // still served from our own verified domain below.
+    if (req.headers['sec-fetch-dest'] === 'video' && VIDEO_EXT.test(key)) {
+      try {
+        const signed = await this.storage.r2.presignGet(key, 60 * 60);
+        res.setHeader('Cache-Control', 'private, max-age=600');
+        res.setHeader('Vercel-CDN-Cache-Control', 'no-store');
+        res.redirect(302, signed);
+        return;
+      } catch {
+        // Fall through and stream it ourselves.
+      }
+    }
 
     const rangeHeader = typeof req.headers.range === 'string' && RANGE.test(req.headers.range) ? req.headers.range : undefined;
     const object = await this.storage.r2.getStream(key, rangeHeader);

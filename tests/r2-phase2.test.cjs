@@ -178,6 +178,29 @@ test('file route serves allowed types with Range, and 404s everything else', asy
   await assert.rejects(() => mk(() => null).serve(req('/api/media/r2/brand1/gone.png'), fakeRes()), /Not Found/);
 });
 
+test('browser video playback is redirected to a signed R2 link; other callers still stream from our domain', async () => {
+  let signedKey = null;
+  let streamed = 0;
+  const r2 = { isConfigured: () => true, presignGet: async (key) => { signedKey = key; return 'https://acct.r2.cloudflarestorage.com/oyincamedia/' + key + '?X-Amz-Signature=abc'; }, getStream: async () => { streamed++; return { status: 200, body: Readable.from([Buffer.from('abc')]), contentType: 'video/mp4', contentLength: 3 }; } };
+  const c = new MediaR2FileController({ r2 });
+  const redirects = [];
+  const res = fakeRes(); res.redirect = (code, url) => redirects.push([code, url]);
+  await c.serve({ originalUrl: '/api/media/r2/brand1/1-aa-v.mp4', headers: { 'sec-fetch-dest': 'video' } }, res);
+  assert.equal(redirects.length, 1);
+  assert.equal(redirects[0][0], 302);
+  assert.match(redirects[0][1], /X-Amz-Signature/);
+  assert.equal(signedKey, 'brand1/1-aa-v.mp4');
+  assert.equal(streamed, 0, 'no video bytes pass through our server');
+
+  // TikTok / AI fetchers send no Sec-Fetch-Dest: they are streamed as before.
+  await c.serve({ originalUrl: '/api/media/r2/brand1/1-aa-v.mp4', headers: {} }, fakeRes());
+  assert.equal(streamed, 1);
+  // Images are never redirected, even if a header says video.
+  const img = fakeRes(); img.redirect = () => { throw new Error('should not redirect'); };
+  await c.serve({ originalUrl: '/api/media/r2/brand1/1-aa-p.png', headers: { 'sec-fetch-dest': 'video' } }, img);
+  assert.equal(streamed, 2);
+});
+
 test('registration, policy, Gemini and the web uploader are wired for R2 without changing Blob behaviour', () => {
   const media = read('apps/api/src/media/media.service.ts');
   assert.match(media, /r2KeyFromUrl\(dto\.url\)/);
