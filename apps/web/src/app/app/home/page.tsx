@@ -21,6 +21,9 @@ export default function MobileHome() {
   const loadFailed = useCallback(() => brandFetch<MobilePost[]>('/posts?status=FAILED').then((p) => setFailed(Array.isArray(p) ? p : [])).catch(() => {}), []);
   useEffect(() => { void loadFailed(); }, [loadFailed]);
   const [momentum, setMomentum] = useState<Momentum | null>(null);
+  // Same once-a-day limit as the desktop nudge.
+  const [nudgeHidden, setNudgeHidden] = useState(true);
+  useEffect(() => { try { setNudgeHidden(window.localStorage.getItem('oyinca.streakNudge') === new Date().toDateString()); } catch { setNudgeHidden(false); } }, []);
   const loadMomentum = useCallback(() => brandFetch<Momentum>('/engine/momentum').then(setMomentum).catch(() => {}), []);
   useEffect(() => { void loadMomentum(); }, [loadMomentum]);
   const refresh = useCallback(() => Promise.all([refreshBootstrap(), loadFailed(), loadMomentum()]), [refreshBootstrap, loadFailed, loadMomentum]);
@@ -106,8 +109,8 @@ export default function MobileHome() {
       {/* Momentum: real streak and next-week fill, shown only once there is something to show. */}
       {momentum && (momentum.streak.best > 0 || momentum.calendarFill.scheduled > 0) && (
         <section className="m-section" aria-label="Your momentum">
-          {momentum.streak.atRisk && waiting > 0 && (
-            <Link href="/app/queue" className="m-banner mt-0 mb-3" style={{ textDecoration: 'none' }}>
+          {momentum.streak.atRisk && waiting > 0 && !nudgeHidden && (
+            <Link href="/app/queue" onClick={() => { try { window.localStorage.setItem('oyinca.streakNudge', new Date().toDateString()); } catch { /* per-visit only */ } }} className="m-banner mt-0 mb-3" style={{ textDecoration: 'none' }}>
               <Flame className="h-5 w-5 flex-none" aria-hidden />
               <span><b>Your {momentum.streak.current}-day streak needs a post today.</b> Review a draft</span>
             </Link>
