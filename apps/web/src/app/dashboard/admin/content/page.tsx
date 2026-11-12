@@ -94,12 +94,28 @@ export default function AdminContentPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'top' | 'bottom' | 'recent'>('top');
   const [scope, setScope] = useState<VideoScope>('all');
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try { setData(await apiFetch<Data>(`/admin/content-insights?scope=${scope}`)); } catch (e) { setError(errorText(e) || 'Couldn’t load content stats.'); }
   }, [scope]);
   useEffect(() => { void load(); }, [load]);
+
+  const refreshFromTikTok = async () => {
+    setRefreshing(true);
+    setRefreshNote(null);
+    try {
+      const r = await apiFetch<{ accountsChecked: number; videosUpdated: number; accountErrors: number; deferred: number }>('/admin/content-insights/refresh', { method: 'POST' });
+      setRefreshNote(`Pulled fresh numbers from TikTok: ${r.accountsChecked} account${r.accountsChecked === 1 ? '' : 's'}, ${r.videosUpdated} video${r.videosUpdated === 1 ? '' : 's'} updated${r.accountErrors ? `, ${r.accountErrors} account${r.accountErrors === 1 ? '' : 's'} didn’t answer` : ''}${r.deferred ? `, ${r.deferred} left for the next run` : ''}.`);
+      await load();
+    } catch (e) {
+      setRefreshNote(errorText(e) || 'Couldn’t refresh from TikTok. Try again in a minute.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   if (error) return <RetryPanel message={error} onRetry={load} />;
   if (!data) return <div className="exec-card card-pad flex items-center gap-2 text-body-sm" style={{ color: 'var(--text-muted)' }}><RefreshCw className="w-4 h-4 animate-spin" /> Loading content stats…</div>;
@@ -119,10 +135,11 @@ export default function AdminContentPage() {
         <div>
           <h2 className="text-h2" style={{ color: 'var(--text-primary)' }}>Content stats across all users</h2>
           <p className="text-body-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-            Every TikTok video Oyinca has pulled from connected accounts, including posts made before Oyinca. Numbers update with the daily sync{data.lastSyncedAt ? `; last update ${new Date(data.lastSyncedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.{data.capped ? ` Based on the newest ${(data.cap ?? 0).toLocaleString('en-US')} videos; older ones aren’t included.` : ''}
+            Every TikTok video published through Oyinca. Numbers update with the daily sync (17:00 Lagos) or when you press Refresh{data.lastSyncedAt ? `; last update ${new Date(data.lastSyncedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.{data.capped ? ` Based on the newest ${(data.cap ?? 0).toLocaleString('en-US')} videos; older ones aren’t included.` : ''}
           </p>
         </div>
-        <RefreshButton onRefresh={() => void load()} />
+        <RefreshButton onRefresh={() => void refreshFromTikTok()} busy={refreshing} />
+        {refreshNote && <p className="w-full text-caption" role="status" style={{ color: 'var(--text-secondary)' }}>{refreshNote}</p>}
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
