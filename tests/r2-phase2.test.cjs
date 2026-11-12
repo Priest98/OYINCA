@@ -201,6 +201,22 @@ test('browser video playback is redirected to a signed R2 link; other callers st
   assert.equal(streamed, 2);
 });
 
+test('server-side reads of our own R2 file URLs go straight to the bucket, everything else is untouched', async () => {
+  const { directReadUrl } = require(api('storage/r2-provider'));
+  const saved = { ...process.env };
+  Object.assign(process.env, { R2_ENDPOINT: 'https://acct.r2.cloudflarestorage.com', R2_ACCESS_KEY_ID: 'AKIDTEST', R2_SECRET_ACCESS_KEY: 'secrettest', R2_BUCKET: 'oyincamedia' });
+  try {
+    const own = urls.r2FileUrl('brand1/1-aa-v.mp4');
+    const signed = await directReadUrl(own);
+    assert.match(signed, /^https:\/\/[a-z0-9.]*r2\.cloudflarestorage\.com\/.*brand1\/1-aa-v\.mp4\?.*X-Amz-Signature=/);
+    for (const other of ['https://x.public.blob.vercel-storage.com/b/a.mp4', 'https://evil.example.com/api/media/r2/brand1/a.mp4', 'not a url']) {
+      assert.equal(await directReadUrl(other), other);
+    }
+  } finally {
+    for (const k of ['R2_ENDPOINT', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET']) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
+  }
+});
+
 test('registration, policy, Gemini and the web uploader are wired for R2 without changing Blob behaviour', () => {
   const media = read('apps/api/src/media/media.service.ts');
   assert.match(media, /r2KeyFromUrl\(dto\.url\)/);

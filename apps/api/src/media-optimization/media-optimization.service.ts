@@ -1,6 +1,7 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { directReadUrl } from '../storage/r2-provider';
 import { OptimizerRegistryService } from './optimizers/optimizer-registry.service';
 import { ImageOptimizationEngine } from './engines/image-optimization.engine';
 import { VideoOptimizationEngine } from './engines/video-optimization.engine';
@@ -94,7 +95,7 @@ export class MediaOptimizationService {
     const isVideo = asset.mimeType?.startsWith('video/');
     let sourceBuffer: Buffer;
     try {
-      const res = await fetch(asset.blobUrl);
+      const res = await fetch(await directReadUrl(asset.blobUrl));
       if (!res.ok) throw new Error(`Could not download source media (${res.status}).`);
       sourceBuffer = Buffer.from(await res.arrayBuffer());
     } catch (error: any) {
@@ -239,7 +240,7 @@ export class MediaOptimizationService {
 
     const started = Date.now();
     try {
-      const res = await fetch(asset.blobUrl, { signal: AbortSignal.timeout(60_000) });
+      const res = await fetch(await directReadUrl(asset.blobUrl), { signal: AbortSignal.timeout(60_000) });
       if (!res.ok) throw new Error(`download ${res.status}`);
       const source = Buffer.from(await res.arrayBuffer());
       if (!tiktokConversionHelps(probeVideo(source))) { await finish('DONE'); return { status: 'not_needed' }; }

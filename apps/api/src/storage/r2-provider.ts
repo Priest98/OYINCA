@@ -158,3 +158,24 @@ export class R2StorageProvider implements StorageProvider {
     }
   }
 }
+
+let sharedProvider: R2StorageProvider | null = null;
+
+/**
+ * The URL a server-side job should read a file from. Oyinca's own R2 file URLs
+ * (https://oyinca.com/api/media/r2/...) would send every byte out through the
+ * web host and back in again, which counts against its transfer limit, so they
+ * become short-lived signed links straight to the bucket. Anything else, or any
+ * failure, keeps the original URL.
+ */
+export async function directReadUrl(url: string): Promise<string> {
+  try {
+    const key = r2KeyFromUrl(url);
+    if (!key) return url;
+    sharedProvider = sharedProvider || new R2StorageProvider();
+    if (!sharedProvider.isConfigured()) return url;
+    return await sharedProvider.presignGet(key, 15 * 60);
+  } catch {
+    return url;
+  }
+}

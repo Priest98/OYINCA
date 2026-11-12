@@ -12,6 +12,7 @@ import { withRequestDeadline } from '../util/request-deadline';
 import { INLINE_MEDIA_BYTES, MAX_VIDEO_ANALYSIS_BYTES, MAX_LARGE_VIDEO_BYTES } from '../../media/analysis-limits';
 import { isBlobUrl } from '../../storage/blob-hosts';
 import { isR2FileUrl } from '../../storage/r2-urls';
+import { directReadUrl } from '../../storage/r2-provider';
 
 // Overridable without a code change (e.g. GEMINI_MODEL=gemini-flash-lite-latest
 // for lower cost) once the chosen model is verified against this API key.
@@ -316,7 +317,8 @@ export class GeminiProvider implements AiProviderAdapter {
         // reads, so a large file is never held whole in memory. The size comes
         // from a 1-byte range request; everything up to 64 MB keeps the
         // buffered path below, unchanged.
-        const probe = await fetch(url, { headers: { Range: 'bytes=0-0' }, redirect: 'error', signal }).catch(() => null);
+        const readUrl = await directReadUrl(url.href);
+        const probe = await fetch(readUrl, { headers: { Range: 'bytes=0-0' }, redirect: 'error', signal }).catch(() => null);
         await probe?.body?.cancel().catch(() => {});
         const total = probe?.status === 206 ? Number(/\/(\d+)\s*$/.exec(probe.headers.get('content-range') || '')?.[1] || 0) : 0;
         if (total > MAX_VIDEO_ANALYSIS_BYTES) {
@@ -324,7 +326,7 @@ export class GeminiProvider implements AiProviderAdapter {
           parts.push({ fileData: await this.uploadVideoFile(client, part.video_url.url, null, part.video_url.mimeType, signal, uploadedFiles, { size: total }) });
           continue;
         }
-        const response = await fetch(url, { redirect: 'error', signal });
+        const response = await fetch(readUrl, { redirect: 'error', signal });
         if (!response.ok || !response.body) throw new Error('Video could not be loaded for analysis.');
         const reader = response.body.getReader();
         const chunks: Buffer[] = [];
