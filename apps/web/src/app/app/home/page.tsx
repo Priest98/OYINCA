@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CalendarClock, CircleCheck, Inbox, Sparkles, Video } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CircleCheck, Flame, Inbox, Sparkles, Video } from 'lucide-react';
 import { brandFetch, getCurrentUser } from '@/lib/api';
 import { useDashboardData } from '@/lib/DashboardDataContext';
 import { openKayo } from '@/lib/kayo';
 import { platformLabel } from '@/lib/platform';
 import { Cta, MobilePost, PostMedia, greeting, stagger, when } from '@/components/mobile/parts';
 import PullToRefresh from '@/components/mobile/PullToRefresh';
+import type { Momentum } from '@/components/dashboard/MomentumCard';
 
 const KAYO_PROMPTS = ['What does Approve do?', 'When does it post?', 'Make captions sound like me'];
 
@@ -19,7 +20,10 @@ export default function MobileHome() {
   useEffect(() => { setUser(getCurrentUser()); }, []);
   const loadFailed = useCallback(() => brandFetch<MobilePost[]>('/posts?status=FAILED').then((p) => setFailed(Array.isArray(p) ? p : [])).catch(() => {}), []);
   useEffect(() => { void loadFailed(); }, [loadFailed]);
-  const refresh = useCallback(() => Promise.all([refreshBootstrap(), loadFailed()]), [refreshBootstrap, loadFailed]);
+  const [momentum, setMomentum] = useState<Momentum | null>(null);
+  const loadMomentum = useCallback(() => brandFetch<Momentum>('/engine/momentum').then(setMomentum).catch(() => {}), []);
+  useEffect(() => { void loadMomentum(); }, [loadMomentum]);
+  const refresh = useCallback(() => Promise.all([refreshBootstrap(), loadFailed(), loadMomentum()]), [refreshBootstrap, loadFailed, loadMomentum]);
 
   const stats = bootstrap?.stats;
   const waiting = stats?.needsApprovalCount ?? 0;
@@ -98,6 +102,29 @@ export default function MobileHome() {
           </Link>
         </div>
       </section>
+
+      {/* Momentum: real streak and next-week fill, shown only once there is something to show. */}
+      {momentum && (momentum.streak.best > 0 || momentum.calendarFill.scheduled > 0) && (
+        <section className="m-section" aria-label="Your momentum">
+          {momentum.streak.atRisk && waiting > 0 && (
+            <Link href="/app/queue" className="m-banner mt-0 mb-3" style={{ textDecoration: 'none' }}>
+              <Flame className="h-5 w-5 flex-none" aria-hidden />
+              <span><b>Your {momentum.streak.current}-day streak needs a post today.</b> Review a draft</span>
+            </Link>
+          )}
+          <div className="m-tiles">
+            <div className="m-tile">
+              <span className="m-tile-head"><span className="m-label">Streak</span><span className="m-tile-ic"><Flame className="h-[18px] w-[18px]" aria-hidden /></span></span>
+              <span><span className="m-big m-num">{momentum.streak.current}</span><span className="m-tile-note">{momentum.streak.postedToday ? 'Posted today' : momentum.streak.scheduledToday ? 'Post queued today' : momentum.streak.current > 0 ? 'Post today' : 'days'}</span></span>
+            </div>
+            <div className="m-tile">
+              <span className="m-tile-head"><span className="m-label">Next 7 days</span><span className="m-tile-ic"><CalendarClock className="h-[18px] w-[18px]" aria-hidden /></span></span>
+              <span><span className="m-big m-num">{momentum.calendarFill.filled}/{momentum.calendarFill.capacity}</span><span className="m-tile-note">{momentum.calendarFill.filled >= momentum.calendarFill.capacity ? 'Every slot filled' : `${momentum.calendarFill.capacity - momentum.calendarFill.filled} open`}</span></span>
+            </div>
+          </div>
+          {momentum.learned && <p className="m-sub mt-3"><b>Oyinca learned:</b> {momentum.learned.text}</p>}
+        </section>
+      )}
 
       {/* Kayo, the in-app assistant */}
       <section className="m-section m-kayo" aria-label="Ask Kayo">

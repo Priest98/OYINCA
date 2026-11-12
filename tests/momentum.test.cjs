@@ -4,7 +4,7 @@ const path = require('node:path');
 require('ts-node').register({ project: path.join(__dirname, '../apps/api/tsconfig.json'), transpileOnly: true });
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { computeStreak, buildMomentum } = require('../apps/api/src/engine/momentum');
+const { computeStreak, buildMomentum, phraseInsight, pickLearned } = require('../apps/api/src/engine/momentum');
 
 const at = (day, hour = 12) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00Z`);
 const NOW = at('2026-11-12', 15).getTime(); // Thursday
@@ -90,4 +90,43 @@ test('a miss with no streak to protect does not use the weekly pass', () => {
   const lone = computeStreak([at('2026-11-03')], TZ, NOW);
   assert.equal(lone.current, 0);
   assert.equal(lone.freezeAvailable, true);
+});
+
+test('learned preferences are spoken to the person they describe, only in the known shape', () => {
+  assert.equal(phraseInsight('The user consistently prefers shorter, more concise captions.'), 'You consistently prefer shorter, more concise captions.');
+  assert.equal(phraseInsight('The user prefers captions without emojis.'), 'You prefer captions without emojis.');
+  // Anything unfamiliar is shown as stored rather than guessed at.
+  assert.equal(phraseInsight('Friday videos get fewer views.'), 'Friday videos get fewer views.');
+  assert.equal(phraseInsight('The user is a night owl.'), 'The user is a night owl.');
+});
+
+test('only a recent, solid, active insight is surfaced; the newest wins', () => {
+  const row = (insight, o = {}) => ({ insight, confidence: 0.8, evidenceCount: 10, lastObservedAt: at('2026-11-10'), status: 'ACTIVE', expiresAt: null, ...o });
+  assert.equal(pickLearned([], NOW), null);
+  assert.equal(pickLearned([row('x', { evidenceCount: 2 })], NOW), null);
+  assert.equal(pickLearned([row('x', { confidence: 0.3 })], NOW), null);
+  assert.equal(pickLearned([row('x', { status: 'SUPERSEDED' })], NOW), null);
+  assert.equal(pickLearned([row('x', { lastObservedAt: at('2026-10-01') })], NOW), null);
+  assert.equal(pickLearned([row('x', { expiresAt: at('2026-11-01') })], NOW), null);
+  const got = pickLearned([row('older', { lastObservedAt: at('2026-11-05') }), row('The user prefers short captions.', { lastObservedAt: at('2026-11-11') })], NOW);
+  assert.equal(got.text, 'You prefer short captions.');
+  assert.equal(got.seenTimes, 10);
+});
+
+test('momentum carries the learned line', () => {
+  const m = buildMomentum({ publishedAt: [], scheduledNext7Days: 0, scheduledTotal: 0, postsPerDay: 1, totalViews: 0, totalComments: 0, timeZone: TZ, now: NOW,
+    learnedRows: [{ insight: 'The user prefers captions without emojis.', confidence: 0.9, evidenceCount: 11, lastObservedAt: at('2026-11-08'), status: 'ACTIVE', expiresAt: null }] });
+  assert.equal(m.learned.text, 'You prefer captions without emojis.');
+});
+
+test('the welcome sample clip is recognised by its exact filename and refused at approval', () => {
+  const { isSampleClip, SAMPLE_CLIP_FILENAME } = require('../apps/api/src/engine/sample-media');
+  assert.equal(isSampleClip(SAMPLE_CLIP_FILENAME), true);
+  assert.equal(isSampleClip(' Oyinca-Sample.MP4 '), true);
+  assert.equal(isSampleClip('my-oyinca-sample.mp4'), false);
+  assert.equal(isSampleClip(null), false);
+  const src = require('node:fs').readFileSync(path.join(__dirname, '../apps/api/src/engine/engine.service.ts'), 'utf8');
+  const approve = src.slice(src.indexOf('async approvePost('), src.indexOf('async approvePost(') + 6000);
+  assert.match(approve, /isSampleClip\(m\.asset\?\.filename\)/);
+  assert.ok(approve.indexOf('isSampleClip') < approve.indexOf('reservePostSlot'), 'refuse before taking a monthly credit');
 });

@@ -20,6 +20,7 @@ import { AiPreviewState, aiPreviewState, isAiPreviewEnabled } from '../media-opt
 import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
 import { decideAutopilot } from './autopilot-policy';
 import { buildMomentum } from './momentum';
+import { SAMPLE_CLIP_MESSAGE, isSampleClip } from './sample-media';
 import { nextAutomaticAttempt, storedFailureMessage } from '../media/media-failure';
 import {
   composeTikTokCaption,
@@ -1270,6 +1271,10 @@ export class EngineService {
       throw new BadRequestException('Only posts awaiting approval can be approved.');
     }
 
+    // The welcome sample is for seeing a caption written, never for posting.
+    const allMedia = await this.prisma.postMedia.findMany({ where: { postId }, select: { asset: { select: { filename: true } } } });
+    if (allMedia.some((m) => isSampleClip(m.asset?.filename))) throw new BadRequestException(SAMPLE_CLIP_MESSAGE);
+
     if (overrides?.targets && overrides.targets.length > 0) {
       await this.replaceTargets(brandId, postId, overrides.targets);
     } else {
@@ -1858,7 +1863,7 @@ export class EngineService {
     const now = new Date();
     const weekAhead = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     const soon = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
-    const [brand, config, published, scheduledNext7Days, scheduledTotal, scheduledSoonRows, targets] = await Promise.all([
+    const [brand, config, published, scheduledNext7Days, scheduledTotal, scheduledSoonRows, targets, learnedRows] = await Promise.all([
       this.prisma.brand.findUnique({ where: { id: brandId }, select: { timezone: true } }),
       this.prisma.amaiEngineConfig.findUnique({ where: { brandId }, select: { postsPerDay: true } }),
       this.prisma.post.findMany({
@@ -1875,6 +1880,12 @@ export class EngineService {
         select: { performanceSnapshots: { orderBy: { capturedAt: 'desc' }, take: 1, select: { views: true, comments: true } } },
         take: 1000,
       }),
+      this.prisma.learnedInsight.findMany({
+        where: { brandId, status: 'ACTIVE', lastObservedAt: { gte: new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000) } },
+        select: { insight: true, insightType: true, confidence: true, evidenceCount: true, lastObservedAt: true, status: true, expiresAt: true },
+        orderBy: { lastObservedAt: 'desc' },
+        take: 20,
+      }),
     ]);
     let totalViews = 0;
     let totalComments = 0;
@@ -1890,6 +1901,7 @@ export class EngineService {
       postsPerDay: config?.postsPerDay ?? 1,
       totalViews,
       totalComments,
+      learnedRows,
       timeZone: brand?.timezone || 'UTC',
     });
   }

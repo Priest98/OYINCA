@@ -59,7 +59,12 @@ function harness({ users, memberships = {}, send = async () => true }) {
       },
     },
     organizationMember: { findMany: async ({ where }) => memberships[where.userId] || [] },
-    post: { count: async ({ where }) => { brandQueries.push(where.brandId); return where.status === 'NEEDS_APPROVAL' ? 1 : 0; } },
+    post: {
+      count: async ({ where }) => { brandQueries.push(where.brandId); return where.status === 'NEEDS_APPROVAL' ? 1 : 0; },
+      findMany: async ({ where }) => { brandQueries.push(where.brandId); return []; },
+    },
+    learnedInsight: { findMany: async ({ where }) => { brandQueries.push(where.brandId); return []; } },
+    brand: { findUnique: async ({ where }) => { brandQueries.push(where.id); return { timezone: 'UTC' }; } },
     platformVideo: { findFirst: async ({ where }) => { brandQueries.push(where.brandId); return null; } },
   };
   const email = { sendEmail: async (...a) => { await send(...a); sent.push(a); return true; } };
@@ -169,4 +174,12 @@ test('the Next.js proxy streams any non-GET body through unchanged, so the unsub
 test('the site lets the page use the microphone, or the voice button could never work', () => {
   const cfg = require('node:fs').readFileSync(path.join(__dirname, '../apps/web/next.config.ts'), 'utf8');
   assert.match(cfg, /microphone=\(self\)/);
+});
+
+test('the email carries a streak and one learned line, only when there is something real', () => {
+  const m = D.buildDigestEmail({ name: 'Ada', brands: [{ name: 'Shop', published: 4, top: null, waiting: 0, failed: 0, scheduled: 2, streak: 5, learned: 'You prefer captions without emojis.' }], dashboardUrl: 'https://oyinca.com/dashboard', unsubscribeUrl: 'https://oyinca.com/u' });
+  assert.match(m.text, /5-day posting streak/);
+  assert.match(m.text, /Oyinca learned: You prefer captions without emojis\./);
+  const quiet = D.buildDigestEmail({ name: 'Ada', brands: [{ name: 'Shop', published: 1, top: null, waiting: 0, failed: 0, scheduled: 0, streak: 2, learned: null }], dashboardUrl: 'https://oyinca.com/dashboard', unsubscribeUrl: 'https://oyinca.com/u' });
+  assert.doesNotMatch(quiet.text, /streak|learned/i);
 });

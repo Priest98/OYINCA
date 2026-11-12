@@ -32,6 +32,10 @@ export interface BrandWeek {
   waiting: number;
   failed: number;
   scheduled: number;
+  /** One thing Oyinca learned recently, already phrased for the reader. */
+  learned?: string | null;
+  /** Posting streak in days; only mentioned when it is at least 3. */
+  streak?: number;
 }
 
 export const hasActivity = (b: BrandWeek) => b.published + b.waiting + b.failed + b.scheduled > 0;
@@ -45,6 +49,8 @@ export function buildDigestEmail(input: { name: string | null; brands: BrandWeek
     b.waiting ? `${b.waiting} waiting for your approval` : '',
     b.failed ? `${b.failed} did not publish, worth a look` : '',
     b.scheduled ? `${b.scheduled} scheduled for the next 7 days` : '',
+    b.streak && b.streak >= 3 ? `${b.streak}-day posting streak` : '',
+    b.learned ? `Oyinca learned: ${clip(b.learned, 140)}` : '',
   ].filter(Boolean);
   const subject = brands.length === 1 ? `Your week on Oyinca: ${clip(brands[0].name, 40)}` : 'Your week on Oyinca';
   const text = [hello, '', 'Here is how the last 7 days went.', '', ...brands.flatMap((b) => [b.name, ...lines(b).map((l) => `- ${l}`), '']), `Open Oyinca: ${input.dashboardUrl}`, '', `Don't want this email? Unsubscribe: ${input.unsubscribeUrl}`].join('\n');

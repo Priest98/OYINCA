@@ -11,6 +11,7 @@ export interface Momentum {
   milestones: Milestone[];
   nextMilestone: Milestone | null;
   calendarFill: { filled: number; capacity: number; scheduled: number };
+  learned: { text: string; seenTimes: number; lastObservedAt: string; fromEdits: boolean } | null;
 }
 
 const NUDGE_KEY = 'oyinca.streakNudge';
@@ -58,7 +59,8 @@ export default function MomentumCard({ pendingCount }: { pendingCount: number })
 
   if (!data) return null;
   const { streak, calendarFill, nextMilestone, milestones } = data;
-  const hasSomething = streak.best > 0 || calendarFill.scheduled > 0;
+  const learned = data.learned;
+  const hasSomething = streak.best > 0 || calendarFill.scheduled > 0 || Boolean(learned);
   if (!hasSomething) return null;
 
   const showNudge = streak.atRisk && pendingCount > 0 && !nudgeHidden;
@@ -118,6 +120,14 @@ export default function MomentumCard({ pendingCount }: { pendingCount: number })
           </p>
         </div>
       </div>
+
+      {learned && (
+        <div className="surface-tile p-4 space-y-1">
+          <p className="text-caption font-semibold" style={{ color: 'var(--text-muted)' }}>What Oyinca learned recently</p>
+          <p className="text-body-sm" style={{ color: 'var(--text-primary)' }}>{learned.text}</p>
+          <p className="text-caption" style={{ color: 'var(--text-muted)' }}>{learned.fromEdits ? `Based on ${learned.seenTimes} of your caption edits and choices.` : `Based on ${learned.seenTimes} observations.`} <Link href="/dashboard/brain" className="link-neutral font-semibold hover:underline">See what it knows</Link></p>
+        </div>
+      )}
 
       {(nextMilestone || earned.length > 0) && (
         <div className="space-y-3 border-t pt-4" style={{ borderColor: 'var(--border-subtle)' }}>

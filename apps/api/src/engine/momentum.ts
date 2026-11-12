@@ -17,6 +17,8 @@ export type MomentumInput = {
   /** Latest synced views and comments, summed over published TikTok posts. */
   totalViews: number;
   totalComments: number;
+  /** Recent learned insights for the brand (see pickLearned). */
+  learnedRows?: Parameters<typeof pickLearned>[0];
   timeZone: string;
   now?: number;
 };
@@ -114,5 +116,39 @@ export function buildMomentum(input: MomentumInput) {
     milestones,
     nextMilestone: next,
     calendarFill: { filled: Math.min(input.scheduledNext7Days, capacity), capacity, scheduled: input.scheduledNext7Days },
+    learned: pickLearned(input.learnedRows ?? [], now),
   };
+}
+
+/**
+ * Learned-preference sentences are stored in the third person ("The user
+ * consistently prefers shorter captions."). Shown back to the person they
+ * describe, they should read "You consistently prefer shorter captions."
+ * Only that exact shape is rewritten; anything else is shown as stored.
+ */
+const THIRD_TO_SECOND: Record<string, string> = {
+  prefers: 'prefer', likes: 'like', wants: 'want', uses: 'use', writes: 'write', edits: 'edit', avoids: 'avoid',
+  tends: 'tend', favors: 'favor', favours: 'favour', removes: 'remove', adds: 'add', keeps: 'keep', shortens: 'shorten', changes: 'change',
+};
+export function phraseInsight(text: string): string {
+  const t = (text || '').replace(/\s+/g, ' ').trim();
+  const m = /^The user (?:(consistently|usually|often|always|typically|generally) )?([a-z]+) (.+)$/i.exec(t);
+  if (!m) return t;
+  const verb = THIRD_TO_SECOND[m[2].toLowerCase()];
+  if (!verb) return t;
+  return `You ${m[1] ? `${m[1].toLowerCase()} ` : ''}${verb} ${m[3]}`;
+}
+
+/** The one thing Oyinca has recently learned about this brand, if anything is solid enough to say. */
+export function pickLearned(
+  rows: { insight: string; insightType?: string; confidence: number; evidenceCount: number; lastObservedAt: Date; status: string; expiresAt: Date | null }[],
+  now = Date.now(),
+): { text: string; seenTimes: number; lastObservedAt: string; fromEdits: boolean } | null {
+  const fresh = rows
+    .filter((r) => r.status === 'ACTIVE' && r.confidence >= 0.5 && r.evidenceCount >= 3)
+    .filter((r) => !r.expiresAt || r.expiresAt.getTime() > now)
+    .filter((r) => now - r.lastObservedAt.getTime() <= 14 * DAY_MS)
+    .sort((a, b) => b.lastObservedAt.getTime() - a.lastObservedAt.getTime() || b.confidence - a.confidence);
+  const top = fresh[0];
+  return top ? { text: phraseInsight(top.insight), seenTimes: top.evidenceCount, lastObservedAt: top.lastObservedAt.toISOString(), fromEdits: top.insightType === 'caption_style' } : null;
 }

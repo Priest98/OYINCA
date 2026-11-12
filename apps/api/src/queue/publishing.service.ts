@@ -12,6 +12,7 @@ import { Platform, TargetStatus, PostStatus, MediaStatus, EngineEventType, Conne
 import { decideAutopilot } from '../engine/autopilot-policy';
 import { EntitlementsService } from '../billing/entitlements.service';
 import { getAppUrl } from '../common/app-url.util';
+import { SAMPLE_CLIP_MESSAGE, isSampleClip } from '../engine/sample-media';
 import { readJsonPreservingLongIntegers } from '../common/json-bigint.util';
 import { deriveTikTokCapabilities } from '../oauth/tiktok-capabilities';
 import {
@@ -895,6 +896,10 @@ export class PublishingService {
       }
       if (!mediaAsset?.blobUrl) {
         throw new Error('No media file is attached to this post.');
+      }
+      // Last line of defence: the welcome sample clip is never published, whatever path queued the post.
+      if (orderedMediaAssets.some((a) => isSampleClip(a.filename))) {
+        throw new Error(SAMPLE_CLIP_MESSAGE);
       }
       if (orderedMediaAssets.some((a) => !a.blobUrl)) {
         throw new Error('One or more items in this carousel post are missing their media file.');

@@ -193,9 +193,15 @@ interface UploadDropzoneProps {
   onDraftReady?: (result: { assetId: string; terminal: "approval" | "scheduled" }) => void;
   /** Phone layout (the mobile app): no drag-and-drop wording and no folder picker. */
   touch?: boolean;
+  /** Offers a short sample clip for people with nothing to upload yet. It goes through the same upload and caption steps as their own video. */
+  sample?: { url: string; filename: string };
+  /** Called once the sample clip has been handed to the upload. */
+  onSampleAdded?: () => void;
 }
 
-export default function UploadDropzone({ onUploaded, mode = 'single', onCarouselAssetReady, onDraftReady, touch = false }: UploadDropzoneProps) {
+export default function UploadDropzone({ onUploaded, mode = 'single', onCarouselAssetReady, onDraftReady, touch = false, sample, onSampleAdded }: UploadDropzoneProps) {
+  const [sampleBusy, setSampleBusy] = useState(false);
+  const [sampleError, setSampleError] = useState('');
   const [items, setItems] = useState<UploadItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   // Phones and tablets: no drag-and-drop wording, no folder picker (they can't pick folders).
@@ -405,6 +411,23 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
     uploadFiles(files);
   }
 
+  async function addSample() {
+    if (!sample || sampleBusy) return;
+    setSampleBusy(true);
+    setSampleError('');
+    try {
+      const res = await fetch(sample.url);
+      if (!res.ok) throw new Error('sample unavailable');
+      const blob = await res.blob();
+      onSampleAdded?.();
+      await uploadFiles([{ file: new File([blob], sample.filename, { type: blob.type || 'video/mp4' }), relativePath: sample.filename }]);
+    } catch {
+      setSampleError('The sample clip couldn’t load. Check your connection and try again.');
+    } finally {
+      setSampleBusy(false);
+    }
+  }
+
   function handleDrop(e: React.DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setIsDragging(false);
@@ -454,7 +477,19 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
             <FolderUp className="h-3.5 w-3.5" />
             <span>or upload a whole folder</span>
           </button>}
+          {sample && (
+            <button
+              type="button"
+              onClick={() => void addSample()}
+              disabled={sampleBusy}
+              className="touch-target text-xs font-semibold link-neutral hover:underline"
+            >
+              {sampleBusy ? 'Adding the sample…' : 'No video handy? Try a sample clip'}
+            </button>
+          )}
         </div>
+        {sample && <p className="text-[11px] mt-2" style={{ color: 'var(--text-muted)' }}>The sample is a short AI-made clip, only for seeing how Oyinca writes a caption. It can’t be posted, and it uses one of your captions this month.</p>}
+        {sampleError && <p className="text-[11px] mt-2" role="alert" style={{ color: 'var(--accent-error)' }}>{sampleError}</p>}
 
         <input
           ref={fileInputRef}

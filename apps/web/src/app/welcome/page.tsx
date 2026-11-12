@@ -45,6 +45,7 @@ function Welcome() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState<'approval' | 'scheduled' | null>(null);
+  const [usedSample, setUsedSample] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   // Only two fixed codes are accepted, so a crafted link can't put its own words on the page.
   const connectErrorCode = params.get('connect_error');
@@ -256,7 +257,7 @@ function Welcome() {
           <h1 ref={headingRef} tabIndex={-1} className="welcome-title">Upload your first post.</h1>
           {!tiktok.connected && <p className="welcome-lede">You can upload now and connect TikTok before you approve it.</p>}
           <div className="welcome-upload">
-            <UploadDropzone onDraftReady={onDraftReady} />
+            <UploadDropzone onDraftReady={onDraftReady} sample={{ url: '/sample/oyinca-sample.mp4', filename: 'oyinca-sample.mp4' }} onSampleAdded={() => setUsedSample(true)} />
           </div>
           <div className="welcome-actions">
             <button type="button" className="welcome-quiet" disabled={saving} onClick={() => void finish('skipped', '/dashboard')}>Do this later</button>
@@ -268,13 +269,15 @@ function Welcome() {
       {step === 'done' && (
         <>
           <KayoSays live>
-            {result === 'scheduled' ? 'Done. Your post is prepared and scheduled. You can change it any time.' : 'Your draft is ready. Check the caption, then approve it.'}
+            {usedSample ? 'Here is how I wrote the caption for the sample. It can’t be posted. Reject it and upload your own video.' : result === 'scheduled' ? 'Done. Your post is prepared and scheduled. You can change it any time.' : 'Your draft is ready. Check the caption, then approve it.'}
           </KayoSays>
-          <h1 ref={headingRef} tabIndex={-1} className="welcome-title">{result === 'scheduled' ? 'Your first post is scheduled.' : 'Your first draft is ready.'}</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="welcome-title">{usedSample ? 'Your sample draft is ready.' : result === 'scheduled' ? 'Your first post is scheduled.' : 'Your first draft is ready.'}</h1>
           <p className="welcome-lede">
-            {result === 'scheduled'
-              ? 'Autopilot scheduled it for you. Nothing goes to TikTok until it is due.'
-              : 'Nothing is posted until you approve it. You can edit the caption, hashtags and time first.'}
+            {usedSample
+              ? 'The sample is only for seeing how Oyinca writes. Reject it in Review, then upload your own video to post.'
+              : result === 'scheduled'
+                ? 'Autopilot scheduled it for you. Nothing goes to TikTok until it is due.'
+                : 'Nothing is posted until you approve it. You can edit the caption, hashtags and time first.'}
           </p>
           <div className="welcome-actions">
             <Link href={result === 'scheduled' ? '/dashboard/scheduled' : '/dashboard/approval-queue'} className="btn-primary-gradient touch-target px-6">

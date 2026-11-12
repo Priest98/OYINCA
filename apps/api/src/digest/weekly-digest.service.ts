@@ -3,6 +3,7 @@ import { PostStatus, Platform } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 import { getAppUrl } from '../common/app-url.util';
+import { computeStreak, pickLearned } from '../engine/momentum';
 import { buildDigestEmail, canReceiveDigest, hasActivity, unsubscribeToken, type BrandWeek } from './weekly-digest';
 
 const DAY = 86_400_000;
@@ -72,14 +73,19 @@ export class WeeklyDigestService {
     const since = new Date(now.getTime() - 7 * DAY);
     const until = new Date(now.getTime() + 7 * DAY);
     return Promise.all(brands.map(async (b) => {
-      const [published, waiting, failed, scheduled, top] = await Promise.all([
+      const [published, waiting, failed, scheduled, top, allPublished, learnedRows, brandRow] = await Promise.all([
         this.prisma.post.count({ where: { brandId: b.id, status: PostStatus.PUBLISHED, publishedAt: { gte: since } } }),
         this.prisma.post.count({ where: { brandId: b.id, status: PostStatus.NEEDS_APPROVAL } }),
         this.prisma.post.count({ where: { brandId: b.id, status: PostStatus.FAILED, updatedAt: { gte: since } } }),
         this.prisma.post.count({ where: { brandId: b.id, status: PostStatus.SCHEDULED, scheduledAt: { gte: now, lte: until } } }),
         this.prisma.platformVideo.findFirst({ where: { brandId: b.id, platform: Platform.TIKTOK, postedAt: { gte: since } }, orderBy: { views: 'desc' }, select: { caption: true, views: true } }),
+        this.prisma.post.findMany({ where: { brandId: b.id, status: PostStatus.PUBLISHED, publishedAt: { not: null } }, select: { publishedAt: true }, orderBy: { publishedAt: 'desc' }, take: 500 }),
+        this.prisma.learnedInsight.findMany({ where: { brandId: b.id, status: 'ACTIVE', lastObservedAt: { gte: new Date(now.getTime() - 14 * DAY) } }, select: { insight: true, insightType: true, confidence: true, evidenceCount: true, lastObservedAt: true, status: true, expiresAt: true }, take: 20 }),
+        this.prisma.brand.findUnique({ where: { id: b.id }, select: { timezone: true } }),
       ]);
-      return { name: b.name, published, waiting, failed, scheduled, top: top && top.views > 0 ? { caption: top.caption || '', views: top.views } : null };
+      const streak = computeStreak(allPublished.flatMap((p) => (p.publishedAt ? [p.publishedAt] : [])), brandRow?.timezone || 'UTC', now.getTime()).current;
+      const learned = pickLearned(learnedRows, now.getTime())?.text ?? null;
+      return { name: b.name, published, waiting, failed, scheduled, top: top && top.views > 0 ? { caption: top.caption || '', views: top.views } : null, streak, learned };
     }));
   }
 
