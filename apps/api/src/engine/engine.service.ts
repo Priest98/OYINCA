@@ -19,6 +19,7 @@ import { assertSupportedVideoSize, MAX_VIDEO_ANALYSIS_BYTES } from '../media/ana
 import { AiPreviewState, aiPreviewState, isAiPreviewEnabled } from '../media-optimization/video-preview';
 import { isTikTokDirectPostEnabled } from '../oauth/tiktok-production-status';
 import { decideAutopilot } from './autopilot-policy';
+import { buildMomentum } from './momentum';
 import { nextAutomaticAttempt, storedFailureMessage } from '../media/media-failure';
 import {
   composeTikTokCaption,
@@ -1847,6 +1848,50 @@ export class EngineService {
       // category available, or the bounded search gave up).
       backToBackRepeats: repeats,
     };
+  }
+
+  /**
+   * Streak, milestones and how full the next week is (see momentum.ts). Read
+   * only: counts of the brand's own posts and the latest synced TikTok numbers.
+   */
+  async getMomentum(brandId: string) {
+    const now = new Date();
+    const weekAhead = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const soon = new Date(now.getTime() + 2 * 24 * 60 * 60 * 1000);
+    const [brand, config, published, scheduledNext7Days, scheduledTotal, scheduledSoonRows, targets] = await Promise.all([
+      this.prisma.brand.findUnique({ where: { id: brandId }, select: { timezone: true } }),
+      this.prisma.amaiEngineConfig.findUnique({ where: { brandId }, select: { postsPerDay: true } }),
+      this.prisma.post.findMany({
+        where: { brandId, status: PostStatus.PUBLISHED, publishedAt: { not: null } },
+        select: { publishedAt: true },
+        orderBy: { publishedAt: 'desc' },
+        take: 2000,
+      }),
+      this.prisma.post.count({ where: { brandId, status: PostStatus.SCHEDULED, scheduledAt: { gte: now, lte: weekAhead } } }),
+      this.prisma.post.count({ where: { brandId, status: PostStatus.SCHEDULED, scheduledAt: { gte: now } } }),
+      this.prisma.post.findMany({ where: { brandId, status: PostStatus.SCHEDULED, scheduledAt: { gte: now, lte: soon } }, select: { scheduledAt: true }, take: 50 }),
+      this.prisma.postTarget.findMany({
+        where: { status: TargetStatus.PUBLISHED, providerPostId: { not: null }, post: { brandId } },
+        select: { performanceSnapshots: { orderBy: { capturedAt: 'desc' }, take: 1, select: { views: true, comments: true } } },
+        take: 1000,
+      }),
+    ]);
+    let totalViews = 0;
+    let totalComments = 0;
+    for (const t of targets) {
+      const latest = t.performanceSnapshots[0];
+      if (latest) { totalViews += latest.views; totalComments += latest.comments; }
+    }
+    return buildMomentum({
+      publishedAt: published.flatMap((p) => (p.publishedAt ? [p.publishedAt] : [])),
+      scheduledSoon: scheduledSoonRows.flatMap((p) => (p.scheduledAt ? [p.scheduledAt] : [])),
+      scheduledNext7Days,
+      scheduledTotal,
+      postsPerDay: config?.postsPerDay ?? 1,
+      totalViews,
+      totalComments,
+      timeZone: brand?.timezone || 'UTC',
+    });
   }
 
   private async getBrandPostOrThrow(brandId: string, postId: string) {

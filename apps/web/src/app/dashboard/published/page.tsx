@@ -12,7 +12,7 @@ import { SkeletonListRows } from '@/components/ui/Skeleton';
 import { Reveal } from '@/components/ui/Reveal';
 import { brandFetch } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
-import { CheckCircle2, Video, Eye, Heart, MessageCircle, Share2 } from 'lucide-react';
+import { CheckCircle2, Video, Eye, Heart, MessageCircle, Share2, RefreshCw } from 'lucide-react';
 
 interface PerformanceSnapshot {
   views: number;
@@ -50,6 +50,8 @@ export default function PublishedPostsPage() {
   const [posts, setPosts] = useState<PublishedPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNote, setRefreshNote] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -63,6 +65,21 @@ export default function PublishedPostsPage() {
     }
   }, []);
 
+  // Pull the newest numbers from TikTok now instead of waiting for the daily check.
+  const refreshFromTikTok = useCallback(async () => {
+    setRefreshing(true);
+    setRefreshNote('');
+    try {
+      const r = await brandFetch<{ accountErrors?: number }>('/insights/refresh', { method: 'POST' });
+      await load();
+      setRefreshNote(r?.accountErrors ? 'TikTok did not answer for every account. Try again in a minute.' : 'Updated from TikTok just now.');
+    } catch {
+      setRefreshNote('Couldn’t reach TikTok. Your posts are safe. Try again in a minute.');
+    } finally {
+      setRefreshing(false);
+    }
+  }, [load]);
+
   useEffect(() => { load(); }, [load]);
   useEngineEvents((event) => {
     if (event.type === 'PUBLISH_SUCCEEDED') load();
@@ -74,14 +91,21 @@ export default function PublishedPostsPage() {
         title="Results"
         subtitle="Your published posts and how they did."
         action={error ? undefined : (
-          <Badge variant="success">
-            <span className="flex items-center space-x-1">
-              <CheckCircle2 className="h-3 w-3" />
-              <span>{posts.length} published</span>
-            </span>
-          </Badge>
+          <span className="flex items-center gap-2">
+            <button type="button" className="tt-chip" onClick={() => void refreshFromTikTok()} disabled={refreshing} aria-busy={refreshing}>
+              <RefreshCw className={`h-4 w-4${refreshing ? ' animate-spin' : ''}`} aria-hidden />
+              {refreshing ? 'Checking TikTok…' : 'Refresh numbers'}
+            </button>
+            <Badge variant="success">
+              <span className="flex items-center space-x-1">
+                <CheckCircle2 className="h-3 w-3" />
+                <span>{posts.length} published</span>
+              </span>
+            </Badge>
+          </span>
         )}
       />
+      {refreshNote && <p className="text-caption" role="status" style={{ color: 'var(--text-secondary)' }}>{refreshNote}</p>}
 
       <FailedPosts />
 
@@ -129,6 +153,11 @@ export default function PublishedPostsPage() {
                       <span className="text-caption" style={{ color: 'var(--text-muted)' }}>{platformLabel(platform)}</span>
                     </div>
                     <p className="text-body-sm mt-1 line-clamp-2" style={{ color: 'var(--text-secondary)' }}>{post.caption}</p>
+                    {!snapshot && (
+                      <p className="text-caption mt-2" style={{ color: 'var(--text-muted)' }}>
+                        Numbers appear after Oyinca’s daily check with TikTok, or press Refresh numbers.
+                      </p>
+                    )}
                     {snapshot && (
                       <div className="flex items-center gap-3 mt-2">
                         <StatChip icon={<Eye className="h-3 w-3" />} value={snapshot.views} />

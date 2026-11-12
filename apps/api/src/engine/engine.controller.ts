@@ -44,6 +44,12 @@ export class EngineController {
     return this.engineService.getCalendarInsights(brandId, days ? Number(days) : undefined);
   }
 
+  /** Posting streak, milestones and next-week fill: honest progress signals computed from real posts. */
+  @Get('momentum')
+  async getMomentum(@Param('brandId') brandId: string) {
+    return this.engineService.getMomentum(brandId);
+  }
+
   @RequireBrandPermission('publish')
   @Patch('state')
   async setState(@Param('brandId') brandId: string, @Body('state') state: EngineState) {

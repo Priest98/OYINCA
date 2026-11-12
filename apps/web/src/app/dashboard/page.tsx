@@ -14,6 +14,7 @@ import { ConnectionAttention, FirstRunChecklist } from '@/components/kayo/FirstR
 import { firstRunChecklist } from '@/lib/setup-flow';
 import { useDashboardData, type DashboardPostPreview } from '@/lib/DashboardDataContext';
 import UsageBar from '@/components/billing/UsageBar';
+import MomentumCard from '@/components/dashboard/MomentumCard';
 import {
   CheckCircle2,
   Clock,
@@ -272,6 +273,8 @@ export default function DashboardPage() {
           </Link>
         ))}
       </section>}
+
+      {bootstrapReady && <MomentumCard pendingCount={pendingCount} />}
 
       {/* This week's results, only once there are real numbers. The detail lives under Results. */}
       {performance && !('locked' in performance) && performance.hasData && (

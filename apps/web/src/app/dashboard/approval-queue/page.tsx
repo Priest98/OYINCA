@@ -98,7 +98,9 @@ export default function ApprovalQueuePage() {
   // Home keeps the queue preview and counts from when the dashboard was first
   // opened. Once the server has answered an action here, refresh that shared
   // copy so Home is already current when the person goes back to it.
-  const { refreshStats } = useDashboardData();
+  const { refreshStats, bootstrap } = useDashboardData();
+  const nextAt = bootstrap?.stats.nextScheduled?.scheduledAt;
+  const nextPostLabel = nextAt ? new Date(nextAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : null;
   const syncHome = () => { void refreshStats(); };
   const [accounts, setAccounts] = useState<ConnectedAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -579,7 +581,9 @@ export default function ApprovalQueuePage() {
               <EmptyState
                 icon={<CheckCircle2 className="h-6 w-6" />}
                 title="All caught up"
-                description="Upload a video or photo and Oyinca prepares a draft here for you to review."
+                description={nextPostLabel
+                  ? `Nothing needs your OK. Your next post goes out ${nextPostLabel}. Upload another video and Oyinca prepares a draft here.`
+                  : 'Upload a video or photo and Oyinca prepares a draft here for you to review.'}
               />
             </div>
           ) : (
