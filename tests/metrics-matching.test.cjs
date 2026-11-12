@@ -65,7 +65,7 @@ test('sync stores the public video id and a stats snapshot for a privately publi
   try {
     const service = new MetricsService(prisma, {}, publishing);
     const result = await service.syncTikTokMetrics();
-    assert.deepEqual(result, { accountsChecked: 1, snapshotsCreated: 1, accountErrors: 0, videosStored: 2, idsRepaired: 0, historyImportsCompleted: 0 });
+    assert.deepEqual(result, { accountsChecked: 1, snapshotsCreated: 1, accountErrors: 0, videosStored: 1, idsRepaired: 0, historyImportsCompleted: 0 });
   } finally {
     global.fetch = realFetch;
   }
@@ -119,7 +119,7 @@ function historyPrisma({ account, targets = [], connected = [] }) {
   return { prisma, calls };
 }
 
-test('sync repairs a rounded id, records its stats, and imports videos posted outside Oyinca', async () => {
+test('sync repairs a rounded id, records its stats, and stores only the Oyinca post, not videos posted before it', async () => {
   const account = { id: 'acct-1', platform: 'TIKTOK', brandId: 'brand-1', historyImportedAt: null, historyCursor: null, brand: { organizationId: 'org-1' } };
   const target = { id: 'target-1', providerPostId: '7432108765432101000', socialAccountId: 'acct-1', lastAttemptAt: new Date('2026-10-20T10:00:00Z'), submittedAt: new Date('2026-10-20T10:00:00Z'), post: { caption: 'Our new jollof recipe is here' } };
   const { prisma, calls } = historyPrisma({ account, targets: [target], connected: [{ id: 'acct-1' }] });
@@ -131,50 +131,33 @@ test('sync repairs a rounded id, records its stats, and imports videos posted ou
   ] } }), { status: 200 });
   try {
     const result = await new MetricsService(prisma, {}, publishing).syncTikTokMetrics();
-    assert.deepEqual(result, { accountsChecked: 1, snapshotsCreated: 1, accountErrors: 0, videosStored: 2, idsRepaired: 1, historyImportsCompleted: 1 });
+    assert.deepEqual(result, { accountsChecked: 1, snapshotsCreated: 1, accountErrors: 0, videosStored: 1, idsRepaired: 1, historyImportsCompleted: 0 });
   } finally { global.fetch = realFetch; }
   assert.deepEqual(calls.updates, [{ where: { id: 'target-1', providerPostId: '7432108765432101000' }, data: { providerPostId: '7432108765432101234' } }]);
   assert.equal(calls.snapshots[0].postTargetId, 'target-1');
   assert.equal(calls.snapshots[0].views, 420);
-  // Both videos are stored; only the Oyinca one links to its post.
-  const byId = Object.fromEntries(calls.upserts.map((u) => [u.create.platformVideoId, u.create]));
-  assert.equal(byId['7432108765432101234'].postTargetId, 'target-1');
-  assert.equal(byId['7100000000000000001'].postTargetId, undefined);
-  assert.equal(byId['7100000000000000001'].caption, 'Posted long before Oyinca');
-  assert.equal(byId['7100000000000000001'].views, 9000);
-  assert.equal(byId['7100000000000000001'].organizationId, 'org-1');
-  // Whole history fit in one page: import marked complete, learner told to re-read.
-  assert.equal(calls.accountUpdates[0].data.historyCursor, null);
-  assert.ok(calls.accountUpdates[0].data.historyImportedAt instanceof Date);
-  assert.deepEqual(calls.brainResets, [{ where: { brandId: 'brand-1' }, data: { lastLearnedAt: null } }]);
+  // Only the Oyinca video is stored, linked to its post; the old one is skipped.
+  assert.equal(calls.upserts.length, 1);
+  assert.equal(calls.upserts[0].create.platformVideoId, '7432108765432101234');
+  assert.equal(calls.upserts[0].create.postTargetId, 'target-1');
+  assert.equal(calls.accountUpdates.length, 0);
+  assert.equal(calls.brainResets.length, 0);
 });
 
-test('an account with no Oyinca posts still has its history imported, resuming from the saved cursor', async () => {
-  const account = { id: 'acct-2', platform: 'TIKTOK', brandId: 'brand-2', historyImportedAt: null, historyCursor: '1690000000000', brand: { organizationId: 'org-2' } };
+test('an account that never posted through Oyinca is not synced at all', async () => {
+  const account = { id: 'acct-2', platform: 'TIKTOK', brandId: 'brand-2', historyImportedAt: null, historyCursor: null, brand: { organizationId: 'org-2' } };
   const { prisma, calls } = historyPrisma({ account, connected: [{ id: 'acct-2' }] });
-  const publishing = { ensureFreshAccessToken: async () => 'token', applyTikTokPublishStatus: async () => ({ outcome: 'processing' }) };
-  const cursorsAsked = [];
-  let n = 0;
+  const publishing = { ensureFreshAccessToken: async () => { throw new Error('token must not be read'); }, applyTikTokPublishStatus: async () => ({ outcome: 'processing' }) };
   const realFetch = global.fetch;
-  global.fetch = async (_url, init) => {
-    cursorsAsked.push(JSON.parse(init.body).cursor ?? null);
-    n++;
-    return new Response(JSON.stringify({ error: { code: 'ok' }, data: { has_more: true, cursor: 1680000000000 - n, videos: [video(`71000000000000${String(n).padStart(5, '0')}`, `old video ${n}`, '2025-06-01T12:00:00Z', 100 + n)] } }), { status: 200 });
-  };
+  let fetched = 0;
+  global.fetch = async () => { fetched++; return new Response('{}', { status: 200 }); };
   try {
     const result = await new MetricsService(prisma, {}, publishing).syncTikTokMetrics();
-    assert.equal(result.accountsChecked, 1);
-    assert.equal(result.historyImportsCompleted, 0);
-    assert.equal(result.snapshotsCreated, 0);
+    assert.equal(result.accountsChecked, 0);
+    assert.equal(result.videosStored, 0);
   } finally { global.fetch = realFetch; }
-  // 2 newest pages, then 10 history pages starting from the saved cursor.
-  assert.equal(cursorsAsked.length, 12);
-  assert.equal(cursorsAsked[0], null);
-  assert.equal(cursorsAsked[2], 1690000000000);
-  // Not finished: the next cursor is saved for tomorrow's run.
-  assert.equal(calls.accountUpdates[0].data.historyCursor, String(1680000000000 - 12));
-  assert.equal(calls.accountUpdates[0].data.historyImportedAt, undefined);
-  assert.equal(calls.upserts.length, 12);
+  assert.equal(fetched, 0);
+  assert.equal(calls.upserts.length, 0);
 });
 
 test('history summary: baseline, best window and weekday only with enough evidence', () => {

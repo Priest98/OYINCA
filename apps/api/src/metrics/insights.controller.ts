@@ -37,12 +37,11 @@ export class InsightsController {
     const sync = await this.metrics.syncTikTokMetrics(Date.now() + 30_000, brandId);
     const insightsWritten = await this.learning.runForBrandNow(brandId).catch(() => 0);
     const videos = await this.prisma.platformVideo.count({ where: { brandId } });
-    const pending = await this.prisma.socialAccount.count({ where: { brandId, platform: 'TIKTOK', status: 'CONNECTED', grantedScopes: { has: 'video.list' }, historyImportedAt: null } });
     return {
       videos,
       videosUpdated: sync.videosStored,
       accountErrors: sync.accountErrors,
-      historyComplete: pending === 0,
+      historyComplete: true,
       insightsWritten,
     };
   }
@@ -67,7 +66,7 @@ export class InsightsController {
       select: { historyImportedAt: true },
     })) as { historyImportedAt: Date | null }[];
     const analysis = analyzeVideoHistory(scopeVideos(all, scope), brand.timezone);
-    const sync = { connectedAccounts: accounts.length, historyComplete: accounts.length > 0 && accounts.every((a) => a.historyImportedAt) };
+    const sync = { connectedAccounts: accounts.length, historyComplete: true };
     if (entitlements.analyticsLevel !== 'advanced') {
       // Free plans see that their history is there, not the analysis.
       return { locked: true as const, requiredPlan: 'PRO' as const, videoCount: all.length, sync };

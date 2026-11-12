@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EncryptionService } from '../encryption/encryption.service';
-import { ConnectionStatus, Platform, TargetStatus } from '@prisma/client';
+import { Platform, TargetStatus } from '@prisma/client';
 import { PublishingService } from '../queue/publishing.service';
 import { timedFetch } from '../common/timed-fetch.util';
 import { integerIdDistance, readJsonPreservingLongIntegers } from '../common/json-bigint.util';
@@ -19,11 +19,6 @@ const TRACKING_WINDOW_DAYS = 30;
 // MAX_PAGES_PER_ACCOUNT while tracked posts are still unmatched.
 const MIN_RECENT_PAGES = 2;
 const MAX_PAGES_PER_ACCOUNT = 5;
-
-// Importing an account's older videos (including ones posted before Oyinca)
-// resumes from SocialAccount.historyCursor for this many pages per run, so a
-// large back catalogue is spread over a few daily runs instead of one long one.
-const HISTORY_PAGES_PER_RUN = 10;
 
 // Before the publish-status fix, 19-digit TikTok video ids were stored after
 // float64 rounding (they end in 000). The rounding error is at most 512 at
@@ -163,15 +158,10 @@ export class MetricsService {
       });
     }
 
-    // Every connected account that granted video.list also gets its video
-    // history imported and refreshed, even if it has never posted through
-    // Oyinca. Accounts with tracked posts go first.
-    const connected = await this.prisma.socialAccount.findMany({
-      where: { platform: Platform.TIKTOK, status: ConnectionStatus.CONNECTED, grantedScopes: { has: 'video.list' }, ...(brandId ? { brandId } : {}) },
-      select: { id: true },
-    });
+    // Only accounts that have published through Oyinca are synced. A connected
+    // account with no Oyinca posts (or videos posted before Oyinca) is never
+    // read: its data is not ours to pull until Oyinca posts for it.
     const accountIds = [...targetsByAccount.keys()];
-    for (const a of connected) if (!targetsByAccount.has(a.id)) accountIds.push(a.id);
 
     const result: MetricsSyncResult = { accountsChecked: 0, snapshotsCreated: 0, accountErrors: 0, videosStored: 0, idsRepaired: 0, historyImportsCompleted: 0 };
     let deferred = 0;
@@ -285,28 +275,10 @@ export class MetricsService {
       statsByVideoId.set(video.id, statsOf(video));
     }
 
-    // Older videos, including ones posted before Oyinca: resume where the
-    // last run stopped, a bounded number of pages per run.
-    let historyCompleted = false;
-    if (!account.historyImportedAt) {
-      let historyCursor = account.historyCursor ? Number(account.historyCursor) : recentHasMore ? cursor : undefined;
-      let complete = !account.historyCursor && !recentHasMore;
-      for (let page = 0; !complete && historyCursor !== undefined && page < HISTORY_PAGES_PER_RUN && Date.now() < deadline; page++) {
-        const { videos, cursor: nextCursor, hasMore } = await this.fetchTikTokVideoPage(accessToken, historyCursor);
-        listed.push(...videos);
-        if (!hasMore || nextCursor == null) complete = true;
-        historyCursor = nextCursor ?? undefined;
-      }
-      await this.prisma.socialAccount.update({
-        where: { id: account.id },
-        data: complete ? { historyCursor: null, historyImportedAt: new Date() } : { historyCursor: historyCursor !== undefined ? String(historyCursor) : null },
-      });
-      if (complete) {
-        historyCompleted = true;
-        // Let the weekly learner read the newly imported history at its next pass.
-        await this.prisma.businessBrain.updateMany({ where: { brandId: account.brandId }, data: { lastLearnedAt: null } });
-      }
-    }
+    // Videos posted before Oyinca (or outside it) are deliberately not
+    // imported; only posts Oyinca published are stored below.
+    const historyCompleted = false;
+    void recentHasMore;
 
     let snapshots = 0;
     if (statsByVideoId.size > 0) {
@@ -334,8 +306,9 @@ export class MetricsService {
   ): Promise<number> {
     const organizationId = account.brand?.organizationId;
     if (!organizationId) return 0;
+    // Only videos matched to a post Oyinca published are kept.
     const unique = new Map<string, TikTokListedVideo>();
-    for (const v of listed) if (v?.id) unique.set(String(v.id), v);
+    for (const v of listed) if (v?.id && providerIdToTarget.has(String(v.id))) unique.set(String(v.id), v);
     const now = new Date();
     const videos = [...unique.values()];
     for (let i = 0; i < videos.length; i += STORE_BATCH) {
