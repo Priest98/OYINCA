@@ -4,7 +4,7 @@ import '@/styles/home.css';
 
 import Nav from '@/components/landing/Nav';
 import HomeHero from '@/components/landing/HomeHero';
-import { Ledger, Steps, Control, Learning, Close } from '@/components/landing/HomeSections';
+import { Ledger, Against, Steps, Control, Learning, Close } from '@/components/landing/HomeSections';
 import Pricing from '@/components/landing/Pricing';
 import FAQ from '@/components/landing/FAQ';
 import { FAQ_ITEMS } from '@/components/landing/faq-items';
@@ -146,6 +146,7 @@ export default function Home() {
         {/* One continuous sheet rises over the hero and carries every section to the close. */}
         <div className="ls-sheet">
         <Ledger />
+        <Against />
         <Steps />
         <Control />
         <Learning />

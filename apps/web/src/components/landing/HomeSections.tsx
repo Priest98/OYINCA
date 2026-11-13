@@ -28,6 +28,20 @@ export function Ledger() {
   );
 }
 
+export function Against() {
+  return (
+    <section className="ls-band" aria-labelledby="against-title">
+      <div className="ls-container">
+        <h2 id="against-title" className="ls-heading">Most posts don&rsquo;t fail. They never get posted.</h2>
+        <p className="ls-lede">
+          You film something good, then the caption, the hashtags and the right time pile up, and it sits in your gallery.
+          Oyinca isn&rsquo;t up against another app. It&rsquo;s up against &ldquo;I&rsquo;ll do it later&rdquo;, a messy posting week, and paying someone to do it for you.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 const STEPS = [
   { title: "Add your content" },
   { title: "Oyinca prepares the post" },
