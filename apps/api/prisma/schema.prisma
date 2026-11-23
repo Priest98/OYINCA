@@ -2011,6 +2011,8 @@ model GrowthOsDoc {
   rightsConfirmedBy String?
   uploadedBy       String?
   chunkCount       Int      @default(0)
+  /// Set when an admin changes a built-in document (assignments or content), so reloading the library never overwrites it.
+  editedBy         String?
   createdAt        DateTime @default(now()) @db.Timestamptz(6)
   updatedAt        DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 }
@@ -2023,6 +2025,8 @@ model GrowthOsChunk {
   heading   String?
   text      String
   terms     String[] @default([])
+  /// Framework names in the passage (for example "The Kernel of Good Strategy").
+  tags      String[] @default([])
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
   @@unique([docId, idx])

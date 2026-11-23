@@ -144,7 +144,11 @@ export class GrowthOsController {
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   addPart(@Param('id') id: string, @Body() body: any) { return knowledge.addPart(this.growth, id, body ?? {}); }
   @Post('knowledge/docs/:id/finish') async finish(@Req() req: any, @Param('id') id: string, @Body() body: any) { const d = await knowledge.finishUpload(this.growth, id, body ?? {}); await this.log(req, 'knowledge_processed', id, { status: d.status, quality: d.quality }); return d; }
-  @Patch('knowledge/docs/:id') async updateDoc(@Req() req: any, @Param('id') id: string, @Body() body: any) { const d = await knowledge.updateDoc(this.growth, id, body ?? {}); await this.log(req, 'knowledge_update', id, body); return d; }
+  @Patch('knowledge/docs/:id') async updateDoc(@Req() req: any, @Param('id') id: string, @Body() body: any) { const d = await knowledge.updateDoc(this.growth, id, { ...(body ?? {}), by: req.user.id }); await this.log(req, 'knowledge_update', id, body); return d; }
+  /** Paste a knowledge pack (front matter + one block per book) to set an agent's books and doctrine line. */
+  @Post('knowledge/packs')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async importPack(@Req() req: any, @Body() body: any) { const r = await knowledge.importPack(this.growth, body ?? {}, req.user.id); await this.log(req, 'knowledge_pack', r.agent, { books: r.books.map((b) => `${b.title}:${b.action}`), constitutionVersion: r.constitutionVersion }); return r; }
   @Get('knowledge/retrievals') retrievals(@Query('taskId') taskId?: string, @Query('agent') agent?: string) {
     return this.growth.prisma.growthOsRetrieval.findMany({ where: { ...(taskId ? { taskId } : {}), ...(agent ? { agentKey: agentKey(agent) } : {}) }, orderBy: { createdAt: 'desc' }, take: 100 });
   }

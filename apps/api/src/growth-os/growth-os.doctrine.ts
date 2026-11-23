@@ -1,9 +1,9 @@
 /**
  * The Agent Doctrine Library: each agent's constitution and the built-in framework notes it reads.
  *
- * Copyright: nothing here is text from the books. Every note is Oyinca's own description of
- * publicly discussed ideas, written for these agents, with the book credited. Book text enters
- * the library only when an admin uploads a copy they have the right to use.
+ * Copyright: nothing here is text from the books. The doctrine is the founder's approved packs
+ * (their own summaries); the application notes are Oyinca's own words. Book text enters the
+ * library only when an admin uploads a copy they have the right to use.
  *
  * The constitution has two layers:
  *  - an IMMUTABLE core (non-negotiables, tool permissions, escalation to a person), built from the
@@ -13,6 +13,8 @@
  *    can change and that approved learning proposals extend. Every change is a new version.
  */
 import { AGENTS, AgentKey, AGENT_KEYS } from './growth-os.agents';
+import { APPROVED_PACKS } from './growth-os.doctrine-packs';
+import { bookKey, parsePack, type Pack } from './growth-os.packs';
 
 export interface EditableConstitution {
   mission: string;
@@ -35,14 +37,19 @@ export interface DoctrineDoc {
   /** primary: the agent's foundational book. supporting: read alongside it. */
   agents: Partial<Record<AgentKey, 'primary' | 'supporting' | 'reference'>>;
   topics: string[];
-  sections: { heading: string; points: string[] }[];
+  /** A section is either points written for the agents, or a whole approved block kept verbatim. */
+  sections: { heading: string; points?: string[]; text?: string }[];
+  /** Framework names (bold terms) found in the approved block. */
+  tags?: string[];
 }
 
-// ---- built-in framework notes ---------------------------------------------------------------
-// Primary books carry the full set of sections the doctrine requires (principles, concepts,
-// decision frameworks, procedures, examples, limitations, when to use, agent instructions).
+// ---- application notes for each primary book -------------------------------------------------------
+// The founder's approved packs (growth-os.doctrine-packs.ts) are the doctrine. These notes add what the
+// packs leave to us: Oyinca examples, limitations, when the framework helps, and agent instructions.
+// Only those four sections are used; the rest of each entry is kept for reference.
 
-const PRIMARY: DoctrineDoc[] = [
+const APPLICATION_SECTIONS = ['Examples (Oyinca)', 'Limitations', 'When this framework helps', 'Agent instructions'];
+const PRIMARY_NOTES: DoctrineDoc[] = [
   {
     key: 'rumelt-good-strategy', title: 'Good Strategy/Bad Strategy', author: 'Richard Rumelt', publication: 'Crown Business, 2011', kind: 'BOOK_NOTES',
     agents: { growth_manager: 'primary', analytics: 'reference' }, topics: ['strategy', 'prioritisation', 'focus', 'diagnosis'],
@@ -350,70 +357,6 @@ const PRIMARY: DoctrineDoc[] = [
   },
 ];
 
-/** Supporting books: shorter notes. These assignments are proposals the founder can change on the Knowledge page. */
-const SUPPORTING: DoctrineDoc[] = [
-  { key: 'weinberg-traction', title: 'Traction', author: 'Gabriel Weinberg and Justin Mares', publication: 'Portfolio, 2015', kind: 'BOOK_NOTES', agents: { growth_manager: 'supporting', lead_gen: 'reference' }, topics: ['channels', 'bullseye', 'acquisition'],
-    sections: [{ heading: 'Key ideas', points: ['Spend as much effort on getting traction as on building product.', 'Bullseye framework: brainstorm across many channels, test the most promising few cheaply, then focus on the one that works.', 'Run small, cheap tests with a clear success threshold before committing a channel.'] },
-      { heading: 'Agent instructions', points: ['When choosing channels, propose cheap tests with thresholds; focus on one working channel at a time.'] }] },
-  { key: 'ries-lean-startup', title: 'The Lean Startup', author: 'Eric Ries', publication: 'Crown Business, 2011', kind: 'BOOK_NOTES', agents: { growth_manager: 'supporting', analytics: 'reference', product_intel: 'reference' }, topics: ['experiments', 'validated learning', 'pivot'],
-    sections: [{ heading: 'Key ideas', points: ['Build–measure–learn: ship the smallest test that answers a question.', 'Validated learning beats activity; innovation accounting tracks whether experiments move the real metric.', 'Decide deliberately whether to persevere or pivot based on evidence.'] },
-      { heading: 'Agent instructions', points: ['Frame actions as experiments with a question, a metric and a decision rule.'] }] },
-  { key: 'christensen-competing-against-luck', title: 'Competing Against Luck', author: 'Clayton M. Christensen, Taddy Hall, Karen Dillon and David S. Duncan', publication: 'Harper Business, 2016', kind: 'BOOK_NOTES', agents: { market_intel: 'supporting', product_intel: 'reference', content_strategy: 'reference' }, topics: ['jobs to be done', 'customer needs'],
-    sections: [{ heading: 'Key ideas', points: ['Customers “hire” a product to make progress in a particular circumstance (the job to be done).', 'Understand the circumstance, the functional, social and emotional dimensions, and what they currently hire instead.', 'Competition includes doing nothing and manual workarounds.'] },
-      { heading: 'Agent instructions', points: ['Describe each pain point as a job in a circumstance, including what people use today instead of Oyinca.'] }] },
-  { key: 'dunford-obviously-awesome', title: 'Obviously Awesome', author: 'April Dunford', publication: 'Ambient Press, 2019', kind: 'BOOK_NOTES', agents: { market_intel: 'supporting', content_strategy: 'reference', outreach: 'reference' }, topics: ['positioning', 'competitive alternatives'],
-    sections: [{ heading: 'Key ideas', points: ['Positioning starts from competitive alternatives: what customers would do if the product did not exist.', 'Unique attributes → the value they enable → the customers who care most → the market category that makes the value obvious.'] },
-      { heading: 'Agent instructions', points: ['Compare Oyinca with the real alternative (posting by hand, generic schedulers), not with imagined rivals.'] }] },
-  { key: 'heath-made-to-stick', title: 'Made to Stick', author: 'Chip Heath and Dan Heath', publication: 'Random House, 2007', kind: 'BOOK_NOTES', agents: { content_strategy: 'supporting', outreach: 'reference' }, topics: ['messaging', 'memorability'],
-    sections: [{ heading: 'Key ideas', points: ['Sticky ideas tend to be Simple, Unexpected, Concrete, Credible, Emotional and told as Stories (SUCCESs).', 'Beware the curse of knowledge: say it the way the audience would, with concrete examples.'] },
-      { heading: 'Agent instructions', points: ['Prefer concrete moments over abstract benefits; one core message per idea.'] }] },
-  { key: 'miller-storybrand', title: 'Building a StoryBrand', author: 'Donald Miller', publication: 'HarperCollins Leadership, 2017', kind: 'BOOK_NOTES', agents: { content_strategy: 'supporting' }, topics: ['storytelling', 'messaging'],
-    sections: [{ heading: 'Key ideas', points: ['The customer is the hero; the brand is the guide with a plan.', 'State the problem clearly (external, internal, philosophical), give a simple plan and a direct call to action.'] },
-      { heading: 'Agent instructions', points: ['Make the creator the hero of the video; Oyinca is the guide that handles captions, timing and posting.'] }] },
-  { key: 'anderson-kanban', title: 'Kanban: Successful Evolutionary Change for Your Technology Business', author: 'David J. Anderson', publication: 'Blue Hole Press, 2010', kind: 'BOOK_NOTES', agents: { content_ops: 'supporting' }, topics: ['flow', 'work in progress'],
-    sections: [{ heading: 'Key ideas', points: ['Visualise the work, limit work in progress, and manage flow.', 'Make process rules explicit and improve them in small steps.'] },
-      { heading: 'Agent instructions', points: ['Keep a small number of ideas in progress; flag items stuck at one status.'] }] },
-  { key: 'kleon-show-your-work', title: 'Show Your Work!', author: 'Austin Kleon', publication: 'Workman Publishing, 2014', kind: 'BOOK_NOTES', agents: { content_ops: 'supporting', content_strategy: 'reference' }, topics: ['consistency', 'sharing process'],
-    sections: [{ heading: 'Key ideas', points: ['Share something small every day; document the process, not only results.', 'Consistency builds an audience over time.'] },
-      { heading: 'Agent instructions', points: ['Favour a steady, sustainable posting rhythm over bursts.'] }] },
-  { key: 'blount-fanatical-prospecting', title: 'Fanatical Prospecting', author: 'Jeb Blount', publication: 'Wiley, 2015', kind: 'BOOK_NOTES', agents: { lead_gen: 'supporting' }, topics: ['prospecting discipline', 'pipeline'],
-    sections: [{ heading: 'Key ideas', points: ['An empty pipeline is the main cause of failure; prospect consistently in focused blocks.', 'Balance prospecting channels and keep the database clean.'] },
-      { heading: 'Agent instructions', points: ['Keep a steady daily flow of qualified prospects; never pad the list with poor fits.'] }] },
-  { key: 'roberge-sales-acceleration', title: 'The Sales Acceleration Formula', author: 'Mark Roberge', publication: 'Wiley, 2015', kind: 'BOOK_NOTES', agents: { lead_gen: 'supporting', analytics: 'reference' }, topics: ['qualification', 'data-driven sales'],
-    sections: [{ heading: 'Key ideas', points: ['Use data to define who succeeds as a customer and qualify against those traits.', 'Align marketing and sales around agreed lead definitions and measure each step.'] },
-      { heading: 'Agent instructions', points: ['Update the fit criteria only from evidence about which leads actually replied or converted.'] }] },
-  { key: 'cialdini-influence', title: 'Influence: The Psychology of Persuasion', author: 'Robert B. Cialdini', publication: 'Harper Business, revised edition 2021', kind: 'BOOK_NOTES', agents: { outreach: 'supporting', partnership: 'supporting' }, topics: ['persuasion', 'ethics'],
-    sections: [{ heading: 'Key ideas', points: ['Common principles of influence include reciprocity, commitment and consistency, social proof, liking, authority, scarcity and unity.', 'Use them honestly; invented scarcity or fake social proof is manipulation.'] },
-      { heading: 'Agent instructions', points: ['Give value first (a useful observation or early access); never invent social proof or urgency.'] }] },
-  { key: 'pink-to-sell-is-human', title: 'To Sell Is Human', author: 'Daniel H. Pink', publication: 'Riverhead Books, 2012', kind: 'BOOK_NOTES', agents: { outreach: 'supporting' }, topics: ['attunement', 'clarity'],
-    sections: [{ heading: 'Key ideas', points: ['Attunement (seeing from the other’s side), buoyancy and clarity matter more than pressure.', 'Make the next step easy and clear.'] },
-      { heading: 'Agent instructions', points: ['Write from the creator’s point of view and end with one easy next step.'] }] },
-  { key: 'parker-platform-revolution', title: 'Platform Revolution', author: 'Geoffrey G. Parker, Marshall W. Van Alstyne and Sangeet Paul Choudary', publication: 'W. W. Norton, 2016', kind: 'BOOK_NOTES', agents: { partnership: 'supporting' }, topics: ['platforms', 'ecosystems'],
-    sections: [{ heading: 'Key ideas', points: ['Platforms create value by facilitating interactions between groups; curation and governance keep quality high.', 'Launch strategies include seeding one side and piggybacking on existing networks.'] },
-      { heading: 'Agent instructions', points: ['Value partners who bring quality and fit, not only size; protect trust in the circle.'] }] },
-  { key: 'richardson-get-together', title: 'Get Together: How to Build a Community with Your People', author: 'Bailey Richardson, Kevin Huynh and Kai Elmer Sotto', publication: 'Stripe Press, 2019', kind: 'BOOK_NOTES', agents: { partnership: 'supporting', customer_success: 'reference' }, topics: ['community'],
-    sections: [{ heading: 'Key ideas', points: ['Start a community around people with a shared interest and a clear reason to gather.', 'Begin small, involve members in shaping it, and give them roles as it grows.'] },
-      { heading: 'Agent instructions', points: ['Invite partners into a small, shared purpose (the Creator Circle), and ask for their input.'] }] },
-  { key: 'vaidyanathan-cs-handbook', title: 'The Customer Success Professional’s Handbook', author: 'Ashvin Vaidyanathan and Ruben Rabago', publication: 'Wiley, 2020', kind: 'BOOK_NOTES', agents: { customer_success: 'supporting' }, topics: ['customer success practice'],
-    sections: [{ heading: 'Key ideas', points: ['Customer success is a discipline of driving customer outcomes through segmentation, playbooks and measurement.', 'Playbooks define the trigger, the action and the expected outcome.'] },
-      { heading: 'Agent instructions', points: ['Treat each stalled stage as a playbook: trigger (stall), action (one message), outcome to measure (next stage reached).'] }] },
-  { key: 'eyal-hooked', title: 'Hooked: How to Build Habit-Forming Products', author: 'Nir Eyal with Ryan Hoover', publication: 'Portfolio, 2014', kind: 'BOOK_NOTES', agents: { customer_success: 'supporting', product_intel: 'reference' }, topics: ['habits', 'onboarding'],
-    sections: [{ heading: 'Key ideas', points: ['Habits form through a cycle of trigger, action, variable reward and investment.', 'Reduce the effort of the first action; ethical use means the habit serves the user.'] },
-      { heading: 'Agent instructions', points: ['Make the first action tiny and obvious; tie the reminder to a real trigger in the creator’s routine.'] }] },
-  { key: 'ellis-hacking-growth', title: 'Hacking Growth', author: 'Sean Ellis and Morgan Brown', publication: 'Crown Business, 2017', kind: 'BOOK_NOTES', agents: { analytics: 'supporting', growth_manager: 'reference' }, topics: ['growth process', 'experiments'],
-    sections: [{ heading: 'Key ideas', points: ['Find the product’s “aha moment” and the north star metric tied to it.', 'Run a steady cadence of experiments, prioritised by impact, confidence and ease (ICE).'] },
-      { heading: 'Agent instructions', points: ['Score experiment ideas by impact, confidence and ease; tie each to the north star.'] }] },
-  { key: 'kohavi-trustworthy-experiments', title: 'Trustworthy Online Controlled Experiments', author: 'Ron Kohavi, Diane Tang and Ya Xu', publication: 'Cambridge University Press, 2020', kind: 'BOOK_NOTES', agents: { analytics: 'supporting' }, topics: ['A/B testing', 'statistics'],
-    sections: [{ heading: 'Key ideas', points: ['Controlled experiments are the most reliable way to establish cause and effect online.', 'Define the overall evaluation criterion first; watch for too-small samples and sample-ratio mismatch; distrust surprising results until checked.'] },
-      { heading: 'Agent instructions', points: ['With small numbers, recommend learning experiments and say a reliable A/B test is not yet possible.'] }] },
-  { key: 'cagan-inspired', title: 'Inspired', author: 'Marty Cagan', publication: 'Wiley, 2nd edition 2017', kind: 'BOOK_NOTES', agents: { product_intel: 'supporting' }, topics: ['product management', 'risk'],
-    sections: [{ heading: 'Key ideas', points: ['Address four risks early: value, usability, feasibility and business viability.', 'Product discovery is about quickly separating good ideas from bad before building.'] },
-      { heading: 'Agent instructions', points: ['For each issue, say which risk it reflects.'] }] },
-  { key: 'perri-build-trap', title: 'Escaping the Build Trap', author: 'Melissa Perri', publication: 'O’Reilly Media, 2018', kind: 'BOOK_NOTES', agents: { product_intel: 'supporting' }, topics: ['outcomes over output'],
-    sections: [{ heading: 'Key ideas', points: ['Measure success by outcomes for customers and the business, not by features shipped.', 'Link every product suggestion to the outcome it should move.'] },
-      { heading: 'Agent instructions', points: ['Never recommend a feature without the outcome and evidence behind it.'] }] },
-];
-
 /** Research the agents can cite. Notes cover only findings widely reported; the papers themselves are not ingested. */
 const PAPERS: DoctrineDoc[] = [
   { key: 'berger-milkman-2012', title: 'What Makes Online Content Viral?', author: 'Jonah Berger and Katherine L. Milkman', publication: 'Journal of Marketing Research, 2012', kind: 'PAPER_NOTES', agents: { content_strategy: 'reference', partnership: 'reference' }, topics: ['virality', 'emotion'],
@@ -439,7 +382,42 @@ const LESSONS: DoctrineDoc[] = [
     ] },
 ];
 
-export const DOCTRINE_DOCS: DoctrineDoc[] = [...PRIMARY, ...SUPPORTING, ...PAPERS, ...LESSONS];
+/** Publication details for the approved books (the packs give title and author only). */
+const PUBLICATIONS: Record<string, string> = {
+  'Good Strategy/Bad Strategy': 'Crown Business, 2011', 'High Growth Handbook': 'Stripe Press, 2018', '7 Powers': 'Deep Strategy LLC, 2016',
+  'The Mom Test': 'Self-published, 2013', 'Obviously Awesome': 'Ambient Press, 2019', 'Competing Against Luck': 'Harper Business, 2016',
+  'Contagious: Why Things Catch On': 'Simon & Schuster, 2013', 'Made to Stick': 'Random House, 2007', 'Everybody Writes': 'Wiley, 2014',
+  'The Checklist Manifesto': 'Metropolitan Books, 2009', 'Getting Things Done (GTD)': 'Viking, 2001 (revised 2015)', 'Managing Content Marketing': 'CMI Books, 2011',
+  'Predictable Revenue': 'PebbleStorm, 2011', 'Fanatical Prospecting': 'Wiley, 2015', 'New Sales. Simplified.': 'AMACOM, 2012',
+  'Never Split the Difference': 'Harper Business, 2016', 'Influence: The Psychology of Persuasion': 'Harper Business, revised edition 2021', 'The Ultimate Sales Machine': 'Portfolio, 2007',
+  'The Cold Start Problem': 'Harper Business, 2021', 'The Partnership Economy': 'Wiley, 2021', 'Platform Revolution': 'W. W. Norton, 2016',
+  'Customer Success': 'Wiley, 2016', 'Never Lose a Customer Again': 'Portfolio, 2018', 'The Effortless Experience': 'Portfolio, 2013',
+  'Lean Analytics': 'O’Reilly Media, 2013', 'Trustworthy Online Controlled Experiments': 'Cambridge University Press, 2020', 'The Lean Startup': 'Crown Business, 2011',
+  'Continuous Discovery Habits': 'Product Talk LLC, 2021', 'Inspired': 'Wiley, 2nd edition 2017', 'Escaping the Build Trap': 'O’Reilly Media, 2018',
+};
+
+export const PACKS: Pack[] = APPROVED_PACKS.map(parsePack);
+/** Each agent's doctrine line, from its approved pack. */
+export const AGENT_DOCTRINE: Partial<Record<AgentKey, string>> = Object.fromEntries(PACKS.map((p) => [p.agentKey, p.doctrine ?? '']));
+
+function packDocs(): DoctrineDoc[] {
+  const docs = new Map<string, DoctrineDoc>();
+  for (const pack of PACKS) for (const b of pack.books) {
+    const key = bookKey(b.title);
+    const tier = b.tier === 'primary_bible' ? 'primary' : 'supporting';
+    const app = tier === 'primary' ? (PRIMARY_NOTES.find((n) => n.agents[pack.agentKey] === 'primary')?.sections ?? []).filter((s) => APPLICATION_SECTIONS.includes(s.heading)) : [];
+    const existing = docs.get(key);
+    if (existing) { existing.agents[pack.agentKey] = tier; continue; }
+    docs.set(key, {
+      key, title: b.title, author: b.author, publication: PUBLICATIONS[b.title] ?? 'Publication details not recorded', kind: 'BOOK_NOTES',
+      agents: { [pack.agentKey]: tier }, topics: b.tags.slice(0, 10).map((t) => t.toLowerCase()), tags: b.tags,
+      sections: [{ heading: 'Approved doctrine', text: b.block }, ...app],
+    });
+  }
+  return [...docs.values()];
+}
+
+export const DOCTRINE_DOCS: DoctrineDoc[] = [...packDocs(), ...PAPERS, ...LESSONS];
 
 /** The primary book of each agent (checked by tests: exactly one per agent, matching the founder's assignments). */
 export function primaryDocFor(agent: AgentKey): DoctrineDoc {
@@ -542,7 +520,8 @@ const DEFAULTS: Record<AgentKey, Omit<EditableConstitution, 'learnedProcedures'>
 };
 
 export function defaultConstitution(agent: AgentKey): EditableConstitution {
-  return { ...DEFAULTS[agent], learnedProcedures: [] };
+  // The operating philosophy is the agent's doctrine line from the founder's approved pack.
+  return { ...DEFAULTS[agent], philosophy: AGENT_DOCTRINE[agent] || DEFAULTS[agent].philosophy, learnedProcedures: [] };
 }
 
 /** The part no admin, proposal or document can change. Built from the code-level capabilities. */

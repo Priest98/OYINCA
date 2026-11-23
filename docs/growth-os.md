@@ -138,7 +138,7 @@ Pause in Settings. Nothing outward happens while paused, and nothing ever sends 
 
 ## 8. Testing
 
-- `npm test` includes `tests/growth-os.test.cjs` (79 tests: rules, engine, every agent, approval-bypass attempts, injection, secrets, races, migrations, routes, pages, doctrine, retrieval, learning, activation, evaluation graders).
+- `npm test` includes `tests/growth-os.test.cjs` (83 tests: rules, engine, every agent, approval-bypass attempts, injection, secrets, races, migrations, routes, pages, doctrine, retrieval, learning, activation, evaluation graders).
 - The browser text extractor was run in Chromium against a generated EPUB (normal, DRM-protected, font-obfuscated), Markdown and a real PDF.
 - Nine simulations run the real service against the real schema on an embedded Postgres engine (PGlite):
   1. Migrations apply cleanly from scratch; RLS on.
@@ -168,24 +168,39 @@ Pause in Settings. Nothing outward happens while paused, and nothing ever sends 
 
 ## 11. Agent Doctrine Library
 
-Each agent has a **primary book**, at least **two supporting books**, relevant **research notes**, and the shared **Oyinca lessons** document (`growth-os.doctrine.ts`).
+Each agent reads the **founder-approved Oyinca Agent Doctrine Library**: one primary bible and two supporting books, stored verbatim from the approved packs in `growth-os.doctrine-packs.ts`. Each agent's doctrine line is its operating philosophy.
 
-| Agent | Primary | Supporting (proposed, editable on the Knowledge page) |
-|---|---|---|
-| Growth Manager | Good Strategy/Bad Strategy (Rumelt) | Traction; The Lean Startup; The Cold Start Problem; Lean Analytics |
-| Market Intelligence | The Mom Test (Fitzpatrick) | Competing Against Luck; Obviously Awesome; Continuous Discovery Habits |
-| Content Strategy | Contagious (Berger) | Made to Stick; Building a StoryBrand |
-| Content Operations | The Checklist Manifesto (Gawande) | Kanban (Anderson); Show Your Work! |
-| Lead Generation | Predictable Revenue (Ross & Tyler) | Fanatical Prospecting; The Sales Acceleration Formula |
-| Outreach | Never Split the Difference (Voss) | Influence; To Sell Is Human |
-| Partnerships | The Cold Start Problem (Chen) | Never Split the Difference; Influence; Platform Revolution; Get Together |
-| Customer Success | Customer Success (Mehta, Steinman, Murphy) | The Customer Success Professional’s Handbook; Hooked |
-| Growth Analytics | Lean Analytics (Croll & Yoskovitz) | Hacking Growth; Trustworthy Online Controlled Experiments |
-| Product Intelligence | Continuous Discovery Habits (Torres) | Inspired; Escaping the Build Trap |
+| Agent | Doctrine | Primary bible | Supporting |
+|---|---|---|---|
+| 01 Growth Manager (CGO) | Don't confuse activity with progress. Find the constraint, concentrate resources and solve it. | Good Strategy/Bad Strategy | High Growth Handbook; 7 Powers |
+| 02 Market Intelligence | Evidence before assumptions. | The Mom Test | Obviously Awesome; Competing Against Luck |
+| 03 Content Strategy | Create content that earns attention and moves people towards a decision. | Contagious | Made to Stick; Everybody Writes |
+| 04 Content Operations | Never depend on memory when a checklist can prevent failure. | The Checklist Manifesto | Getting Things Done; Managing Content Marketing |
+| 05 Lead Generation | A qualified lead is more valuable than a thousand random contacts. | Predictable Revenue | Fanatical Prospecting; New Sales. Simplified. |
+| 06 Outreach | Start conversations, don't force transactions. | Never Split the Difference | Influence; The Ultimate Sales Machine |
+| 07 Partnerships | Build partnerships where both sides have a genuine reason to win. | The Cold Start Problem | The Partnership Economy; Platform Revolution |
+| 08 Customer Success | A customer must experience value repeatedly. | Customer Success | Never Lose a Customer Again; The Effortless Experience |
+| 09 Growth Analytics | If a decision cannot be supported by evidence, treat it as a hypothesis. | Lean Analytics | Trustworthy Online Controlled Experiments; The Lean Startup |
+| 10 Product Intelligence | Solve problems that matter to customers. | Continuous Discovery Habits | Inspired; Escaping the Build Trap |
 
-The primary assignments are the founder's. The supporting books are my proposal, because the "approved Oyinca Agent Doctrine Library" list was not supplied. Change them on the Knowledge page.
+Agent 01 uses the fuller second version of its pack, with procedures and limitations. Primary bibles also carry Oyinca application notes: Oyinca examples, limitations, when to use, and agent instructions. Built-in notes from the earlier draft that are not on this list are retired: no longer read, but kept for the record.
 
-**Copyright.** The built-in library is Oyinca's own framework notes, written in its own words and crediting each work. It contains no text from the books. Primary books have all eight required sections: principles, concepts, decision frameworks, procedures, Oyinca examples, limitations, when to use, and agent instructions. Book text enters only when an admin uploads a copy and confirms the right to use it. DRM-protected EPUBs are refused.
+**Ingestion schema, as specified:**
+- **Chunks:** each book section (`## [Book Title]` block) is stored whole as one passage and never split mid-framework. A whole block is passed to the model, up to about 2,600 characters.
+- **Metadata:** every passage carries the agent IDs (`agent_01_cgo` … `agent_10_product_intel`), the priority tier (`primary_bible`, `supporting`, or `cross_agent` when read by another agent), the book title, and framework tags (the bold framework names in the block).
+- **Weights:** an agent's own primary bible counts 1.5, its own supporting books 1.0, and other agents' books 0.7. At most one passage per call comes from another agent's library.
+- **Ranking:** matches use weighted keywords, not pgvector embeddings. Embeddings need an embedding model and key that this environment does not have, so a vector path could not be tested. The weights, tiers and metadata are the same either way, and pgvector can be added as one migration plus an embedding job once a key is in place.
+
+**Knowledge packs:** Knowledge → Knowledge pack accepts one agent's pack in the same format (front matter with `agent_id` and `doctrine`, then one block per book). Importing a pack:
+- Updates or adds each book.
+- Moves the primary bible, so an agent only ever has one.
+- Saves the doctrine line as a new constitution version.
+- Holds any block containing text addressed to an AI until a person releases it.
+- Refuses blocks that contain credentials.
+
+Imported or edited documents are never overwritten when the built-in library reloads. Use this to paste the fuller v2 packs for agents 02–10.
+
+**Copyright.** The doctrine is the founder's approved packs: summaries written for Oyinca, not book text. The application notes and research notes are Oyinca's own words. Packs give principles, frameworks and operational rules; the application notes add Oyinca examples, limitations, when to use, and agent instructions. Book text enters only when an admin uploads a copy and confirms the right to use it. DRM-protected EPUBs are refused.
 
 **Ingestion.** PDF (text layer), EPUB, TXT and Markdown are read in the admin's browser and sent in parts of up to 80 KB, because the API accepts 100 KB per request. Each document records its title, author, publication, assigned agents, source, rights basis, ingestion date, status, topics and extraction quality (0–100). Two checks run before anything becomes searchable:
 - Passages that look like credentials are removed.

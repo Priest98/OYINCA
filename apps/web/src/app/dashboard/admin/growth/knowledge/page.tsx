@@ -20,9 +20,11 @@ type Proposal = { id: string; agentKey: string; title: string; change: string; r
 type Learning = { agents: { agent: string; name: string; outcomes: number; enoughEvidence: boolean; completionRate: number | null; kinds: { kind: string; total: number; successRate: number | null; prevSuccessRate: number | null; change: number | null }[]; learnedProcedures: number; version: number }[]; pendingProposals: number; minEvidence: number };
 type EvalRow = { key: string; agent: string; title: string; tests: string; pending: boolean; difference: number | null; withDoctrine: Res | null; withoutDoctrine: Res | null };
 type Res = { score: number | null; passed: boolean | null; status: string; at: string; details: { checks?: { name: string; pass: boolean; detail?: string }[]; error?: string | null } | null };
-type Retrieval = { id: string; taskId: string | null; agentKey: string; query: string; refs: { id: string; title: string; author: string; heading: string | null; crossAgent: boolean; matched: string[] }[]; applied: { ref: string; principle: string; title: string }[] | null; createdAt: string };
+type Retrieval = { id: string; taskId: string | null; agentKey: string; query: string; refs: { id: string; title: string; author: string; heading: string | null; crossAgent: boolean; tier?: string; matched: string[] }[]; applied: { ref: string; principle: string; title: string }[] | null; createdAt: string };
 
-const SECTIONS = ['Library', 'Upload', 'Constitutions', 'Learning', 'Evaluations', 'Influence'] as const;
+const SECTIONS = ['Library', 'Upload', 'Knowledge pack', 'Constitutions', 'Learning', 'Evaluations', 'Influence'] as const;
+const AGENT_ID: Record<string, string> = { growth_manager: 'agent_01_cgo', market_intel: 'agent_02_market_intel', content_strategy: 'agent_03_content_strategy', content_ops: 'agent_04_content_ops', lead_gen: 'agent_05_lead_gen', outreach: 'agent_06_outreach', partnership: 'agent_07_partnerships', customer_success: 'agent_08_customer_success', analytics: 'agent_09_growth_analytics', product_intel: 'agent_10_product_intel' };
+const TIER: Record<string, string> = { primary_bible: 'primary', supporting: 'supporting', cross_agent: 'another agent’s book' };
 const AGENTS = Object.keys(AGENT_NAME);
 const RIGHTS = [['OWN_WORK', 'My own work'], ['LICENSED_COPY', 'A copy I am licensed to use this way'], ['PUBLIC_DOMAIN', 'Public domain'], ['OPEN_LICENCE', 'Open licence (e.g. Creative Commons)'], ['INDEPENDENT_SUMMARY', 'A summary I wrote myself']];
 const FIELDS: [string, string, boolean][] = [['mission', 'Mission', false], ['philosophy', 'Operating philosophy', false], ['responsibilities', 'Responsibilities', true], ['decisionPrinciples', 'Decision principles', true], ['successMetrics', 'Success metrics', true], ['failureConditions', 'Failure conditions', true], ['escalation', 'Escalation', true], ['learnedProcedures', 'Learned procedures (from approved proposals)', true]];
@@ -43,6 +45,7 @@ export default function GrowthKnowledge() {
       <Notice notice={notice} />
       {tab === 'Library' && <Library onNotice={setNotice} />}
       {tab === 'Upload' && <Upload onNotice={setNotice} onDone={() => setTab('Library')} />}
+      {tab === 'Knowledge pack' && <PackImport onNotice={setNotice} onDone={() => setTab('Library')} />}
       {tab === 'Constitutions' && <Constitutions onNotice={setNotice} />}
       {tab === 'Learning' && <LearningView onNotice={setNotice} />}
       {tab === 'Evaluations' && <Evaluations onNotice={setNotice} />}
@@ -79,12 +82,12 @@ function Library({ onNotice }: { onNotice: NoticeFn }) {
             <li key={d.id} className="surface-tile p-3.5 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-body-sm font-semibold m-0">{d.title} <span style={sec}>· {d.author}</span></p>
-                <Badge variant={d.status === 'READY' && d.enabled ? 'success' : d.status === 'NEEDS_REVIEW' || d.status === 'FAILED' ? 'warning' : 'neutral'}>{!d.enabled ? 'Disabled' : d.status === 'READY' ? 'In use' : d.status === 'NEEDS_REVIEW' ? 'Held for review' : d.status === 'FAILED' ? 'Failed' : 'Processing'}</Badge>
-                {d.primaryFor.map((a) => <Badge key={a} variant="neutral">Primary for {AGENT_NAME[a]}</Badge>)}
+                <Badge variant={d.status === 'READY' && d.enabled ? 'success' : d.status === 'NEEDS_REVIEW' || d.status === 'FAILED' ? 'warning' : 'neutral'}>{d.status === 'RETIRED' ? 'Retired' : !d.enabled ? 'Disabled' : d.status === 'READY' ? 'In use' : d.status === 'NEEDS_REVIEW' ? 'Held for review' : d.status === 'FAILED' ? 'Failed' : 'Processing'}</Badge>
+                {d.agents.map((a) => <Badge key={a} variant="neutral">{AGENT_ID[a]} · {d.primaryFor.includes(a) ? 'primary bible' : 'supporting'}</Badge>)}
               </div>
-              <p className="text-caption m-0" style={muted}>{d.kind.replace('_', ' ').toLowerCase()} · {d.publication ?? 'no publication details'} · {d.source === 'UPLOAD' ? `uploaded (${d.format}, ${d.rightsBasis?.replace('_', ' ').toLowerCase()})` : 'built-in notes'} · {d.chunkCount} passages · extraction quality {d.quality}/100 · added {when(d.createdAt)}</p>
+              <p className="text-caption m-0" style={muted}>{d.kind.replace('_', ' ').toLowerCase()} · {d.publication ?? 'no publication details'} · {d.source === 'UPLOAD' ? `uploaded (${d.format}, ${d.rightsBasis?.replace('_', ' ').toLowerCase()})` : d.source === 'FOUNDER_PACK' ? 'your approved doctrine pack' : 'built-in notes'} · {d.chunkCount} passages · extraction quality {d.quality}/100 · added {when(d.createdAt)}</p>
               {d.qualityNote && d.source === 'UPLOAD' && <p className="text-caption m-0" style={sec}>{d.qualityNote}</p>}
-              {d.topics.length > 0 && <p className="text-caption m-0" style={muted}>Topics: {d.topics.join(', ')}</p>}
+              {d.topics.length > 0 && <p className="text-caption m-0" style={muted}>Frameworks and topics: {d.topics.join(', ')}</p>}
               <details>
                 <summary className="text-body-sm font-semibold cursor-pointer min-h-[44px] flex items-center" style={sec}>Assigned to {d.agents.length} agent(s)</summary>
                 <div className="flex flex-wrap gap-3 mt-2">
@@ -306,11 +309,35 @@ function Influence() {
           <li key={x.id} className="surface-tile p-3.5 space-y-1">
             <p className="text-body-sm font-semibold m-0">{AGENT_NAME[x.agentKey]} · {when(x.createdAt)}</p>
             <p className="text-caption m-0" style={muted}>{x.query}</p>
-            {x.refs.map((ref) => <p key={ref.id} className="text-caption m-0">{ref.id}: {ref.title} · {ref.author}{ref.heading ? ` (${ref.heading.split(': ').pop()})` : ''}{ref.crossAgent ? ' · from another agent’s library' : ''}</p>)}
+            {x.refs.map((ref) => <p key={ref.id} className="text-caption m-0">{ref.id}: {ref.title} · {ref.author}{ref.heading ? ` (${ref.heading.split(': ').pop()})` : ''} · {TIER[ref.tier ?? (ref.crossAgent ? 'cross_agent' : 'supporting')]}</p>)}
             {(x.applied ?? []).length > 0 ? (x.applied ?? []).map((a) => <p key={a.ref} className="text-caption m-0" style={{ color: 'var(--accent-success)' }}>Applied {a.ref}: {a.principle}</p>) : <p className="text-caption m-0" style={muted}>No principle reported as applied.</p>}
           </li>
         ))}</ul>
       )}
     </div>
+  );
+}
+
+function PackImport({ onNotice, onDone }: { onNotice: NoticeFn; onDone: () => void }) {
+  const [text, setText] = useState('');
+  const [rights, setRights] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return; setBusy(true); onNotice(null);
+    try {
+      const r = await growthSend<{ agentId: string; constitutionVersion: number | null; books: { title: string; tier: string; status: string; action: string }[] }>('/knowledge/packs', 'POST', { text, rightsConfirmed: rights, rightsBasis: 'INDEPENDENT_SUMMARY' });
+      const held = r.books.filter((b) => b.status !== 'READY');
+      onNotice({ text: `${r.agentId}: ${r.books.map((b) => `${b.title} (${TIER[b.tier] ?? b.tier}, ${b.action})`).join('; ')}.${r.constitutionVersion ? ` Doctrine line saved as constitution version ${r.constitutionVersion}.` : ''}${held.length ? ` ${held.length} book(s) held or refused: check the Library.` : ''}`, tone: held.length ? 'error' : 'success' });
+      setText(''); onDone();
+    } catch (err) { onNotice({ text: errorText(err) || 'Couldn’t import that pack.', tone: 'error' }); } finally { setBusy(false); }
+  };
+  return (
+    <form onSubmit={submit} className="surface-tile p-4 space-y-3 max-w-3xl">
+      <p className="text-body-sm m-0">Paste one agent’s knowledge pack: front matter with <code>agent_id</code> and <code>doctrine</code>, then one <code>## 1. [PRIMARY BIBLE] Title — Author</code> section per book. Each book section is stored whole as one passage, tagged with the agent, its tier and its framework names. The doctrine line becomes the agent’s operating philosophy (a new constitution version).</p>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={14} aria-label="Knowledge pack" placeholder={'---\nagent_id: agent_05_lead_gen\ndoctrine: "A qualified lead is more valuable than a thousand random contacts."\n---\n\n## 1. [PRIMARY BIBLE] Predictable Revenue — Aaron Ross & Marylou Tyler\n* **Core Principles:** …'} className="input-field w-full text-body px-3.5 py-3 font-mono" />
+      <label className="text-body-sm flex items-start gap-2 min-h-[44px]"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-1" />This pack is a summary written by me or for me, not text copied from the books.</label>
+      <button type="submit" disabled={busy || !rights || text.trim().length < 50} aria-busy={busy} className={`btn-primary ${btn}`}>Import pack</button>
+    </form>
   );
 }

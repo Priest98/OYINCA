@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS "GrowthOsDoc" (
     "rightsConfirmedBy" TEXT,
     "uploadedBy" TEXT,
     "chunkCount" INTEGER NOT NULL DEFAULT 0,
+    "editedBy" TEXT,
     "createdAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "GrowthOsDoc_pkey" PRIMARY KEY ("id")
@@ -33,6 +34,7 @@ CREATE TABLE IF NOT EXISTS "GrowthOsChunk" (
     "heading" TEXT,
     "text" TEXT NOT NULL,
     "terms" TEXT[] DEFAULT ARRAY[]::TEXT[],
+    "tags" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "createdAt" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "GrowthOsChunk_pkey" PRIMARY KEY ("id")
 );
