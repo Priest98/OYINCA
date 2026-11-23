@@ -16,6 +16,7 @@ export const FLAG_DEFINITIONS = {
   NEW_PURCHASES: { label: 'New purchases', help: 'Off: checkout is refused. Existing subscriptions keep working.' },
   PUBLISHING: { label: 'Publishing to TikTok', help: 'Emergency stop. Off: no post is sent; scheduled posts wait and go out once it is back on.' },
   AUTOPILOT: { label: 'AutoPilot', help: 'Off: nothing is approved automatically; every new post waits in the approval queue.' },
+  GROWTH_OS: { label: 'Growth OS automation', help: 'Off: Growth OS runs nothing, scheduled or manual. Drafts and records stay as they are.' },
   AI_PROCESSING: { label: 'AI processing of uploads', help: 'Off: new uploads are not sent to the AI; they wait and can be retried once it is back on.' },
 } as const;
 export type FlagKey = keyof typeof FLAG_DEFINITIONS;

@@ -1808,6 +1808,9 @@ model GrowthOsSettings {
   maxDepth           Int      @default(2)
   taskTimeoutSeconds Int      @default(300)
   contactCooldownDays Int     @default(30)
+  dailySearchLimit   Int      @default(40)
+  policyOverrides    Json?
+  recurringEnabled   Boolean  @default(false)
   updatedAt          DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 }
 
@@ -1825,6 +1828,11 @@ model GrowthOsCampaign {
   markets   String[] @default([])
   niches    String[] @default([])
   status    String   @default("ACTIVE")
+  audiences String[] @default([])
+  targets   Json?
+  startsAt  DateTime? @db.Timestamptz(6)
+  endsAt    DateTime? @db.Timestamptz(6)
+  launchedBy String?
   createdBy String?
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
@@ -1890,6 +1898,7 @@ model GrowthOsLead {
   audienceSize   Int?
   postingActivity String?
   notes          String?
+  leadType       String   @default("CUSTOMER")
   score          Int      @default(0)
   scoreReason    String?
   source         String
@@ -1946,8 +1955,36 @@ model GrowthOsUsage {
   costUsd      Float?
   durationMs   Int      @default(0)
   success      Boolean  @default(true)
+  grounded     Boolean  @default(false)
   createdAt    DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([createdAt], map: "idx_growthos_usage_created")
   @@index([agentKey, createdAt], map: "idx_growthos_usage_agent")
+}
+
+/// Everything the content, partnership, customer-success, product and analytics
+/// agents produce. One shape, one approval flow. Nothing here is ever sent or published.
+model GrowthOsArtifact {
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  kind         String
+  agentKey     String
+  taskId       String?
+  campaignId   String?
+  title        String
+  data         Json
+  status       String   @default("DRAFT")
+  scheduledFor DateTime? @db.Timestamptz(6)
+  reviewedBy   String?
+  reviewedAt   DateTime? @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@index([kind, status, createdAt], map: "idx_growthos_artifact_kind")
+}
+
+/// One measured snapshot per UTC day, so trends are real numbers and not memory.
+model GrowthOsMetricSnapshot {
+  day       DateTime @id @db.Date
+  data      Json
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
 }

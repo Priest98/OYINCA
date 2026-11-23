@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Headers, Param, Patch, Post, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { timingSafeEqual } from 'crypto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -38,6 +38,13 @@ export class GrowthOsController {
     return this.growth.listLeads({ status, q: q?.slice(0, 80), campaignId, minScore: minScore ? Number(minScore) : undefined, skip: skip ? Math.max(0, Number(skip)) : 0 });
   }
 
+  @Get('metrics') metrics() { return this.growth.metrics(); }
+  @Get('metrics/history') history(@Query('days') days?: string) { return this.growth.metricHistory(days ? Math.min(90, Math.max(1, Number(days) || 30)) : 30); }
+  @Get('alerts') alerts() { return this.growth.alerts(); }
+  @Get('artifacts') artifacts(@Query('kind') kind?: string, @Query('status') status?: string) { return this.growth.listArtifacts({ kind, status }); }
+  @Get('artifacts/counts') artifactCounts() { return this.growth.artifactCounts(); }
+  @Get('campaigns/progress') campaignProgress() { return this.growth.campaignProgressAll(); }
+
   @Get('leads/export') exportLeads() { return this.growth.exportLeadsCsv(); }
   @Get('drafts') drafts(@Query('status') status?: string) { return this.growth.listDrafts(status); }
 
@@ -47,6 +54,31 @@ export class GrowthOsController {
     const out = await this.growth.instruct(body, req.user.id);
     await this.log(req, 'instruct', out.campaign.id, { objective: out.campaign.objective });
     return out;
+  }
+
+  @Post('agents/:key/run')
+  @Throttle({ default: { limit: 15, ttl: 60_000 } })
+  async runAgent(@Req() req: any, @Param('key') key: string, @Body() body: Record<string, unknown>) {
+    const task = await this.growth.runAgent(key, body ?? {}, req.user.id);
+    await this.log(req, 'run_agent', task.id, { agent: key, status: task.status });
+    return task;
+  }
+
+  /** Creates the "First 100 paying customers" campaign as a draft. Nothing runs until it is launched. */
+  @Post('campaigns/first-100') async first100(@Req() req: any) { const c = await this.growth.createFirst100(req.user.id); await this.log(req, 'create_first_100', c.id); return c; }
+  /** Launching a campaign is an approval action, so it is a human click on this route and nothing else. */
+  @Post('campaigns/:id/launch') async launch(@Req() req: any, @Param('id') id: string) { const c = await this.growth.launchCampaign(id, req.user.id); await this.log(req, 'launch_campaign', id); return c; }
+  @Post('campaigns/:id/pause') async pause(@Req() req: any, @Param('id') id: string) { const c = await this.growth.pauseCampaign(id); await this.log(req, 'pause_campaign', id); return c; }
+  @Post('campaigns/:id/discover')
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async discover(@Req() req: any, @Param('id') id: string, @Body() body: { rounds?: number }) { const r = await this.growth.queueDiscovery(id, Number(body?.rounds) || 1, req.user.id); await this.log(req, 'queue_discovery', id, r); return r; }
+
+  @Post('artifacts/:id/:action')
+  async reviewArtifact(@Req() req: any, @Param('id') id: string, @Param('action') action: string) {
+    if (action !== 'approve' && action !== 'reject' && action !== 'done') throw new BadRequestException('Unknown action.');
+    const r = await this.growth.reviewArtifact(id, action, req.user.id);
+    await this.log(req, `artifact_${action}`, id);
+    return r;
   }
 
   /** Runs the next queued task once (one task per call so it fits a serverless time limit). */

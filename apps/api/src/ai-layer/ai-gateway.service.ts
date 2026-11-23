@@ -23,6 +23,8 @@ export interface AiGatewayRequest {
   failures?: AiFailure[];
   /** Brand the call is for, when known; attributes AI cost per customer. */
   brandId?: string;
+  /** Needs live web search. Routed only to a provider that supports it; fails (null) otherwise. */
+  grounded?: boolean;
 }
 
 export interface AiGatewayResult {
@@ -34,6 +36,8 @@ export interface AiGatewayResult {
   tokensUsed?: number;
   model?: string;
   estimatedCostUsd?: number;
+  sources?: { uri: string; title: string }[];
+  searchQueries?: string[];
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -168,6 +172,7 @@ export class AiGatewayService {
       const needsVideo = req.messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === 'video_url'));
       if (needsVideo && providerName !== 'gemini') continue;
       const provider = this.providers[providerName];
+      if (req.grounded && !provider.supportsGrounding) continue;
       if (!provider.isConfigured()) {
         req.failures?.push({ provider: providerName, model: provider.model, category: 'not_configured', message: `${providerName} is not configured.` });
         continue;
@@ -233,7 +238,7 @@ export class AiGatewayService {
     providerName: string,
     req: AiGatewayRequest,
     timeoutMs: number,
-  ): Promise<{ text: string; provider: string; keyLabel: string; tokensUsed?: number } | null> {
+  ): Promise<{ text: string; provider: string; keyLabel: string; tokensUsed?: number; sources?: { uri: string; title: string }[]; searchQueries?: string[] } | null> {
     // Silent failover: a key that's spent, rate limited, revoked or not
     // allowed fails fast, so every other key is tried before anything is
     // reported. Slower failures (timeouts, overloaded model) get
@@ -255,11 +260,11 @@ export class AiGatewayService {
       const attemptStart = Date.now();
       try {
         req.signal?.throwIfAborted();
-        const result = await provider.complete(req.messages, { maxTokens: req.maxTokens, timeoutMs, signal: req.signal }, key.value);
+        const result = await provider.complete(req.messages, { maxTokens: req.maxTokens, timeoutMs, signal: req.signal, grounded: req.grounded }, key.value);
         this.logger.log(`[${req.label}] response received from ${providerName}:${key.label} in ${Date.now() - attemptStart}ms`);
         this.keyManager.reportSuccess(providerName, key.label);
         this.recordCall({ provider: providerName, model: result.model ?? provider.model, keyLabel: key.label, operation: req.label, ok: true, durationMs: Date.now() - attemptStart, brandId: req.brandId, result });
-        return { text: result.text, provider: providerName, keyLabel: key.label, tokensUsed: result.tokensUsed };
+        return { text: result.text, provider: providerName, keyLabel: key.label, tokensUsed: result.tokensUsed, sources: result.sources, searchQueries: result.searchQueries };
       } catch (error: any) {
         if (req.signal?.aborted) throw error;
         const message = error?.message || `Unknown ${providerName} error`;

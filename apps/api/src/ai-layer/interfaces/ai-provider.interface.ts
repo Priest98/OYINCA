@@ -29,6 +29,8 @@ export interface AiCompletionOptions {
    *  slow/hung provider always loses to the next provider (or the static
    *  fallback template) well before Vercel's own platform timeout. */
   timeoutMs: number;
+  /** Let the model search the web (Gemini's Google Search tool). Adapters that cannot ignore it; the gateway only routes such calls to one that can. */
+  grounded?: boolean;
 }
 
 export interface AiCompletionResult {
@@ -50,6 +52,9 @@ export interface AiCompletionResult {
   outputTokens?: number;
   /** Model that actually answered, when an adapter can fall back between models. */
   model?: string;
+  /** Pages the model actually searched and read, for grounded calls. The only trustworthy source of links. */
+  sources?: { uri: string; title: string }[];
+  searchQueries?: string[];
 }
 
 /** Sanitized provider failure metadata used by the gateway for diagnostics. */
@@ -87,6 +92,9 @@ export interface AiProviderAdapter {
    *  where the SDK/client is constructed once with a single key, like the
    *  current Gemini integration). */
   readonly supportsMultipleKeys: boolean;
+
+  /** True when `grounded` is honoured (web search). */
+  readonly supportsGrounding?: boolean;
 
   isConfigured(): boolean;
 

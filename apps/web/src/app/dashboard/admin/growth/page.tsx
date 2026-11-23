@@ -2,9 +2,8 @@
 import React, { useState } from 'react';
 import SectionHeader from '@/components/ui/SectionHeader';
 import PageStatus from '@/components/ui/PageStatus';
-import Badge from '@/components/ui/Badge';
 import { Stat } from '../AdminParts';
-import { GrowthNav, Notice, growthSend, useGrowth, when, num } from '@/components/growth/GrowthParts';
+import { GrowthNav, Notice, growthSend, useGrowth, num } from '@/components/growth/GrowthParts';
 import { errorText } from '@/lib/errors';
 
 /**
@@ -14,22 +13,22 @@ import { errorText } from '@/lib/errors';
  */
 type Overview = {
   paused: boolean; prospects: number; draftsWaiting: number; approvedToSend: number; sentByYou: number; replied: number; interested: number; optedOut: number;
-  tasks: Record<string, number>; pendingApprovals: number; activeCampaigns: number; registeredUsers: number | null; notTrackedYet: string[];
+  tasks: Record<string, number>; pendingApprovals: number; activeCampaigns: number; registeredUsers: number | null; notAvailable: string[];
+  alerts: { level: 'warning' | 'critical'; text: string }[]; recurringEnabled: boolean; growthOsFlag: boolean;
+  measured: { websiteSessions30d: number; earlyAccessSignups: number; accounts: number; tiktokConnected: number; contentSubmitted: number; activated: number; repeatPublishers: number; payingCustomers: number; trialing: number };
+  estimated: { monthlyRecurringRevenue: Record<string, { low: number; high: number }>; mrrBasis: string; unpricedSubscriptions: number };
   spend: { dayTokens: number; monthTokens: number; dayUsd: number; monthUsd: number; dailyTokenBudget: number | null; monthlyTokenBudget: number | null };
 };
-type Agent = { key: string; number: string; name: string; role: string; can: string[]; cannot: string[]; enabled: boolean; status: string; currentAssignment: string | null; lastExecution: string | null; completed: number; failed: number; waiting: number; pending: number; successRate: number | null; tokens: number; costUsd: number | null };
-type Agents = { agents: Agent[]; planned: { number: string; name: string; phase: number }[] };
 
 export default function GrowthCommandCentre() {
   const overview = useGrowth<Overview>('/overview');
-  const agents = useGrowth<Agents>('/agents');
   const [objective, setObjective] = useState('');
   const [niches, setNiches] = useState('');
   const [markets, setMarkets] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
 
-  const refresh = () => { void overview.reload(); void agents.reload(); };
+  const refresh = () => { void overview.reload(); };
   const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
 
   const instruct = async (e: React.FormEvent) => {
@@ -58,15 +57,8 @@ export default function GrowthCommandCentre() {
     } catch (err) { setNotice({ text: errorText(err) || 'Couldn’t run the next step.', tone: 'error' }); } finally { setBusy(null); }
   };
 
-  const toggle = async (a: Agent) => {
-    if (busy) return;
-    setBusy(a.key); setNotice(null);
-    try { await growthSend(`/agents/${a.key}`, 'PATCH', { enabled: !a.enabled }); refresh(); }
-    catch (err) { setNotice({ text: errorText(err) || 'Couldn’t change that agent.', tone: 'error' }); } finally { setBusy(null); }
-  };
-
-  if (overview.loading || agents.loading || overview.error || agents.error || !overview.data || !agents.data) {
-    return <PageStatus title="Growth OS" subtitle="Oyinca’s own customer acquisition." error={overview.error || agents.error} onRetry={refresh} retryLabel="Try again" />;
+  if (overview.loading || overview.error || !overview.data) {
+    return <PageStatus title="Growth OS" subtitle="Oyinca’s own customer acquisition." error={overview.error} onRetry={refresh} retryLabel="Try again" />;
   }
   const o = overview.data;
 
@@ -99,53 +91,49 @@ export default function GrowthCommandCentre() {
         <p className="text-caption m-0" style={{ color: 'var(--text-muted)' }}>Each run does one step. Steps that would contact anyone stop and wait for your approval first.</p>
       </form>
 
-      <section aria-label="Measured results" className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <Stat label="Prospects" value={num(o.prospects)} />
-        <Stat label="Drafts waiting for you" value={num(o.draftsWaiting)} tone={o.draftsWaiting ? 'warn' : undefined} />
-        <Stat label="Approved, ready to send" value={num(o.approvedToSend)} sub="You send these yourself" />
-        <Stat label="Recorded as sent" value={num(o.sentByYou)} />
-        <Stat label="Replies" value={num(o.replied)} />
-        <Stat label="Interested" value={num(o.interested)} />
-        <Stat label="Opted out" value={num(o.optedOut)} />
-        <Stat label="Waiting for approval" value={num(o.pendingApprovals)} tone={o.pendingApprovals ? 'warn' : undefined} />
-        <Stat label="Active campaigns" value={num(o.activeCampaigns)} />
-        <Stat label="Registered users" value={num(o.registeredUsers)} sub="All time, from the app" />
-        <Stat label="Tokens today" value={num(o.spend.dayTokens)} sub={o.spend.dailyTokenBudget != null ? `Limit ${num(o.spend.dailyTokenBudget)}` : 'No daily limit set'} />
-        <Stat label="Tokens this month" value={num(o.spend.monthTokens)} sub={o.spend.monthlyTokenBudget != null ? `Limit ${num(o.spend.monthlyTokenBudget)}` : 'No monthly limit set'} />
+      {o.alerts.length > 0 && (
+        <section aria-label="Alerts" className="space-y-1">
+          {o.alerts.map((al) => (
+            <p key={al.text} role={al.level === 'critical' ? 'alert' : 'status'} className="text-body-sm font-semibold m-0" style={{ color: al.level === 'critical' ? 'var(--accent-error)' : 'var(--accent-warning)' }}>{al.text}</p>
+          ))}
+        </section>
+      )}
+      {!o.growthOsFlag && <p role="status" className="text-body-sm font-semibold m-0" style={{ color: 'var(--accent-warning)' }}>The Growth OS switch is off in Feature switches, so nothing will run.</p>}
+
+      <section aria-label="Measured results" className="space-y-2">
+        <h2 className="text-h3 m-0" style={{ color: 'var(--text-primary)' }}>Measured from Oyinca</h2>
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+          <Stat label="Registered users" value={num(o.registeredUsers)} sub="All time" />
+          <Stat label="TikTok connected" value={num(o.measured.tiktokConnected)} sub={`of ${num(o.measured.accounts)} accounts`} />
+          <Stat label="Activated" value={num(o.measured.activated)} sub="Published at least once" />
+          <Stat label="Paying customers" value={num(o.measured.payingCustomers)} sub={o.measured.trialing ? `${o.measured.trialing} on trial` : undefined} />
+          <Stat label="Site sessions (30 days)" value={num(o.measured.websiteSessions30d)} sub="Tracked page views only" />
+          <Stat label="Early-access sign-ups" value={num(o.measured.earlyAccessSignups)} />
+          <Stat label="Repeat publishers" value={num(o.measured.repeatPublishers)} sub="Two or more posts" />
+          <Stat label="Monthly revenue (estimate)" value={Object.entries(o.estimated.monthlyRecurringRevenue).map(([c, r]) => `${c} ${num(r.low)}–${num(r.high)}`).join(' · ') || '–'} sub="List-price range, not payments" />
+        </div>
+      </section>
+
+      <section aria-label="Acquisition work" className="space-y-2">
+        <h2 className="text-h3 m-0" style={{ color: 'var(--text-primary)' }}>Acquisition work</h2>
+        <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+          <Stat label="Prospects" value={num(o.prospects)} />
+          <Stat label="Drafts waiting for you" value={num(o.draftsWaiting)} tone={o.draftsWaiting ? 'warn' : undefined} />
+          <Stat label="Approved, ready to send" value={num(o.approvedToSend)} sub="You send these yourself" />
+          <Stat label="Recorded as sent" value={num(o.sentByYou)} />
+          <Stat label="Replies" value={num(o.replied)} />
+          <Stat label="Interested" value={num(o.interested)} />
+          <Stat label="Opted out" value={num(o.optedOut)} />
+          <Stat label="Waiting for approval" value={num(o.pendingApprovals)} tone={o.pendingApprovals ? 'warn' : undefined} />
+          <Stat label="Active campaigns" value={num(o.activeCampaigns)} />
+          <Stat label="Tokens today" value={num(o.spend.dayTokens)} sub={o.spend.dailyTokenBudget != null ? `Limit ${num(o.spend.dailyTokenBudget)}` : 'No daily limit set'} />
+          <Stat label="Tokens this month" value={num(o.spend.monthTokens)} sub={o.spend.monthlyTokenBudget != null ? `Limit ${num(o.spend.monthlyTokenBudget)}` : 'No monthly limit set'} />
+          <Stat label="Scheduled runs" value={o.recurringEnabled ? 'On' : 'Off'} sub="Switch under Limits" />
+        </div>
       </section>
       <p className="text-caption m-0" style={{ color: 'var(--text-muted)' }}>
-        Not tracked yet: {o.notTrackedYet.join(', ')}. They arrive with the Growth Analytics agent. Token counts are exact; dollar cost is only an estimate when the model has a known price{o.spend.monthUsd ? ` (about $${o.spend.monthUsd.toFixed(2)} this month)` : ''}.
+        Cannot be measured yet: {o.notAvailable.join('; ')}. Token counts are exact; dollar cost is only an estimate when the model has a known price{o.spend.monthUsd ? ` (about $${o.spend.monthUsd.toFixed(2)} this month)` : ''}.
       </p>
-
-      <section aria-label="Agents" className="space-y-3">
-        <h2 className="text-h3 m-0" style={{ color: 'var(--text-primary)' }}>Agents</h2>
-        <div className="grid gap-3 md:grid-cols-2">
-          {agents.data.agents.map((a) => (
-            <div key={a.key} className="exec-card p-4 space-y-2" style={{ opacity: busy === a.key ? 0.6 : 1 }}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-body font-semibold m-0" style={{ color: 'var(--text-primary)' }}>{a.number} · {a.name}</p>
-                  <p className="text-body-sm mt-1 mb-0" style={{ color: 'var(--text-secondary)' }}>{a.role}</p>
-                </div>
-                <Badge variant={a.status === 'RUNNING' ? 'success' : a.status === 'IDLE' ? 'neutral' : 'warning'}>{a.status === 'IDLE' ? 'Idle' : a.status === 'RUNNING' ? 'Running' : a.status === 'PAUSED' ? 'Paused' : 'Off'}</Badge>
-              </div>
-              <p className="text-caption m-0" style={{ color: 'var(--text-muted)' }}>
-                {a.completed} done · {a.failed} failed · {a.waiting} waiting · success {a.successRate == null ? '–' : `${a.successRate}%`} · {num(a.tokens)} tokens · last run {when(a.lastExecution)}
-              </p>
-              {a.currentAssignment && <p className="text-caption m-0" style={{ color: 'var(--text-secondary)' }}>Now: {a.currentAssignment}</p>}
-              <details>
-                <summary className="text-body-sm font-semibold cursor-pointer" style={{ color: 'var(--text-secondary)' }}>What it can and can’t do</summary>
-                <ul className="text-body-sm mt-2 pl-5 list-disc" style={{ color: 'var(--text-primary)' }}>
-                  {a.can.map((c) => <li key={c}>{c}</li>)}
-                  {a.cannot.map((c) => <li key={c} style={{ color: 'var(--text-secondary)' }}>Can’t: {c}</li>)}
-                </ul>
-              </details>
-              <button type="button" disabled={busy !== null} onClick={() => void toggle(a)} className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target disabled:opacity-60">{a.enabled ? 'Switch off' : 'Switch on'}</button>
-            </div>
-          ))}
-        </div>
-        <p className="text-caption m-0" style={{ color: 'var(--text-muted)' }}>Coming later: {agents.data.planned.map((p) => `${p.number} ${p.name} (phase ${p.phase})`).join(', ')}.</p>
-      </section>
     </div>
   );
 }

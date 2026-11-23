@@ -68,6 +68,7 @@ export class GeminiProvider implements AiProviderAdapter {
   readonly name = 'gemini';
   readonly model = MODEL;
   readonly supportsMultipleKeys = true;
+  readonly supportsGrounding = true;
   private readonly logger = new Logger(GeminiProvider.name);
   private readonly clients = new Map<string, GoogleGenAI>();
   /** The key behind each client, for the resumable (streamed) Files API upload. */
@@ -122,7 +123,7 @@ export class GeminiProvider implements AiProviderAdapter {
         const anotherAttemptPossible = call < MAX_CALLS - 1;
         const attemptBudget = anotherAttemptPossible ? Math.max(ATTEMPT_FLOOR_MS, Math.floor(remaining * ATTEMPT_SHARE)) : remaining;
         try {
-          const result = await this.generateOnce(client, model, contents, options.maxTokens, Math.max(1_000, Math.min(remaining, attemptBudget)), signal);
+          const result = await this.generateOnce(client, model, contents, options.maxTokens, Math.max(1_000, Math.min(remaining, attemptBudget)), signal, options.grounded === true);
           succeeded = true;
           return result;
         } catch (error: any) {
@@ -248,12 +249,13 @@ export class GeminiProvider implements AiProviderAdapter {
     }
   }
 
-  private async generateOnce(client: GoogleGenAI, model: string, contents: any, maxTokens: number, timeoutMs: number, signal: AbortSignal): Promise<AiCompletionResult> {
+  private async generateOnce(client: GoogleGenAI, model: string, contents: any, maxTokens: number, timeoutMs: number, signal: AbortSignal, grounded = false): Promise<AiCompletionResult> {
     let response;
     try {
       response = await client.models.generateContent({ model, contents, config: {
         maxOutputTokens: Math.max(maxTokens, MIN_OUTPUT_TOKENS),
         abortSignal: signal,
+        ...(grounded ? { tools: [{ googleSearch: {} }] } : {}),
         httpOptions: { timeout: timeoutMs, retryOptions: { attempts: 1 } },
       } });
     } catch (error: any) {
@@ -287,7 +289,10 @@ export class GeminiProvider implements AiProviderAdapter {
     const num = (v: unknown) => (typeof v === 'number' ? v : 0);
     const inputTokens = usage ? num(usage.promptTokenCount) : undefined;
     const outputTokens = usage ? num(usage.candidatesTokenCount) + num((usage as { thoughtsTokenCount?: number }).thoughtsTokenCount) : undefined;
-    return { text, raw: response, tokensUsed, inputTokens, outputTokens, model };
+    const meta = grounded ? response.candidates?.[0]?.groundingMetadata : undefined;
+    const sources = (meta?.groundingChunks ?? []).map((c: any) => ({ uri: String(c?.web?.uri ?? ''), title: String(c?.web?.title ?? '') })).filter((c: { uri: string }) => c.uri);
+    const searchQueries = (meta?.webSearchQueries ?? []).map(String);
+    return { text, raw: response, tokensUsed, inputTokens, outputTokens, model, ...(grounded ? { sources, searchQueries } : {}) };
   }
 
   /**

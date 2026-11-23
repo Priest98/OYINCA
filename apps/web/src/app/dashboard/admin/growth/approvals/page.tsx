@@ -14,10 +14,14 @@ import { errorText } from '@/lib/errors';
 type Task = { id: string; agentKey: string; objective: string; campaign: { name: string } | null };
 type Draft = { id: string; channel: string; subject: string | null; body: string; reason: string | null; status: string; lead: { name: string; handle: string | null; profileUrl: string; score: number; publicContact: string | null; suppressed: boolean } };
 type Approvals = { tasks: Task[]; drafts: Draft[]; needsInput: Task[] };
+type Count = { kind: string; status: string; _count: { _all: number } };
+const STUDIO_LABEL: Record<string, string> = { CONTENT_IDEA: 'content ideas', PARTNER_PROPOSAL: 'partnership proposals', CS_FOLLOWUP: 'help messages', ISSUE_REPORT: 'product issues' };
 
 export default function GrowthApprovals() {
   const a = useGrowth<Approvals>('/approvals');
   const ready = useGrowth<Draft[]>('/drafts?status=APPROVED');
+  const counts = useGrowth<Count[]>('/artifacts/counts');
+  const studioWaiting = (counts.data ?? []).filter((c) => c.status === 'DRAFT' && STUDIO_LABEL[c.kind]);
   const [busy, setBusy] = useState<string | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null);
@@ -51,7 +55,7 @@ export default function GrowthApprovals() {
           <div key={t.id} className="surface-tile p-3.5 space-y-2">
             <p className="text-body-sm font-semibold m-0">{AGENT_NAME[t.agentKey] ?? t.agentKey}{t.campaign ? ` · ${t.campaign.name}` : ''}</p>
             <p className="text-body-sm m-0" style={{ color: 'var(--text-primary)' }}>{t.objective}</p>
-            <p className="text-caption m-0" style={{ color: 'var(--text-muted)' }}>Approving lets this agent write message drafts for qualified prospects. It sends nothing; you still review every draft.</p>
+            <p className="text-caption m-0" style={{ color: 'var(--text-muted)' }}>{t.agentKey === 'partnership' ? 'Approving lets this agent draft partnership proposals. It sends nothing and promises no money; you review every proposal in the Studio.' : 'Approving lets this agent write message drafts for qualified prospects. It sends nothing; you still review every draft.'}</p>
             <div className="flex gap-2">
               <button type="button" disabled={busy !== null} onClick={() => void act(t.id, `/tasks/${t.id}/approve`, undefined, 'Approved. Run the next step to start it.')} className="btn-primary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target disabled:opacity-60">Approve</button>
               <button type="button" disabled={busy !== null} onClick={() => void act(t.id, `/tasks/${t.id}/cancel`, undefined, 'Cancelled.')} className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target disabled:opacity-60">Cancel</button>
@@ -59,6 +63,14 @@ export default function GrowthApprovals() {
           </div>
         ))}
       </section>
+
+      {studioWaiting.length > 0 && (
+        <section aria-label="Studio items waiting" className="space-y-2">
+          <h2 className="text-h3 m-0">Also waiting in the Studio</h2>
+          <p className="text-body-sm m-0" style={{ color: 'var(--text-primary)' }}>{studioWaiting.map((c) => `${num(c._count._all)} ${STUDIO_LABEL[c.kind]}`).join(' · ')}</p>
+          <Link href="/dashboard/admin/growth/studio" className="link-neutral inline-flex min-h-[44px] items-center text-body-sm font-semibold hover:underline">Review them in the Studio</Link>
+        </section>
+      )}
 
       {a.data.needsInput.length > 0 && (
         <section aria-label="Needs prospects" className="space-y-2">
