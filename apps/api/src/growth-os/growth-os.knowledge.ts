@@ -158,7 +158,7 @@ export async function seedDoctrine(svc: GrowthOsService): Promise<{ docs: number
       topics: d.topics, status: 'READY', enabled: true, quality: 100, qualityNote: `Written for the agents. ${version}`, rightsBasis: fromPack ? 'INDEPENDENT_SUMMARY' : 'OWN_WORK', chunkCount: chunks.length,
       agents, primaryFor,
     };
-    let doc;
+    let doc: { id: string };
     if (existing) doc = await svc.prisma.growthOsDoc.update({ where: { id: existing.id }, data });
     else {
       try { doc = await svc.prisma.growthOsDoc.create({ data: { ...data, builtinKey: d.key } }); }
