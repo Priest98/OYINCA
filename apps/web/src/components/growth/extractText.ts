@@ -32,7 +32,9 @@ export function splitParts(text: string): string[] {
   return out.slice(0, 60);
 }
 
-type PdfLib = { getDocument: (src: { data: ArrayBuffer }) => { promise: Promise<any> }; GlobalWorkerOptions: { workerSrc: string } };
+type PdfPage = { getTextContent: () => Promise<{ items: unknown[] }> };
+type PdfDoc = { numPages: number; getPage: (n: number) => Promise<PdfPage> };
+type PdfLib = { getDocument: (src: { data: ArrayBuffer }) => { promise: Promise<PdfDoc> }; GlobalWorkerOptions: { workerSrc: string } };
 let pdfLib: Promise<PdfLib> | null = null;
 function loadPdfJs(): Promise<PdfLib> {
   if (pdfLib) return pdfLib;

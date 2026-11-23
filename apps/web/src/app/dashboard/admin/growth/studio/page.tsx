@@ -1,4 +1,5 @@
 'use client';
+/* eslint-disable @typescript-eslint/no-explicit-any -- artifact data is free-form JSON written by the agents and validated server-side; each view reads only the fields it shows */
 import React, { useMemo, useState } from 'react';
 import SectionHeader from '@/components/ui/SectionHeader';
 import PageStatus from '@/components/ui/PageStatus';
