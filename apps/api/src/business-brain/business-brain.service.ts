@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { rankKnowledge, renderKnowledge } from './knowledge-rank';
+import { activeKnowledgeWhere, rankKnowledge, renderKnowledge } from './knowledge-rank';
 import { CREATOR_GOALS, forgetExperimentState, isCreatorGoal } from './experiments';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemoryEntryType } from '@prisma/client';
@@ -218,7 +218,7 @@ export class BusinessBrainService {
     if (lines.length) {
       const subject = topic ?? [brain.contentPillars.join(' '), brain.businessDescription ?? ''].join(' ');
       try {
-        const entries = await this.prisma.knowledgeEntry.findMany({ where: { brandId, status: 'ACTIVE' }, orderBy: { createdAt: 'desc' }, take: 200 });
+        const entries = await this.prisma.knowledgeEntry.findMany({ where: activeKnowledgeWhere(brandId), orderBy: { createdAt: 'desc' }, take: 200 });
         const knowledge = renderKnowledge(rankKnowledge(entries, subject));
         if (knowledge) lines.push(knowledge);
       } catch {

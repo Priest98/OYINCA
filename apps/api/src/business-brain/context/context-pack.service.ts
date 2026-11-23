@@ -3,7 +3,7 @@ import type { ContextSection, OyincaSkill } from '@marketing-os/oyinca-skills';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OyincaContextPack, ContextPackSection } from './context-pack.types';
-import { rankKnowledge, renderKnowledge } from '../knowledge-rank';
+import { activeKnowledgeWhere, rankKnowledge, renderKnowledge } from '../knowledge-rank';
 const MAX_CONTEXT_CHARACTERS = 12_000;
 @Injectable()
 export class ContextPackService {
@@ -35,7 +35,7 @@ export class ContextPackService {
       // Only points the owner switched on, and only those that fit the objective.
       // A failed lookup (for example before the table exists) must never stop a caption.
       try {
-        const entries = await this.prisma.knowledgeEntry.findMany({ where: { brandId, status: 'ACTIVE' }, orderBy: { createdAt: 'desc' }, take: 200 });
+        const entries = await this.prisma.knowledgeEntry.findMany({ where: activeKnowledgeWhere(brandId), orderBy: { createdAt: 'desc' }, take: 200 });
         const picked = rankKnowledge(entries, objective);
         const content = renderKnowledge(picked);
         if (content) sections.push({ kind: 'knowledge', content, sourceIds: picked.map((entry) => entry.id) });

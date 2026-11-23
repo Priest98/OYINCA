@@ -21,7 +21,12 @@ function fakePrisma(initial = []) {
   return {
     rows, calls,
     knowledgeEntry: {
-      findMany: async (args) => { calls.push(['findMany', args]); return rows.filter((r) => (!args.where.brandId || r.brandId === args.where.brandId) && (!args.where.status || r.status === args.where.status)); },
+      findMany: async (args) => {
+        calls.push(['findMany', args]);
+        const w = args.where;
+        const brandOk = (r) => (w.OR ? w.OR.some((c) => r.brandId === c.brandId) : w.brandId === undefined || r.brandId === w.brandId);
+        return rows.filter((r) => brandOk(r) && (!w.status || r.status === w.status));
+      },
       findFirst: async ({ where }) => rows.find((r) => r.id === where.id && r.brandId === where.brandId) ?? null,
       count: async ({ where }) => rows.filter((r) => r.brandId === where.brandId).length,
       create: async ({ data }) => { const row = { id: `k${rows.length + 1}`, createdAt: d(2), ...data }; rows.push(row); return row; },
@@ -77,7 +82,7 @@ test('only ACTIVE points for this brand are used; pending, off and other brands 
   const block = await svc.contextFor('b1', 'write hooks');
   assert.match(block, /start with the problem/);
   assert.doesNotMatch(block, /draft|old|secret/);
-  assert.deepEqual(prisma.calls[0][1].where, { brandId: 'b1', status: 'ACTIVE' });
+  assert.deepEqual(prisma.calls[0][1].where, { status: 'ACTIVE', OR: [{ brandId: 'b1' }, { brandId: null }] });
 });
 
 test('ingest saves every point as PENDING, so nothing is used until the owner switches it on', async () => {
@@ -165,11 +170,66 @@ test('routes are guarded, permissioned and brand-scoped; the migration is additi
 });
 
 test('the knowledge page waits for the server before moving the list, and starts new points off', () => {
-  const page = read('apps/web/src/app/dashboard/brain/knowledge/page.tsx');
+  const page = read('apps/web/src/components/knowledge/KnowledgeManager.tsx');
   assert.match(page, /PageStatus/);
   assert.match(page, /Waiting for you/);
   // Each change awaits the request first; the list only changes afterwards.
-  assert.match(page, /await brandFetch<Entry>\(`\/knowledge\/\$\{id\}`[\s\S]*?setEntries\(/);
-  assert.match(page, /await brandFetch\(`\/knowledge\/\$\{id\}`, \{ method: 'DELETE' \}\);\s*setEntries/);
+  assert.match(page, /await request<Entry>\(`\$\{base\}\/\$\{id\}`[\s\S]*?setEntries\(/);
+  assert.match(page, /await request\(`\$\{base\}\/\$\{id\}`, \{ method: 'DELETE' \}\);\s*setEntries/);
+  assert.match(read('apps/web/src/app/dashboard/brain/knowledge/page.tsx'), /request=\{brandFetch\}/);
+  assert.match(read('apps/web/src/app/dashboard/admin/knowledge/page.tsx'), /request=\{apiFetch\}[\s\S]*base="\/admin\/knowledge"/);
   assert.match(read('apps/web/src/app/dashboard/brain/page.tsx'), /href="\/dashboard\/brain\/knowledge"/);
+});
+
+// ---- Platform-wide points (no brand), curated by Oyinca admins ----
+
+test('a brand sees its own active points and platform-wide active points, never another brand\'s', async () => {
+  const prisma = fakePrisma([
+    { id: 'own', title: 'Own tip', body: 'hooks that name the problem first', topics: ['hooks'], createdAt: d(3) },
+    { id: 'plat', title: 'Platform tip', body: 'hooks decide whether a video survives', topics: ['hooks'], brandId: null, createdAt: d(2) },
+    { id: 'other', title: 'Other brand tip', body: 'hooks for another brand', topics: ['hooks'], brandId: 'b2', createdAt: d(2) },
+    { id: 'pending', title: 'Platform pending', body: 'hooks pending point', topics: ['hooks'], brandId: null, status: 'PENDING', createdAt: d(2) },
+  ]);
+  const svc = new KnowledgeService(prisma, { generate: async () => null });
+  const text = await svc.contextFor('b1', 'hooks');
+  assert.match(text, /Own tip/);
+  assert.match(text, /Platform tip/);
+  assert.doesNotMatch(text, /Other brand tip/);
+  assert.doesNotMatch(text, /Platform pending/);
+});
+
+test('activeKnowledgeWhere asks for the brand or the platform, and only active points', () => {
+  const { activeKnowledgeWhere } = require(api('business-brain/knowledge-rank'));
+  assert.deepEqual(activeKnowledgeWhere('b1'), { status: 'ACTIVE', OR: [{ brandId: 'b1' }, { brandId: null }] });
+});
+
+test('the context pack and the brain prompt both read platform-wide points', () => {
+  assert.match(read('apps/api/src/business-brain/context/context-pack.service.ts'), /activeKnowledgeWhere\(brandId\)/);
+  assert.match(read('apps/api/src/business-brain/business-brain.service.ts'), /activeKnowledgeWhere\(brandId\)/);
+});
+
+test('admin ingest creates platform-wide PENDING points and brand routes cannot touch them', async () => {
+  const prisma = fakePrisma([{ id: 'plat', title: 'Platform tip', body: 'x'.repeat(50), brandId: null }]);
+  const svc = new KnowledgeService(prisma, { generate: async () => null });
+  const out = await svc.ingest(null, { text: 'First paragraph of research that is long enough to keep.\n\nSecond paragraph of research that is also long enough to keep.', title: 'Paper' });
+  assert.ok(out.created.length >= 1);
+  assert.ok(out.created.every((row) => row.brandId === null && row.status === 'PENDING'));
+  await assert.rejects(() => svc.update('b1', 'plat', { status: 'OFF' }), /not found/i);
+  await assert.rejects(() => svc.remove('b1', 'plat'), /not found/i);
+  assert.equal((await svc.update(null, 'plat', { status: 'OFF' })).status, 'OFF');
+});
+
+test('the admin knowledge routes sit behind sign-in and the platform admin guard only', () => {
+  const src = read('apps/api/src/business-brain/admin-knowledge.controller.ts');
+  assert.match(src, /@UseGuards\(JwtAuthGuard, PlatformAdminGuard\)/);
+  assert.match(src, /@Controller\('admin\/knowledge'\)/);
+  assert.match(read('apps/api/src/business-brain/business-brain.module.ts'), /AdminKnowledgeController/);
+  assert.match(read('apps/web/src/app/dashboard/admin/AdminShell.tsx'), /\/dashboard\/admin\/knowledge/);
+});
+
+test('the migration only relaxes brandId and the schema marks it optional', () => {
+  const sql = read('apps/api/prisma/migrations/20261123150000_knowledge_platform_wide/migration.sql');
+  assert.match(sql, /ALTER COLUMN "brandId" DROP NOT NULL/);
+  assert.doesNotMatch(sql.replace(/--.*$/gm, ''), /DROP TABLE|DELETE|TRUNCATE|DROP COLUMN/i);
+  assert.match(read('apps/api/prisma/schema.prisma'), /brandId\s+String\?\s+\/\/ null = platform-wide/);
 });

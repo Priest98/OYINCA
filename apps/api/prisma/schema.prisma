@@ -714,7 +714,7 @@ model MemoryEntry {
 /// owner turns it on) and can be switched OFF without deleting them.
 model KnowledgeEntry {
   id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  brandId   String
+  brandId   String?  // null = platform-wide: written by Oyinca admins, read by every brand
   title     String
   body      String
   topics    String[] @default([])
@@ -722,7 +722,7 @@ model KnowledgeEntry {
   status    String   @default("PENDING") // PENDING | ACTIVE | OFF
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
-  brand     Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  brand     Brand?   @relation(fields: [brandId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([brandId, status], map: "idx_knowledge_entry_brand_status")
 }
