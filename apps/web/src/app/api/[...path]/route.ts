@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import type { NextRequest } from 'next/server';
 import { getBackendPort } from '@/lib/backendPort';
+import { meterStream, normalizeApiPath, shouldLogTransfer } from '@/lib/transferMeter';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -103,7 +104,16 @@ async function proxy(req: NextRequest): Promise<Response> {
   responseHeaders.set('server-timing', `oyinca_proxy;dur=${duration}`);
   console.info(`[PERF] ${JSON.stringify({ label: 'api-proxy', path: req.nextUrl.pathname, duration })}`);
 
-  return new Response(backendResponse.body, {
+  // Count the bytes this function hands back (and the request bytes it was
+  // sent) so the logs show which routes really drive Fast Origin Transfer.
+  // Only large transfers are logged. The body itself is not altered.
+  const requestBytes = Number(req.headers.get('content-length') || 0) || 0;
+  const meteredBody = meterStream(backendResponse.body, (responseBytes) => {
+    if (!shouldLogTransfer(requestBytes, responseBytes)) return;
+    console.info(`[TRANSFER] ${JSON.stringify({ path: normalizeApiPath(req.nextUrl.pathname), method: req.method, status: backendResponse.status, requestBytes, responseBytes })}`);
+  });
+
+  return new Response(meteredBody, {
     status: backendResponse.status,
     statusText: backendResponse.statusText,
     headers: responseHeaders,

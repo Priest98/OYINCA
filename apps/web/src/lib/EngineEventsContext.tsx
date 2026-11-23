@@ -41,34 +41,55 @@ export function EngineEventsProvider({ children }: { children: React.ReactNode }
     const url = `${API_BASE}/brands/${brandId}/engine/events`;
 
     let source: EventSource | null = null;
-    try {
-      source = new EventSource(url, { withCredentials: true });
-      source.onmessage = (e) => {
-        try {
-          const parsed = JSON.parse(e.data);
-          // 'CONNECTED' is a transport-level handshake the backend sends on
-          // every (re)connect purely to tune the browser's EventSource retry
-          // interval (see EngineController.streamEvents) -- it has no
-          // createdAt/message and isn't a real engine event. Every listener
-          // here just appends whatever it's handed to a UI list (see the
-          // Engine page's Activity History), so without this guard it shows
-          // up there as a bogus "CONNECTED — Invalid Date" row on every
-          // reconnect (~every 50s while the stream is open).
-          if (parsed?.type === 'CONNECTED') return;
-          trackEngineEvent(parsed);
-          listenersRef.current.forEach((fn) => fn(parsed));
-        } catch {
-          // ignore malformed events
-        }
-      };
-      source.onerror = () => {};
-    } catch {
-      // SSE unsupported/unreachable — subscribers just won't get live
-      // pushes and can rely on their own manual refresh actions.
-    }
+    const open = () => {
+      if (source) return;
+      try {
+        source = new EventSource(url, { withCredentials: true });
+        source.onmessage = (e) => {
+          try {
+            const parsed = JSON.parse(e.data);
+            // 'CONNECTED' is a transport-level handshake the backend sends on
+            // every (re)connect purely to tune the browser's EventSource retry
+            // interval (see EngineController.streamEvents) -- it has no
+            // createdAt/message and isn't a real engine event. Every listener
+            // here just appends whatever it's handed to a UI list (see the
+            // Engine page's Activity History), so without this guard it shows
+            // up there as a bogus "CONNECTED — Invalid Date" row on every
+            // reconnect (~every 50s while the stream is open).
+            if (parsed?.type === 'CONNECTED') return;
+            trackEngineEvent(parsed);
+            listenersRef.current.forEach((fn) => fn(parsed));
+          } catch {
+            // ignore malformed events
+          }
+        };
+        source.onerror = () => {};
+      } catch {
+        // SSE unsupported/unreachable — subscribers just won't get live
+        // pushes and can rely on their own manual refresh actions.
+        source = null;
+      }
+    };
+    const close = () => {
+      source?.close();
+      source = null;
+    };
+
+    // The stream is re-opened about every 50 seconds (a serverless function
+    // cannot stay open longer), and every re-open is a full function
+    // invocation. A tab nobody is looking at has no use for live updates, so
+    // the stream is closed while the tab is hidden and opened again, with a
+    // fresh connection, when it becomes visible.
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') close();
+      else open();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    if (document.visibilityState !== 'hidden') open();
 
     return () => {
-      source?.close();
+      document.removeEventListener('visibilitychange', onVisibility);
+      close();
     };
   }, []);
 
