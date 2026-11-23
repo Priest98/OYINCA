@@ -86,6 +86,11 @@ export default function BrainPage() {
         </p>
       )}
 
+      <Link href="/dashboard/brain/knowledge" className="exec-card block p-4 sm:p-5 min-h-[72px]">
+        <span className="block text-h3" style={{ color: 'var(--text-primary)' }}>Knowledge bank</span>
+        <span className="block text-body-sm" style={{ color: 'var(--text-secondary)' }}>Add research for Oyinca to use when it writes.</span>
+      </Link>
+
       <div className="space-y-3">
         {groups.map((group) => {
           const Icon = ICON[group.id];

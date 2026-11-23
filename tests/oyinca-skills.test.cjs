@@ -70,5 +70,5 @@ test('a mismatched organization yields no tenant memory', async () => {
     objective: 'Create caption', taskContext: { topic: 'topic', platform: 'TikTok', tone: 'clear' },
   });
   assert.deepEqual(pack.items.map((item) => item.uri), ['oyinca://task/current']);
-  assert.deepEqual(pack.omittedSections.sort(), ['audience', 'brand', 'content', 'performance', 'platform'].sort());
+  assert.deepEqual(pack.omittedSections.sort(), ['audience', 'brand', 'content', 'knowledge', 'performance', 'platform'].sort());
 });

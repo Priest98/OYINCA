@@ -9,11 +9,13 @@ import { CapabilitiesModule } from '../capabilities/capabilities.module';
 import { AiLayerModule } from '../ai-layer/ai-layer.module';
 import { OyincaBrainService } from './oyinca-brain.service';
 import { ContextResolverService } from './context/context-resolver.service';
+import { KnowledgeController } from './knowledge.controller';
+import { KnowledgeService } from './knowledge.service';
 
 @Module({
   imports: [AiModule, AiLayerModule, BillingModule, CapabilitiesModule],
-  controllers: [BusinessBrainController],
-  providers: [BusinessBrainService, ContextPackService, ContextResolverService, SkillSelectorService, OyincaBrainService],
-  exports: [BusinessBrainService, ContextPackService, ContextResolverService, SkillSelectorService, OyincaBrainService],
+  controllers: [BusinessBrainController, KnowledgeController],
+  providers: [KnowledgeService, BusinessBrainService, ContextPackService, ContextResolverService, SkillSelectorService, OyincaBrainService],
+  exports: [KnowledgeService, BusinessBrainService, ContextPackService, ContextResolverService, SkillSelectorService, OyincaBrainService],
 })
 export class BusinessBrainModule {}

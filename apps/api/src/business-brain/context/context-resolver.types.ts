@@ -8,7 +8,8 @@ export type OyincaResourceUri =
   | 'oyinca://brand/content-preferences'
   | 'oyinca://brand/strategy'
   | 'oyinca://platforms/mounted'
-  | 'oyinca://memory/learnings';
+  | 'oyinca://memory/learnings'
+  | 'oyinca://knowledge/approved';
 
 export interface ContextRequest {
   organizationId: string;

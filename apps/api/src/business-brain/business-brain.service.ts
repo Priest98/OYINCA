@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { rankKnowledge, renderKnowledge } from './knowledge-rank';
 import { CREATOR_GOALS, forgetExperimentState, isCreatorGoal } from './experiments';
 import { PrismaService } from '../prisma/prisma.service';
 import { MemoryEntryType } from '@prisma/client';
@@ -150,7 +151,7 @@ export class BusinessBrainService {
    * string if nothing has been set yet, so callers can safely always append
    * this to a prompt without special-casing "no brain configured".
    */
-  async buildPromptContext(brandId: string): Promise<string> {
+  async buildPromptContext(brandId: string, topic?: string): Promise<string> {
     const brain = await this.prisma.businessBrain.findUnique({ where: { brandId } });
     if (!brain) return '';
 
@@ -210,6 +211,19 @@ export class BusinessBrainService {
       lines.push(`Use exactly ${brain.hashtagCount} hashtags in total (this overrides any other hashtag-count guidance).`);
       lines.push(brain.useEmojis ? 'Emojis are welcome where they fit naturally.' : 'Do not use any emojis.');
       if (brain.ctaStyle) lines.push(`Preferred call-to-action style: ${brain.ctaStyle}.`);
+    }
+
+    // Approved research from the knowledge bank, only the points that fit
+    // the topic, or the brand's own pillars and description when no topic is given.
+    if (lines.length) {
+      const subject = topic ?? [brain.contentPillars.join(' '), brain.businessDescription ?? ''].join(' ');
+      try {
+        const entries = await this.prisma.knowledgeEntry.findMany({ where: { brandId, status: 'ACTIVE' }, orderBy: { createdAt: 'desc' }, take: 200 });
+        const knowledge = renderKnowledge(rankKnowledge(entries, subject));
+        if (knowledge) lines.push(knowledge);
+      } catch {
+        // knowledge is optional context; a failed lookup never blocks generation
+      }
     }
 
     if (!lines.length) return '';

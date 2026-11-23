@@ -3,8 +3,8 @@ import type { ContextSection } from '@marketing-os/oyinca-skills';
 import { ContextPackService } from './context-pack.service';
 import type { ContextRequest, OyincaResourceUri, ResolvedContextItem, ResolvedContextPackage } from './context-resolver.types';
 
-const CAPTION_BUDGET = 6_000;
-const CAPTION_SECTIONS: ContextSection[] = ['brand', 'audience', 'content', 'platform', 'performance'];
+const CAPTION_BUDGET = 7_200;
+const CAPTION_SECTIONS: ContextSection[] = ['brand', 'audience', 'content', 'platform', 'performance', 'knowledge'];
 const SECTION_BUDGETS: Record<ContextSection, number> = {
   brand: 2_000,
   audience: 900,
@@ -13,6 +13,7 @@ const SECTION_BUDGETS: Record<ContextSection, number> = {
   performance: 1_000,
   strategy: 800,
   market: 800,
+  knowledge: 1_200,
 };
 const RESOURCE_BY_SECTION: Record<ContextSection, OyincaResourceUri> = {
   brand: 'oyinca://brand/identity',
@@ -22,6 +23,7 @@ const RESOURCE_BY_SECTION: Record<ContextSection, OyincaResourceUri> = {
   platform: 'oyinca://platforms/mounted',
   performance: 'oyinca://memory/learnings',
   market: 'oyinca://memory/learnings',
+  knowledge: 'oyinca://knowledge/approved',
 };
 
 @Injectable()
@@ -83,6 +85,7 @@ export class ContextResolverService {
       performance: 'Evidence-backed learnings can improve the caption without loading raw history.',
       strategy: 'Strategy is selected only for tasks that need campaign or positioning context.',
       market: 'Time-sensitive external intelligence is selected only when the task requires it.',
+      knowledge: 'Research the owner approved is selected only when it matches the topic.',
     };
     return reasons[section];
   }

@@ -120,7 +120,7 @@ export class OyincaBrainService {
     const { organizationId } = await this.tenant(brandId);
     const now = new Date();
     const [pack, insights, recentEvents, analysis] = await Promise.all([
-      this.contextPacks.build(brandId, objective, ['brand', 'audience', 'content', 'strategy', 'performance', 'platform']),
+      this.contextPacks.build(brandId, objective, ['brand', 'audience', 'content', 'strategy', 'performance', 'platform', 'knowledge']),
       this.prisma.learnedInsight.findMany({
         where: { organizationId, brandId, status: 'ACTIVE', confidence: { gte: 0.5 }, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
         orderBy: [{ authority: 'asc' }, { confidence: 'desc' }, { lastObservedAt: 'desc' }], take: 8,
