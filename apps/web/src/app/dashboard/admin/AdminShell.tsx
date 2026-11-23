@@ -37,6 +37,7 @@ const NAV_ITEMS = [
   { href: '/dashboard/admin/marketing', label: 'Marketing' },
   { href: '/dashboard/admin/content', label: 'Content stats' },
   { href: '/dashboard/admin/knowledge', label: 'Knowledge bank' },
+  { href: '/dashboard/admin/growth', label: 'Growth OS' },
   { href: '/dashboard/admin/errors', label: 'Incidents' },
   { href: '/dashboard/admin/logs', label: 'Logs' },
   { href: '/dashboard/admin/audit-log', label: 'Audit log' },

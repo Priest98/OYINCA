@@ -1791,3 +1791,163 @@ model FeatureFlag {
   updatedBy String?
   updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 }
+
+// ---- Growth OS (internal, Oyinca admins only) -----------------------------
+// Oyinca's own customer-acquisition workspace. Nothing here is customer data
+// and nothing here sends a message: agents draft, a human approves and sends.
+
+model GrowthOsSettings {
+  id                 String   @id @default("default")
+  paused             Boolean  @default(false)
+  dailyTokenBudget   Int?
+  monthlyTokenBudget Int?
+  dailyUsdBudget     Float?
+  monthlyUsdBudget   Float?
+  maxTokensPerTask   Int      @default(4000)
+  maxSubtasks        Int      @default(6)
+  maxDepth           Int      @default(2)
+  taskTimeoutSeconds Int      @default(300)
+  contactCooldownDays Int     @default(30)
+  updatedAt          DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+}
+
+model GrowthOsAgent {
+  key                String   @id
+  enabled            Boolean  @default(true)
+  dailyTokenBudget   Int?
+  updatedAt          DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+}
+
+model GrowthOsCampaign {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  name      String
+  objective String
+  markets   String[] @default([])
+  niches    String[] @default([])
+  status    String   @default("ACTIVE")
+  createdBy String?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  tasks     GrowthOsTask[]
+  leads     GrowthOsLead[]
+}
+
+model GrowthOsTask {
+  id             String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  campaignId     String?
+  parentId       String?
+  dependsOnId    String?
+  depth          Int       @default(0)
+  agentKey       String
+  assignedBy     String
+  objective      String
+  input          Json?
+  expectedOutput String?
+  status         String    @default("PENDING")
+  priority       Int       @default(50)
+  requiresApproval Boolean @default(false)
+  approvedBy     String?
+  output         Json?
+  error          String?
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(2)
+  idempotencyKey String?   @unique
+  lockedAt       DateTime? @db.Timestamptz(6)
+  startedAt      DateTime? @db.Timestamptz(6)
+  completedAt    DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+  campaign       GrowthOsCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  events         GrowthOsTaskEvent[]
+
+  @@index([status, priority], map: "idx_growthos_task_status_priority")
+  @@index([agentKey, status], map: "idx_growthos_task_agent_status")
+  @@index([parentId], map: "idx_growthos_task_parent")
+}
+
+model GrowthOsTaskEvent {
+  id      String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  taskId  String
+  type    String
+  message String
+  data    Json?
+  at      DateTime @default(now()) @db.Timestamptz(6)
+  task    GrowthOsTask @relation(fields: [taskId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([taskId, at], map: "idx_growthos_event_task_at")
+}
+
+model GrowthOsLead {
+  id             String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  campaignId     String?
+  name           String
+  handle         String?
+  platform       String   @default("TIKTOK")
+  profileUrl     String
+  country        String?
+  niche          String?
+  publicContact  String?
+  audienceSize   Int?
+  postingActivity String?
+  notes          String?
+  score          Int      @default(0)
+  scoreReason    String?
+  source         String
+  sourceNote     String?
+  outreachStatus String   @default("NEW")
+  responseStatus String?
+  followUpAt     DateTime? @db.Timestamptz(6)
+  suppressed     Boolean  @default(false)
+  dedupeKey      String   @unique
+  discoveredAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  campaign       GrowthOsCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  drafts         GrowthOsDraft[]
+
+  @@index([outreachStatus, score], map: "idx_growthos_lead_status_score")
+  @@index([campaignId], map: "idx_growthos_lead_campaign")
+}
+
+model GrowthOsDraft {
+  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  leadId     String
+  taskId     String?
+  channel    String
+  subject    String?
+  body       String
+  reason     String?
+  status     String   @default("DRAFT")
+  reviewedBy String?
+  reviewedAt DateTime? @db.Timestamptz(6)
+  sentAt     DateTime? @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  lead       GrowthOsLead @relation(fields: [leadId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([status, createdAt], map: "idx_growthos_draft_status")
+  @@index([leadId], map: "idx_growthos_draft_lead")
+}
+
+model GrowthOsSuppression {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  value     String   @unique
+  reason    String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+}
+
+model GrowthOsUsage {
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  taskId       String?
+  agentKey     String
+  provider     String?
+  model        String?
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  totalTokens  Int      @default(0)
+  costUsd      Float?
+  durationMs   Int      @default(0)
+  success      Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt], map: "idx_growthos_usage_created")
+  @@index([agentKey, createdAt], map: "idx_growthos_usage_agent")
+}

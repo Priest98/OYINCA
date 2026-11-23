@@ -12,6 +12,7 @@ import { QueueModule } from './queue/queue.module';
 import { AiModule } from './ai/ai.module';
 import { EngineModule } from './engine/engine.module';
 import { GrowthModule } from './growth/growth.module';
+import { GrowthOsModule } from './growth-os/growth-os.module';
 import { WebhooksModule } from './webhooks/webhooks.module';
 import { OAuthModule } from './oauth/oauth.module';
 import { BusinessBrainModule } from './business-brain/business-brain.module';
@@ -50,7 +51,7 @@ import { AdminOpsModule } from './admin-ops/admin-ops.module';
       }),
     }),
     EventEmitterModule.forRoot(),
-    PrismaModule, FeatureFlagsModule, AuthModule, EncryptionModule, StorageModule, MediaModule, PostsModule, QueueModule, AiModule, EngineModule, GrowthModule, WebhooksModule, OAuthModule, BusinessBrainModule, BillingModule, BrandsModule, AdminModule, ProductsModule, MarketingModule, CapabilitiesModule, DashboardModule, KayoModule, KayoActionsModule, DigestModule, AdminOpsModule
+    PrismaModule, FeatureFlagsModule, AuthModule, EncryptionModule, StorageModule, MediaModule, PostsModule, QueueModule, AiModule, EngineModule, GrowthModule, GrowthOsModule, WebhooksModule, OAuthModule, BusinessBrainModule, BillingModule, BrandsModule, AdminModule, ProductsModule, MarketingModule, CapabilitiesModule, DashboardModule, KayoModule, KayoActionsModule, DigestModule, AdminOpsModule
   ],
   controllers: [AppController],
   providers: [
