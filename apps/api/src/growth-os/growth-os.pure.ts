@@ -300,7 +300,7 @@ export function validateProposal(raw: any): { subject: string; body: string; inc
   return { subject, body: `${body}\n\n${PROPOSAL_NOTE}\n\n${OPT_OUT_LINE}`, incentive, reason: clip(raw?.reason, 300) };
 }
 
-export interface ContentIdea { pillar: string; audience: string; objective: string; hook: string; script: string; visualDirection: string; caption: string; cta: string; platform: 'TIKTOK'; hypothesis: string }
+export interface ContentIdea { pillar: string; audience: string; objective: string; hook: string; script: string; visualDirection: string; caption: string; cta: string; platform: 'TIKTOK'; hypothesis: string; principle?: string }
 /** An idea needs every field and no banned claim. Platform is always TikTok, the only platform Oyinca publishes to. */
 export function validateIdeas(raw: any, max = 5): { ideas: ContentIdea[]; dropped: number } {
   const list = Array.isArray(raw?.ideas) ? raw.ideas : [];
@@ -313,7 +313,8 @@ export function validateIdeas(raw: any, max = 5): { ideas: ContentIdea[]; droppe
     };
     const complete = idea.audience && idea.objective && idea.hook && idea.script && idea.visualDirection && idea.caption && idea.cta && idea.hypothesis;
     if (!complete || violatesClaims(Object.values(idea).join(' '))) { dropped++; continue; }
-    ideas.push(idea);
+    const principle = clip(i?.principle, 60);
+    ideas.push(principle ? { ...idea, principle } : idea);
     if (ideas.length >= max) break;
   }
   return { ideas, dropped };

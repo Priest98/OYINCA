@@ -1988,3 +1988,132 @@ model GrowthOsMetricSnapshot {
   data      Json
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 }
+
+/// Agent Doctrine Library: one row per document (built-in framework notes or an admin upload).
+model GrowthOsDoc {
+  id               String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  builtinKey       String?  @unique
+  title            String
+  author           String
+  publication      String?
+  kind             String
+  source           String
+  sourceNote       String?
+  format           String
+  agents           String[] @default([])
+  primaryFor       String[] @default([])
+  topics           String[] @default([])
+  status           String   @default("PROCESSING")
+  enabled          Boolean  @default(true)
+  quality          Int      @default(0)
+  qualityNote      String?
+  rightsBasis      String?
+  rightsConfirmedBy String?
+  uploadedBy       String?
+  chunkCount       Int      @default(0)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+}
+
+/// A retrievable passage of a document. `terms` holds normalised keywords for retrieval.
+model GrowthOsChunk {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  docId     String
+  idx       Int
+  heading   String?
+  text      String
+  terms     String[] @default([])
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([docId, idx])
+  @@index([docId], map: "idx_growthos_chunk_doc")
+}
+
+/// What an agent retrieved for a model call, and which ideas it said it applied.
+model GrowthOsRetrieval {
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  taskId       String?
+  agentKey     String
+  query        String
+  refs         Json
+  applied      Json?
+  withDoctrine Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([taskId], map: "idx_growthos_retrieval_task")
+  @@index([agentKey, createdAt], map: "idx_growthos_retrieval_agent")
+}
+
+/// The editable layer of an agent's constitution. The non-negotiable core lives in code.
+model GrowthOsConstitution {
+  agentKey  String   @id
+  editable  Json
+  version   Int      @default(1)
+  updatedBy String?
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+}
+
+model GrowthOsConstitutionVersion {
+  id        String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  agentKey  String
+  version   Int
+  editable  Json
+  changedBy String?
+  reason    String?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([agentKey, version])
+}
+
+/// A measured result of an agent's work (a draft approved, a reply received, an idea posted).
+model GrowthOsOutcome {
+  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  agentKey   String
+  kind       String
+  result     String
+  value      Float?
+  refId      String
+  campaignId String?
+  taskId     String?
+  data       Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([kind, refId])
+  @@index([agentKey, createdAt], map: "idx_growthos_outcome_agent")
+}
+
+/// A change to an agent's procedures proposed from evidence. Applied only when a person approves it.
+model GrowthOsProposal {
+  id         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  agentKey   String
+  title      String
+  change     String
+  rationale  String
+  evidence   Json
+  stats      Json?
+  status     String   @default("PENDING")
+  taskId     String?
+  reviewedBy String?
+  reviewedAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([status, createdAt], map: "idx_growthos_proposal_status")
+}
+
+/// One graded evaluation of an agent on a fixed scenario, with or without its doctrine.
+model GrowthOsEvalRun {
+  id           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  batchId      String
+  evalKey      String
+  agentKey     String
+  withDoctrine Boolean
+  status       String   @default("PENDING")
+  score        Float?
+  passed       Boolean?
+  details      Json?
+  taskId       String?  @unique
+  createdBy    String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([batchId], map: "idx_growthos_eval_batch")
+}

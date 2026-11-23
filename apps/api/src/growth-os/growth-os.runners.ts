@@ -5,6 +5,7 @@
  * creation) and the database. None can send, publish or change anything outside Growth OS.
  */
 import type { GrowthOsService } from './growth-os.service';
+import { recordOutcome } from './growth-os.learning';
 import { AGENTS, type ArtifactKind } from './growth-os.agents';
 import {
   PROPOSAL_NOTE, clip, containsSecret, escalationFor, looksInjected, nextSlots, validateAnalytics, validateHelpMessage, validateIdeas, validateIssues, validateProposal,
@@ -112,6 +113,7 @@ export async function runAnalytics(svc: GrowthOsService, task: any) {
   const out = validateAnalytics(raw, data);
   const report = { ...out, measured: metrics.measured, rates: metrics.rates, estimated: metrics.estimated, notAvailable: metrics.notAvailable, campaigns: progress, note: out.ungroundedNumbers ? 'The written summary used a number that is not in the measured data. Trust the tables, not the summary.' : undefined };
   await saveArtifact(svc, { kind: 'METRICS_REPORT', agentKey: 'analytics', taskId: task.id, title: `Growth report ${new Date().toISOString().slice(0, 10)}`, data: report, status: 'READY' });
+  await recordOutcome(svc, { agentKey: 'analytics', kind: 'report_grounded', result: out.ungroundedNumbers ? 'FAILURE' : 'SUCCESS', refId: task.id, taskId: task.id, data: { reason: out.ungroundedNumbers ? 'used a number not in the measured data' : 'all numbers measured' } });
   return { output: report, message: out.headline || 'Report ready.' };
 }
 

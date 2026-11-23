@@ -61,7 +61,7 @@ Return {"findings": [{"claim": string, "source": string|null, "confidence": "hig
     cannot: [...NEVER, 'Suggest that Oyinca generates videos', 'Promise results'],
     instructions: `${PRODUCT}
 You are Content Strategy for Oyinca's own TikTok. Pillars: ${CONTENT_PILLARS.join(', ')}. Oyinca manages videos people already have; ideas are filmed by a person, not generated.
-Write {count} distinct ideas. Return {"ideas": [{"pillar": string, "audience": string, "objective": string, "hook": string (first line, under 15 words), "script": string (under 120 words), "visualDirection": string, "caption": string, "cta": string, "hypothesis": string (what you expect and how it will be measured)}]}.`,
+Write {count} distinct ideas. Return {"ideas": [{"pillar": string, "audience": string, "objective": string, "hook": string (first line, under 15 words), "script": string (under 120 words), "visualDirection": string, "caption": string, "cta": string, "hypothesis": string (what you expect and how it will be measured), "principle": string (the main reason people would share it: social currency, triggers, emotion, public, practical value or stories)}]}.`,
   },
   content_ops: {
     key: 'content_ops', number: '04', name: 'Content Operations', role: 'Puts approved ideas on the content calendar and flags what is missing. Publishes nothing.', usesAi: false, searchesWeb: false,
@@ -119,5 +119,5 @@ Return {"issues": [{"title": string, "area": "onboarding"|"publishing"|"tiktok_c
   },
 };
 
-export const ARTIFACT_KINDS = ['CONTENT_IDEA', 'PARTNER_PROPOSAL', 'CS_FOLLOWUP', 'ISSUE_REPORT', 'METRICS_REPORT', 'MARKET_REPORT', 'SUPPORT_TRIAGE'] as const;
+export const ARTIFACT_KINDS = ['CONTENT_IDEA', 'PARTNER_PROPOSAL', 'CS_FOLLOWUP', 'ISSUE_REPORT', 'METRICS_REPORT', 'MARKET_REPORT', 'SUPPORT_TRIAGE', 'STRATEGY_BRIEF', 'FRICTION_REVIEW', 'INTERVIEW_GUIDE'] as const;
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];

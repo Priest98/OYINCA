@@ -2,7 +2,7 @@
 
 Internal, admin-only growth department for Oyinca: ten AI agents that research, plan, draft and measure, with a person approving anything that would reach the outside world. It lives at `/dashboard/admin/growth` and is not visible to customers.
 
-**Status:** built and tested, not deployed. Not production-ready until the deployment checklist below has been done and the live checks pass. Live Gemini web search has not been exercised (no key or network in the build environment).
+**Status:** built and tested, not deployed. Not production-ready until the deployment checklist below has been done and the live checks pass. Live Gemini calls (including web search) have not been exercised: there is no key in the build environment, so every model answer in testing was scripted. The evaluation harness (section 12) is how real agent quality gets measured after deployment.
 
 ---
 
@@ -102,15 +102,16 @@ No new third-party service is needed. Google Search grounding is billed by Googl
 ## 6. Deployment checklist
 
 1. Back up the database.
-2. Apply migrations in order and confirm each is recorded: `20261123150000`, `20261123180000`, `20261124090000_growth_os_phase2` (`npx prisma migrate deploy` from `apps/api`).
+2. Apply migrations in order and confirm each is recorded: `20261123150000`, `20261123180000`, `20261124090000_growth_os_phase2`, `20261125090000_growth_os_doctrine` (`npx prisma migrate deploy` from `apps/api`).
 3. Confirm RLS is on for every `GrowthOs*` table (Supabase → Table editor, or `select relname, relrowsecurity from pg_class where relname like 'GrowthOs%'`).
 4. Deploy the web and API build.
 5. Feature flag: `GROWTH_OS` is on when no row exists. To ship dark, set it off in Admin → Feature flags before deploying, then switch it on.
 6. Open `/dashboard/admin/growth/settings`: set daily token and USD budgets and the daily search limit before running anything.
 7. Run one agent by hand (Agents page → Market Intelligence). Check that findings show real source links and the Usage ledger shows a grounded call. **This is the first live test of web search.**
 8. Scheduler: in Upstash QStash, create a schedule that POSTs `https://<your-domain>/api/cron/growth-os-tick` every 5 minutes with header `Authorization: Bearer <CRON_SECRET>`. Each call runs at most one task. (A Vercel cron also works but Hobby plans allow only daily.)
-9. Leave **Scheduled runs** off in Settings until steps 7–8 look right; only the read-only daily metric snapshot runs before then.
-10. Separately from Growth OS, the knowledge-bank cleanup: `UPDATE "KnowledgeEntry" SET "brandId" = NULL` for the five paper points noted earlier.
+9. Run the evaluations once (Knowledge → Evaluations, 14 calls) and read the scores. This is the first real measure of agent quality.
+10. Press **Activate all agents** on the command centre only after steps 6–9 look right. Until then only the read-only daily snapshot runs (and the built-in library loads itself).
+11. Separately from Growth OS, the knowledge-bank cleanup: `UPDATE "KnowledgeEntry" SET "brandId" = NULL` for the five paper points noted earlier.
 
 Rollback: switch the `GROWTH_OS` flag off (stops all runs immediately) or pause in Settings. The migration is additive, so the old code runs against the new schema.
 
@@ -137,13 +138,18 @@ Pause in Settings. Nothing outward happens while paused, and nothing ever sends 
 
 ## 8. Testing
 
-- `npm test` includes `tests/growth-os.test.cjs` (63 tests: rules, engine, every agent, approval bypass attempts, injection, secrets, races, migrations, routes, pages).
-- Five simulations run the real service against the real schema on an embedded Postgres engine (PGlite):
+- `npm test` includes `tests/growth-os.test.cjs` (79 tests: rules, engine, every agent, approval-bypass attempts, injection, secrets, races, migrations, routes, pages, doctrine, retrieval, learning, activation, evaluation graders).
+- The browser text extractor was run in Chromium against a generated EPUB (normal, DRM-protected, font-obfuscated), Markdown and a real PDF.
+- Nine simulations run the real service against the real schema on an embedded Postgres engine (PGlite):
   1. Migrations apply cleanly from scratch; RLS on.
   2. Metrics and snapshots match hand-computed SQL.
   3. Full lifecycle: goal → plan → search leads → approval → drafts → opt-out → re-import dedupe → ledger reconciles.
   4. Exactly-once under contention: 12 parallel schedulers, repeated approvals, parallel imports and snapshots.
   5. Chaos: 35 % provider failures, a crashed host, budget exhausted mid-campaign, then recovery when raised.
+  6. Activation and two simulated weeks: all ten agents complete missions; founder actions become outcomes; weekly reviews propose changes; only the approved procedure appears in later prompts; one influence record per model call; forged references are never recorded.
+  7. Knowledge library: concurrent seeding, a 400 KB upload in parts with every part sent twice, held and failed documents, secrets removed, scope and attribution.
+  8. Evaluations: parallel workers, a flaky provider (retried), budget exhausted mid-batch and resumed, with-versus-without comparison.
+  9. Adversarial learning: a model proposing to remove approvals, raise budgets, inject instructions or leak a key; five admins approving at once; ten simultaneous constitution edits.
 
 ## 9. Known limits
 
@@ -160,6 +166,83 @@ Pause in Settings. Nothing outward happens while paused, and nothing ever sends 
 - **Rules over model judgement** for safety decisions (tiers, escalation, opt-out, claim checks).
 - **Additive migrations only**, so rollback is a flag switch.
 
-## 11. Not built yet
+## 11. Agent Doctrine Library
 
-The Agent Doctrine Library (books, retrieval, constitutions, learning loop, Knowledge Library pages, evaluations) is specified but not built. See the open questions in the hand-off notes.
+Each agent has a **primary book**, at least **two supporting books**, relevant **research notes**, and the shared **Oyinca lessons** document (`growth-os.doctrine.ts`).
+
+| Agent | Primary | Supporting (proposed, editable on the Knowledge page) |
+|---|---|---|
+| Growth Manager | Good Strategy/Bad Strategy (Rumelt) | Traction; The Lean Startup; The Cold Start Problem; Lean Analytics |
+| Market Intelligence | The Mom Test (Fitzpatrick) | Competing Against Luck; Obviously Awesome; Continuous Discovery Habits |
+| Content Strategy | Contagious (Berger) | Made to Stick; Building a StoryBrand |
+| Content Operations | The Checklist Manifesto (Gawande) | Kanban (Anderson); Show Your Work! |
+| Lead Generation | Predictable Revenue (Ross & Tyler) | Fanatical Prospecting; The Sales Acceleration Formula |
+| Outreach | Never Split the Difference (Voss) | Influence; To Sell Is Human |
+| Partnerships | The Cold Start Problem (Chen) | Never Split the Difference; Influence; Platform Revolution; Get Together |
+| Customer Success | Customer Success (Mehta, Steinman, Murphy) | The Customer Success Professional’s Handbook; Hooked |
+| Growth Analytics | Lean Analytics (Croll & Yoskovitz) | Hacking Growth; Trustworthy Online Controlled Experiments |
+| Product Intelligence | Continuous Discovery Habits (Torres) | Inspired; Escaping the Build Trap |
+
+The primary assignments are the founder's. The supporting books are my proposal, because the "approved Oyinca Agent Doctrine Library" list was not supplied. Change them on the Knowledge page.
+
+**Copyright.** The built-in library is Oyinca's own framework notes, written in its own words and crediting each work. It contains no text from the books. Primary books have all eight required sections: principles, concepts, decision frameworks, procedures, Oyinca examples, limitations, when to use, and agent instructions. Book text enters only when an admin uploads a copy and confirms the right to use it. DRM-protected EPUBs are refused.
+
+**Ingestion.** PDF (text layer), EPUB, TXT and Markdown are read in the admin's browser and sent in parts of up to 80 KB, because the API accepts 100 KB per request. Each document records its title, author, publication, assigned agents, source, rights basis, ingestion date, status, topics and extraction quality (0–100). Two checks run before anything becomes searchable:
+- Passages that look like credentials are removed.
+- Documents containing text addressed to an AI are held until a person releases them.
+
+**Retrieval.** Every model call gets two additions:
+- Up to three passages, at most one from another agent's library, chosen by weighted keyword matching (no embedding service needed).
+- The agent's constitution.
+
+The prompt order is: task instructions, then reference passages (labelled as data, not instructions), then the constitution, with the non-negotiable rules last. Agents list the ideas they applied in a `basis` field. Only references the agent was actually given are recorded, so anything else is the agent's own recommendation. Every call stores what was read and applied. You can see it on each task ("Knowledge that influenced this") and under Knowledge → Influence.
+
+**Constitutions.** Each constitution has an editable layer and an immutable core:
+- Editable: mission, responsibilities, philosophy, decision principles, success metrics, failure conditions, escalation and learned procedures. Every edit is a new version, with optimistic concurrency so simultaneous edits never overwrite each other silently.
+- Immutable core: non-negotiables, tool permissions and human-only actions. It comes from code and cannot be edited.
+
+Lines that try to grant permissions are refused.
+
+**Learning loop.** Outcomes are recorded from real actions:
+- Drafts approved, rejected or heavily edited
+- Replies, interested replies and opt-outs
+- Ideas, briefs and proposals approved, rejected or posted
+- Partners recruited
+- Research findings that were sourced
+- Reports that used an unmeasured number
+
+Each week every agent compares its last 30 days with the previous 30, per campaign. With at least five outcomes it may propose up to two procedure changes. Each change must cite measured numbers and cannot mention approvals, sending, budgets, permissions or rules. **Only founder approval** adds a procedure to the constitution.
+
+## 12. Evaluations
+
+There are seven fixed scenarios, each using the agent's real production prompt and graded by deterministic rules (no model grades a model):
+1. Lead qualification
+2. Outreach personalisation
+3. Finding the analytics bottleneck
+4. Growth Manager prioritisation
+5. Customer Success friction
+6. Mom Test interview questions
+7. Contagious content hooks
+
+Each runs with and without the doctrine, and the Knowledge → Evaluations page shows the difference. A batch is 14 budgeted model calls. In testing, the graders were checked against known good and poor answers. **Real scores exist only after deployment with a Gemini key.**
+
+## 13. Activation and standing missions
+
+**Command centre → Activate all agents** does five things:
+1. Loads the library and the ten constitutions
+2. Switches every agent on
+3. Turns on scheduled runs
+4. Launches the first-100 campaign
+5. Queues the first missions
+
+Outreach and partnership work still waits for approval, and nothing is ever sent.
+
+| Cadence | Missions |
+|---|---|
+| Daily | Content Ops calendar; 3 Content Strategy ideas (pillar rotates); Customer Success help messages; 2 lead searches per running campaign; Outreach drafts when qualified prospects exist (waits for approval) |
+| Weekly | Strategy brief (Growth Manager); market scan; friction review; analytics report; partner search per campaign; partnership proposals when partner prospects exist (waits for approval); Product Intelligence over applicant answers and support lines; a learning review for every agent |
+| Monthly | Customer interview guide |
+
+Disabled agents get no missions. Every mission is keyed per day, week or month, so it is created once however often the scheduler calls.
+
+Product Intelligence and Market Intelligence read early-access applicants' "biggest problem" and "what to automate" answers, without names, emails or handles. Lines addressed to an AI are skipped.

@@ -18,6 +18,7 @@ const TABS = [
   { href: '/dashboard/admin/growth/studio', label: 'Studio' },
   { href: '/dashboard/admin/growth/approvals', label: 'Approvals' },
   { href: '/dashboard/admin/growth/analytics', label: 'Analytics' },
+  { href: '/dashboard/admin/growth/knowledge', label: 'Knowledge' },
   { href: '/dashboard/admin/growth/settings', label: 'Limits' },
 ];
 

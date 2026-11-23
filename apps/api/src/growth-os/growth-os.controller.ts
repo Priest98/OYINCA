@@ -5,6 +5,12 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PlatformAdminGuard } from '../auth/platform-admin.guard';
 import { AuditLogService } from '../admin/audit-log.service';
 import { GrowthOsService } from './growth-os.service';
+import { AGENT_KEYS, type AgentKey } from './growth-os.agents';
+import * as knowledge from './growth-os.knowledge';
+import * as learning from './growth-os.learning';
+import * as evals from './growth-os.evals';
+
+const agentKey = (k: string): AgentKey => { if (!(AGENT_KEYS as readonly string[]).includes(k)) throw new BadRequestException('Unknown agent.'); return k as AgentKey; };
 
 /**
  * Oyinca Growth OS, admin only. PlatformAdminGuard lets read-only admin roles
@@ -111,6 +117,60 @@ export class GrowthOsController {
   @Post('drafts/:id/sent') async sent(@Req() req: any, @Param('id') id: string) { const r = await this.growth.markSent(id, req.user.id); await this.log(req, 'mark_sent', id); return r; }
 
   @Post('suppression') async suppress(@Req() req: any, @Body() body: { value: string; reason?: string }) { const r = await this.growth.addSuppression(body ?? ({} as any)); await this.log(req, 'add_suppression', r.id); return r; }
+
+  // ---- activation ------------------------------------------------------------------------------
+  /** Switches every agent on with its constitution and standing missions. Outward work still waits for approval. */
+  @Post('activate')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  async activate(@Req() req: any, @Body() body: { launchFirst100?: boolean }) {
+    const r = await this.growth.activateAll(req.user.id, { launchFirst100: body?.launchFirst100 !== false });
+    await this.log(req, 'activate_all', undefined, r);
+    return r;
+  }
+
+  // ---- knowledge library -------------------------------------------------------------------------
+  @Get('knowledge/docs') docs() { return this.growth.prisma.growthOsDoc.findMany({ orderBy: [{ source: 'asc' }, { title: 'asc' }] }); }
+  @Get('knowledge/docs/:id') async doc(@Param('id') id: string) {
+    const doc = await this.growth.prisma.growthOsDoc.findUnique({ where: { id } });
+    if (!doc) throw new BadRequestException('Document not found.');
+    const chunks = await this.growth.prisma.growthOsChunk.findMany({ where: { docId: id }, orderBy: { idx: 'asc' }, take: 200, select: { id: true, idx: true, heading: true, text: true } });
+    return { doc, chunks };
+  }
+  @Post('knowledge/seed') async seed(@Req() req: any) { const r = await knowledge.seedDoctrine(this.growth); await this.log(req, 'knowledge_seed', undefined, r); return r; }
+  @Post('knowledge/docs')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async startUpload(@Req() req: any, @Body() body: any) { const d = await knowledge.startUpload(this.growth, body ?? {}, req.user.id); await this.log(req, 'knowledge_upload', d.id, { title: d.title, rightsBasis: d.rightsBasis }); return d; }
+  @Post('knowledge/docs/:id/parts')
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  addPart(@Param('id') id: string, @Body() body: any) { return knowledge.addPart(this.growth, id, body ?? {}); }
+  @Post('knowledge/docs/:id/finish') async finish(@Req() req: any, @Param('id') id: string, @Body() body: any) { const d = await knowledge.finishUpload(this.growth, id, body ?? {}); await this.log(req, 'knowledge_processed', id, { status: d.status, quality: d.quality }); return d; }
+  @Patch('knowledge/docs/:id') async updateDoc(@Req() req: any, @Param('id') id: string, @Body() body: any) { const d = await knowledge.updateDoc(this.growth, id, body ?? {}); await this.log(req, 'knowledge_update', id, body); return d; }
+  @Get('knowledge/retrievals') retrievals(@Query('taskId') taskId?: string, @Query('agent') agent?: string) {
+    return this.growth.prisma.growthOsRetrieval.findMany({ where: { ...(taskId ? { taskId } : {}), ...(agent ? { agentKey: agentKey(agent) } : {}) }, orderBy: { createdAt: 'desc' }, take: 100 });
+  }
+
+  // ---- constitutions and learning ------------------------------------------------------------------
+  @Get('constitutions/:key') constitution(@Param('key') key: string) { return learning.constitutionView(this.growth, agentKey(key)); }
+  @Patch('constitutions/:key') async saveConstitution(@Req() req: any, @Param('key') key: string, @Body() body: any) {
+    const r = await learning.saveConstitution(this.growth, agentKey(key), body ?? {}, req.user.id, String(body?.reason ?? 'Edited by an admin'));
+    await this.log(req, 'constitution_edit', key, { version: r.version, refused: r.refused.length });
+    return r;
+  }
+  @Get('learning') learningOverview() { return learning.learningOverview(this.growth); }
+  @Get('learning/:key/stats') stats(@Param('key') key: string) { return learning.agentStats(this.growth, agentKey(key)); }
+  @Get('proposals') proposals(@Query('status') status?: string) { return learning.listProposals(this.growth, status); }
+  @Post('proposals/:id/:decision') async reviewProposal(@Req() req: any, @Param('id') id: string, @Param('decision') decision: string, @Body() body: { change?: string }) {
+    if (decision !== 'approve' && decision !== 'reject') throw new BadRequestException('Unknown decision.');
+    const r = await learning.reviewProposal(this.growth, id, decision, req.user.id, body?.change);
+    await this.log(req, `proposal_${decision}`, id);
+    return r;
+  }
+
+  // ---- evaluations ------------------------------------------------------------------------------
+  @Get('evals') evalResults() { return evals.evalResults(this.growth); }
+  @Post('evals/run')
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  async runEvals(@Req() req: any, @Body() body: { keys?: string[] }) { const r = await evals.queueEvals(this.growth, req.user.id, Array.isArray(body?.keys) ? body.keys : undefined); await this.log(req, 'evals_queued', r.batchId, r); return r; }
 
   @Patch('settings') async updateSettings(@Req() req: any, @Body() body: Record<string, unknown>) { const r = await this.growth.updateSettings(body ?? {}); await this.log(req, 'update_settings', 'default', body); return r; }
   @Patch('agents/:key') async setAgent(@Req() req: any, @Param('key') key: string, @Body() body: { enabled?: boolean; dailyTokenBudget?: number | null }) { const r = await this.growth.setAgent(key, body ?? {}); await this.log(req, 'update_agent', key, body); return r; }

@@ -8,7 +8,8 @@ import { errorText } from '@/lib/errors';
 
 /** Every Growth OS task with its history, so you can see who did what and why a step is waiting. */
 type Task = { id: string; agentKey: string; assignedBy: string; objective: string; status: string; attempts: number; maxAttempts: number; error: string | null; updatedAt: string; dependsOnId: string | null; campaign: { name: string } | null };
-type Detail = Task & { input: unknown; output: unknown; expectedOutput: string | null; events: { id: string; type: string; message: string; at: string }[] };
+type Influence = { refs: { id: string; title: string; author: string; heading: string | null; crossAgent: boolean }[]; applied: { ref: string; principle: string; title: string }[] | null; createdAt: string };
+type Detail = Task & { input: unknown; output: unknown; expectedOutput: string | null; events: { id: string; type: string; message: string; at: string }[]; influences?: Influence[] };
 
 const json = (v: unknown) => { const s = JSON.stringify(v, null, 2) ?? ''; return s.length > 3000 ? `${s.slice(0, 3000)}\n…` : s; };
 
@@ -80,6 +81,18 @@ export default function GrowthTasks() {
             {open.status === 'FAILED' && <button type="button" disabled={busy} onClick={() => void act(open.id, 'retry')} className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target">Try again</button>}
             {!['COMPLETED', 'FAILED', 'CANCELLED'].includes(open.status) && <button type="button" disabled={busy} onClick={() => void act(open.id, 'cancel')} className="btn-secondary px-4 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target">Cancel</button>}
           </div>
+          {(open.influences ?? []).length > 0 && (
+            <div className="space-y-1">
+              <h3 className="text-body font-semibold m-0">Knowledge that influenced this</h3>
+              {(open.influences ?? []).map((inf, i) => (
+                <div key={i} className="text-body-sm" style={{ color: 'var(--text-primary)' }}>
+                  <p className="m-0" style={{ color: 'var(--text-muted)' }}>Read: {inf.refs.map((r) => `${r.title} (${r.author})${r.crossAgent ? ', from another agent’s library' : ''}`).join('; ') || 'nothing relevant found'}</p>
+                  {(inf.applied ?? []).map((a) => <p key={a.ref} className="m-0">Applied from {a.title}: {a.principle}</p>)}
+                  {!(inf.applied ?? []).length && <p className="m-0" style={{ color: 'var(--text-muted)' }}>The agent reported no principle as applied: the result is its own recommendation.</p>}
+                </div>
+              ))}
+            </div>
+          )}
           <h3 className="text-body font-semibold m-0">History</h3>
           <ul className="space-y-1">{open.events.map((e) => <li key={e.id} className="text-body-sm" style={{ color: 'var(--text-primary)' }}><span style={{ color: 'var(--text-muted)' }}>{when(e.at)} · </span>{e.message}</li>)}</ul>
           {open.output != null && <details><summary className="text-body-sm font-semibold cursor-pointer">Result</summary><pre className="text-caption overflow-x-auto p-3 surface-tile whitespace-pre-wrap break-words">{json(open.output)}</pre></details>}

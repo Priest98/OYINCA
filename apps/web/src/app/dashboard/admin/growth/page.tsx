@@ -15,6 +15,7 @@ type Overview = {
   paused: boolean; prospects: number; draftsWaiting: number; approvedToSend: number; sentByYou: number; replied: number; interested: number; optedOut: number;
   tasks: Record<string, number>; pendingApprovals: number; activeCampaigns: number; registeredUsers: number | null; notAvailable: string[];
   alerts: { level: 'warning' | 'critical'; text: string }[]; recurringEnabled: boolean; growthOsFlag: boolean;
+  doctrine?: { docs: number; constitutions: number; pendingProposals: number; outcomes30d: number };
   measured: { websiteSessions30d: number; earlyAccessSignups: number; accounts: number; tiktokConnected: number; contentSubmitted: number; activated: number; repeatPublishers: number; payingCustomers: number; trialing: number };
   estimated: { monthlyRecurringRevenue: Record<string, { low: number; high: number }>; mrrBasis: string; unpricedSubscriptions: number };
   spend: { dayTokens: number; monthTokens: number; dayUsd: number; monthUsd: number; dailyTokenBudget: number | null; monthlyTokenBudget: number | null };
@@ -57,6 +58,16 @@ export default function GrowthCommandCentre() {
     } catch (err) { setNotice({ text: errorText(err) || 'Couldn’t run the next step.', tone: 'error' }); } finally { setBusy(null); }
   };
 
+  const activate = async () => {
+    if (busy) return;
+    setBusy('activate'); setNotice(null);
+    try {
+      const r = await growthSend<{ agents: number; queued: number; doctrineDocs: number; campaign: { name: string } | null; budgetWarning: string | null }>('/activate', 'POST', { launchFirst100: true });
+      setNotice({ text: `All ${r.agents} agents are on with their missions. ${r.queued} task(s) queued${r.campaign ? `; “${r.campaign.name}” is running` : ''}. Outreach and partnerships still wait for your approval, and nothing is ever sent for you.${r.budgetWarning ? ` ${r.budgetWarning}` : ''}`, tone: r.budgetWarning ? 'error' : 'success' });
+      refresh();
+    } catch (err) { setNotice({ text: errorText(err) || 'Couldn’t activate the agents.', tone: 'error' }); } finally { setBusy(null); }
+  };
+
   if (overview.loading || overview.error || !overview.data) {
     return <PageStatus title="Growth OS" subtitle="Oyinca’s own customer acquisition." error={overview.error} onRetry={refresh} retryLabel="Try again" />;
   }
@@ -68,6 +79,14 @@ export default function GrowthCommandCentre() {
       <GrowthNav />
       <Notice notice={notice} />
       {o.paused && <p role="status" className="text-body-sm font-semibold m-0" style={{ color: 'var(--accent-warning)' }}>Growth OS is paused. Nothing will run until you turn it back on under Limits.</p>}
+
+      {(!o.recurringEnabled || !o.doctrine?.constitutions) && (
+        <section aria-label="Activate" className="exec-card p-4 sm:p-5 space-y-2">
+          <h2 className="text-h3 m-0" style={{ color: 'var(--text-primary)' }}>Activate all ten agents</h2>
+          <p className="text-body-sm m-0" style={{ color: 'var(--text-secondary)' }}>Switches every agent on with its constitution and knowledge library, starts their daily and weekly missions and weekly learning reviews, and launches the first-100 campaign. Outreach and partnerships still wait for your approval; every draft still waits for review; nothing is sent. Set a daily budget under Limits first.</p>
+          <button type="button" disabled={busy !== null} onClick={() => void activate()} aria-busy={busy === 'activate'} className="btn-primary px-5 py-2.5 rounded-[var(--radius-md)] text-body-sm font-bold touch-target disabled:opacity-60">Activate all agents</button>
+        </section>
+      )}
 
       <form onSubmit={instruct} className="exec-card p-4 sm:p-5 space-y-3">
         <h2 className="text-h3 m-0" style={{ color: 'var(--text-primary)' }}>Give a goal</h2>
@@ -129,6 +148,8 @@ export default function GrowthCommandCentre() {
           <Stat label="Tokens today" value={num(o.spend.dayTokens)} sub={o.spend.dailyTokenBudget != null ? `Limit ${num(o.spend.dailyTokenBudget)}` : 'No daily limit set'} />
           <Stat label="Tokens this month" value={num(o.spend.monthTokens)} sub={o.spend.monthlyTokenBudget != null ? `Limit ${num(o.spend.monthlyTokenBudget)}` : 'No monthly limit set'} />
           <Stat label="Scheduled runs" value={o.recurringEnabled ? 'On' : 'Off'} sub="Switch under Limits" />
+          {o.doctrine && <Stat label="Knowledge in use" value={num(o.doctrine.docs)} sub={`${o.doctrine.constitutions} constitutions`} />}
+          {o.doctrine && <Stat label="Learning proposals" value={num(o.doctrine.pendingProposals)} sub={`${num(o.doctrine.outcomes30d)} outcomes in 30 days`} tone={o.doctrine.pendingProposals ? 'warn' : undefined} />}
         </div>
       </section>
       <p className="text-caption m-0" style={{ color: 'var(--text-muted)' }}>
