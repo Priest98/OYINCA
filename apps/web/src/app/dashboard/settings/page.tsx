@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch, brandFetch, getCurrentUser, logout } from '@/lib/api';
 import PageStatus from '@/components/ui/PageStatus';
+import ConnectedApps from '@/components/settings/ConnectedApps';
 import SectionHeader from '@/components/ui/SectionHeader';
 import { getBillingSummary, startCheckout, openBillingPortal, devSetPlan, getPlans, getBillingMarket, BillingSummary, type BillingMarket, type PlanEntitlements, PlanPricing, PlanTier as BillingPlanTier } from '@/lib/billing';
 import { formatPrice, type Currency } from '@/lib/currency';
@@ -974,6 +975,8 @@ export default function SettingsPage() {
         </div>
         </div>
       )}
+
+      {activeTab === 'profile' && <ConnectedApps />}
 
       {activeTab === 'help' && (
         <div className="exec-card card-pad space-y-5">
