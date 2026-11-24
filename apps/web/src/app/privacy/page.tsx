@@ -110,6 +110,11 @@ export default function PrivacyPolicy() {
         <p>Oyinca is not directed to, and does not knowingly collect information from, anyone under the age of 16. If you believe a minor has provided us with personal information, contact us and we will delete it.</p>
       </Section>
 
+      <Section title="7a. Where Your Data Is Processed and Your Rights Under Nigerian Law">
+        <p>The services listed in section 3 may process data on servers outside Nigeria. We share only what each service needs to do its job, as described above. If you are in Nigeria, the Nigeria Data Protection Act 2023 gives you rights over your personal data, including the right to access it, correct it, delete it, object to its processing and receive a copy of it. You can use any of these rights by emailing us at the address in section 9. You also have the right to complain to the Nigeria Data Protection Commission.</p>
+        <p>Oyinca uses the cookies and browser storage needed to sign you in and keep your session. We do not use advertising cookies. Product analytics and screen recording are off by default and are not used on private account pages.</p>
+      </Section>
+
       <Section title="8. Changes to This Policy">
         <p>We may update this Privacy Policy from time to time. Material changes will be reflected by updating the “Last updated” date above. Continued use of Oyinca after a change constitutes acceptance of the updated policy.</p>
       </Section>

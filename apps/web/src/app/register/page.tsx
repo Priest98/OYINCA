@@ -20,6 +20,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [agreed, setAgreed] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -46,6 +47,11 @@ export default function RegisterPage() {
 
     if (!isPasswordLong) {
       setError("Use at least 8 characters.");
+      return;
+    }
+
+    if (!agreed) {
+      setError("Confirm you are 16 or older and agree to the Terms and Privacy Policy.");
       return;
     }
 
@@ -226,6 +232,21 @@ export default function RegisterPage() {
               </p>
             </div>
           )}
+
+          <label className="flex items-start gap-2 text-sm" style={{ color: "var(--text-secondary)" }}>
+            <input
+              type="checkbox"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-1 h-4 w-4 shrink-0"
+              required
+            />
+            <span>
+              I am 16 or older and I agree to the{" "}
+              <Link href="/terms" target="_blank" className="underline underline-offset-4">Terms</Link> and{" "}
+              <Link href="/privacy" target="_blank" className="underline underline-offset-4">Privacy Policy</Link>.
+            </span>
+          </label>
 
           <button
             type="submit"
