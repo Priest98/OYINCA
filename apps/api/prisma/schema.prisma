@@ -2121,3 +2121,51 @@ model GrowthOsEvalRun {
 
   @@index([batchId], map: "idx_growthos_eval_batch")
 }
+
+/// A revocable token a user issues so a partner app (e.g. Video Studio) can submit into the approval queue.
+/// Only the SHA-256 hash is stored; the token is shown once at creation.
+model PartnerConnection {
+  id          String              @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId      String
+  partner     String
+  label       String
+  tokenHash   String              @unique
+  scopes      String[]            @default([])
+  expiresAt   DateTime            @db.Timestamptz(6)
+  revokedAt   DateTime?           @db.Timestamptz(6)
+  lastUsedAt  DateTime?           @db.Timestamptz(6)
+  createdAt   DateTime            @default(now()) @db.Timestamptz(6)
+  submissions PartnerSubmission[]
+
+  @@index([userId])
+}
+
+model PartnerSubmission {
+  id             String            @id @default(dbgenerated("(gen_random_uuid())::text"))
+  connectionId   String
+  idempotencyKey String
+  brandId        String
+  postId         String?
+  mediaAssetId   String?
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  connection     PartnerConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([connectionId, idempotencyKey])
+}
+
+/// One-time, short-lived code issued when a user approves a partner app (authorization code + PKCE).
+/// Exchanged once at /partner/v1/token for a ptk_ token. Only the hash is stored.
+model PartnerAuthCode {
+  id            String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  codeHash      String    @unique
+  userId        String
+  partner       String
+  redirectUri   String
+  scopes        String[]  @default([])
+  codeChallenge String
+  expiresAt     DateTime  @db.Timestamptz(6)
+  usedAt        DateTime? @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+}

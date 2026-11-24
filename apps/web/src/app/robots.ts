@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
         "/auth/",
         "/r/",
         "/welcome",
+        "/connect/",
       ],
     },
     sitemap: "https://oyinca.com/sitemap.xml",

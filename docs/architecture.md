@@ -62,3 +62,6 @@ Registered single uploads dispatch an authenticated, rate-limited QStash
 delivery; staged carousel assets are excluded. The Brain prepares one structured
 content package. See [media processing migration](architecture/media-processing-migration.md)
 for schema, recovery, rollout requirements, and remaining limitations.
+
+## Partner API and Connect flow
+Registered partner apps (Video Studio) can send clips into the approval queue only, using revocable `ptk_` tokens issued through a consent screen (`/connect/<app>`, authorization code + PKCE). See `apps/api/src/partner/CONTEXT.md` for invariants, routes and configuration. This adds a second credential type next to user JWTs; it cannot publish or bypass approval.

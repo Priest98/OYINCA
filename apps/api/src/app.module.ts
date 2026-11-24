@@ -30,6 +30,7 @@ import { PrismaService } from './prisma/prisma.service';
 import { SharedThrottlerStorage } from './common/shared-throttler.storage';
 import { CapabilitiesModule } from './capabilities/capabilities.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { PartnerModule } from './partner/partner.module';
 import { FeatureFlagsModule } from './feature-flags/feature-flags.module';
 import { AdminOpsModule } from './admin-ops/admin-ops.module';
 
@@ -51,7 +52,7 @@ import { AdminOpsModule } from './admin-ops/admin-ops.module';
       }),
     }),
     EventEmitterModule.forRoot(),
-    PrismaModule, FeatureFlagsModule, AuthModule, EncryptionModule, StorageModule, MediaModule, PostsModule, QueueModule, AiModule, EngineModule, GrowthModule, GrowthOsModule, WebhooksModule, OAuthModule, BusinessBrainModule, BillingModule, BrandsModule, AdminModule, ProductsModule, MarketingModule, CapabilitiesModule, DashboardModule, KayoModule, KayoActionsModule, DigestModule, AdminOpsModule
+    PrismaModule, FeatureFlagsModule, AuthModule, EncryptionModule, StorageModule, MediaModule, PostsModule, QueueModule, AiModule, EngineModule, GrowthModule, GrowthOsModule, WebhooksModule, OAuthModule, BusinessBrainModule, BillingModule, BrandsModule, AdminModule, ProductsModule, MarketingModule, CapabilitiesModule, DashboardModule, KayoModule, KayoActionsModule, DigestModule, AdminOpsModule, PartnerModule
   ],
   controllers: [AppController],
   providers: [
