@@ -9,6 +9,7 @@ import { User, AtSign, Lock, ArrowRight, Eye, EyeOff, AlertCircle, Loader2 } fro
 import { API_BASE, isAuthenticated } from "@/lib/api";
 import { capture } from "@/lib/posthog";
 import BrandAttribution from "@/components/BrandAttribution";
+import { recordSignupAttribution } from "@/components/marketing/AttributionTracker";
 import PlanSelectionNotice from "@/components/PlanSelectionNotice";
 import { getSelectedPlan, planDestination } from "@/lib/plan-intent";
 import TikTokAuthButton from "@/components/auth/TikTokAuthButton";
@@ -69,6 +70,7 @@ export default function RegisterPage() {
 
       if (res.ok && data.success) {
         capture("signup_completed");
+        recordSignupAttribution();
         router.push(
           `/verify-email?email=${encodeURIComponent(email)}${
             getSelectedPlan() ? "&plan=" + getSelectedPlan() : ""

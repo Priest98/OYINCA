@@ -10,6 +10,7 @@ import FAQ from '@/components/landing/FAQ';
 import { FAQ_ITEMS } from '@/components/landing/faq-items';
 import Footer from '@/components/landing/Footer';
 import LandingMotion from '@/components/landing/LandingMotion';
+import { AttributionTracker } from '@/components/marketing/AttributionTracker';
 import { headers } from 'next/headers';
 import { currencyForCountry } from '@/lib/currency';
 
@@ -139,6 +140,7 @@ export default function Home() {
         dangerouslySetInnerHTML={{ __html: "try{if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('oy-motion')}catch(e){}" }}
       />
       <LandingMotion />
+      <Suspense fallback={null}><AttributionTracker pageName="home" /></Suspense>
       <a href="#main-content" className="ls-skip">Skip to main content</a>
       <Nav />
       <main id="main-content">

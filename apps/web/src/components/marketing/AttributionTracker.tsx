@@ -52,3 +52,33 @@ export function AttributionTracker({ pageName }: { pageName: string }) {
 
   return null;
 }
+
+/**
+ * Called once after a successful sign-up. Sends only the traffic source the
+ * visitor arrived with (utm tags) and the anonymous browser session id, never
+ * their name, email or account id, so the owner can see which listing or page
+ * produced sign-ups.
+ */
+export function recordSignupAttribution() {
+  try {
+    const sessionId = localStorage.getItem('oyinca_session_id');
+    if (!sessionId) return;
+    const stored = localStorage.getItem('oyinca_attribution');
+    const attribution = stored ? (JSON.parse(stored) as { utmSource?: string; utmMedium?: string; utmCampaign?: string }) : {};
+    void fetch('/api/marketing/attribution', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        sessionId,
+        eventType: 'SIGNUP',
+        utmSource: attribution.utmSource || undefined,
+        utmMedium: attribution.utmMedium || undefined,
+        utmCampaign: attribution.utmCampaign || undefined,
+        landingPage: 'register',
+      }),
+    }).catch(() => {});
+  } catch {
+    // Storage can be unavailable; attribution is best effort.
+  }
+}

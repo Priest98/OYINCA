@@ -112,7 +112,7 @@ export default function PrivacyPolicy() {
 
       <Section title="7a. Where Your Data Is Processed and Your Rights Under Nigerian Law">
         <p>The services listed in section 3 may process data on servers outside Nigeria. We share only what each service needs to do its job, as described above. If you are in Nigeria, the Nigeria Data Protection Act 2023 gives you rights over your personal data, including the right to access it, correct it, delete it, object to its processing and receive a copy of it. You can use any of these rights by emailing us at the address in section 9. You also have the right to complain to the Nigeria Data Protection Commission.</p>
-        <p>Oyinca uses the cookies and browser storage needed to sign you in and keep your session. We do not use advertising cookies. Product analytics and screen recording are off by default and are not used on private account pages.</p>
+        <p>Oyinca uses the cookies and browser storage needed to sign you in and keep your session. We do not use advertising cookies. Product analytics and screen recording are off by default and are not used on private account pages. On our public pages we keep a random visit identifier in your browser, with the campaign or website you arrived from, so we can tell which listings bring people to Oyinca. It holds no name or email, and it is not used for advertising.</p>
       </Section>
 
       <Section title="8. Changes to This Policy">

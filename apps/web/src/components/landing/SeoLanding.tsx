@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { AttributionTracker } from '@/components/marketing/AttributionTracker';
 import type { Metadata } from 'next';
 import Nav from './Nav';
 import Footer from './Footer';
@@ -55,6 +57,7 @@ export default function SeoLanding({ page }: { page: SeoPage }) {
     <div className="light ls">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(page)).replace(/</g, '\\u003c') }} />
       <a href="#main-content" className="ls-skip">Skip to main content</a>
+      <Suspense fallback={null}><AttributionTracker pageName={page.slug} /></Suspense>
       <Nav onHome={false} />
       <main id="main-content">
         <section className="ls-campaign-hero">
