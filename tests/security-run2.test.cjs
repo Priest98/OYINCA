@@ -24,13 +24,13 @@ const QUOTED = ['"attacker@evil.example x"@oyinca.example', '"a@evil.example <b>
 
 test('every auth email field rejects quoted, display-name and other ambiguous addresses', async () => {
   for (const email of QUOTED) {
-    await assert.rejects(validate(RegisterDto, { email, password: 'longenough1', fullName: 'A' }), (e) => e.getStatus() === 400, email);
+    await assert.rejects(validate(RegisterDto, { email, password: 'longenough1', fullName: 'A', acceptedTerms: true }), (e) => e.getStatus() === 400, email);
     await assert.rejects(validate(ForgotPasswordDto, { email }), (e) => e.getStatus() === 400);
     await assert.rejects(validate(ResendVerificationDto, { email }), (e) => e.getStatus() === 400);
     await assert.rejects(validate(LoginDto, { email, password: 'x' }), (e) => e.getStatus() === 400);
   }
   for (const email of ['person@example.com', 'first.last+tag@sub.example.co.uk', 'a_b-c@example.ng']) {
-    const dto = await validate(RegisterDto, { email, password: 'longenough1', fullName: 'A' });
+    const dto = await validate(RegisterDto, { email, password: 'longenough1', fullName: 'A', acceptedTerms: true });
     assert.equal(dto.email, email);
   }
 });
@@ -205,4 +205,11 @@ test('a person pressing Retry counts as approval, so the post is not bounced by 
   const src = read('apps/api/src/engine/engine.service.ts');
   const retry = src.slice(src.indexOf('async retryPost'), src.indexOf('async retryPost') + 4000);
   assert.match(retry, /updateMany\(\{ where: \{ id: postId, approvedAt: null \}, data: \{ approvedAt: new Date\(\) \} \}\)/);
+});
+
+test('sign-up is refused unless the person confirmed the Terms, Privacy Policy and minimum age', async () => {
+  await assert.rejects(validate(RegisterDto, { email: 'a@example.com', password: 'longenough1', fullName: 'A' }), (e) => e.getStatus() === 400);
+  await assert.rejects(validate(RegisterDto, { email: 'a@example.com', password: 'longenough1', fullName: 'A', acceptedTerms: false }), (e) => e.getStatus() === 400);
+  const dto = await validate(RegisterDto, { email: 'a@example.com', password: 'longenough1', fullName: 'A', acceptedTerms: true });
+  assert.equal(dto.acceptedTerms, true);
 });
