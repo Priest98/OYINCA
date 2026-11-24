@@ -358,6 +358,77 @@ export const SEO_PAGES: SeoPage[] = [
       { q: 'Does anything post without my approval?', a: 'No. Every TikTok post waits for your approval.' },
     ],
   },
+  {
+    slug: 'oyinca-vs-buffer',
+    title: 'Oyinca vs Buffer for TikTok',
+    description: 'Oyinca vs Buffer for TikTok. Buffer schedules finished posts across many networks; Oyinca is built only for TikTok and writes the caption for you. Free plan, no card.',
+    h1: 'Oyinca vs Buffer for TikTok',
+    lede: 'Buffer is a good scheduler for finished posts across many social networks. Oyinca does one thing: it manages your TikTok, writes the caption and hashtags, and posts after you approve.',
+    sections: [
+      {
+        heading: 'The short version',
+        body: ['If you post the same content to several networks and write your own captions, Buffer fits. If TikTok is your main channel and you want the caption, hashtags and posting time prepared for you, Oyinca fits. They solve different problems, and some people use both.'],
+        points: [
+          { title: 'Networks', text: 'Buffer covers many social networks. Oyinca covers TikTok only.' },
+          { title: 'Captions', text: 'Oyinca reads each upload and writes the caption and 3 to 8 hashtags. With a scheduler you usually write them yourself.' },
+          { title: 'Approval', text: 'Every Oyinca post waits for your approval, on the Free plan too.' },
+          { title: 'Pricing', text: 'Oyinca has a Free plan with one brand, one TikTok account and 20 posts a month, no card needed.' },
+        ],
+      },
+      {
+        heading: 'What Buffer does well',
+        body: [
+          'As of October 2026, Buffer’s own pages list a free plan for 3 channels with a limit of 10 scheduled posts per channel, and paid plans priced per channel. Approval workflows sit on its Team plan. Check Buffer’s pricing page for current numbers, because they change.',
+          'Buffer can publish to TikTok directly or send a phone notification. For posts that use TikTok music, Buffer says the post goes out as a notification you finish in the TikTok app.',
+        ],
+      },
+      {
+        heading: 'Where Oyinca is different',
+        body: ['Oyinca is not a general scheduler. You upload a video or photo, Oyinca works out what it is about, writes the caption in your brand’s voice, suggests a posting time in your own time zone and holds the post for your approval. It posts through TikTok’s official posting API and then reads how the post did to improve the next draft.'],
+      },
+    ],
+    faq: [
+      { q: 'Can I use Oyinca for Instagram or YouTube?', a: 'No. Oyinca publishes to TikTok only.' },
+      { q: 'Does Oyinca write captions?', a: 'Yes. It writes a caption and 3 to 8 hashtags for each upload, and you can edit them before approving.' },
+      { q: 'Is there a free plan?', a: 'Yes. One brand, one TikTok account and 20 posts a month, with no card needed.' },
+      { q: 'Does anything post without my approval?', a: 'No. Every TikTok post waits for your approval.' },
+    ],
+  },
+  {
+    slug: 'oyinca-vs-tiktok-scheduler',
+    title: 'Oyinca vs TikTok’s own scheduler',
+    description: 'TikTok has a free built-in scheduler for finished videos. Here is what it does, what it does not, and where Oyinca adds captions, hashtags and approval. Free plan, no card.',
+    h1: 'Oyinca vs TikTok’s own scheduler',
+    lede: 'TikTok’s built-in scheduler is free and handles finished videos. Oyinca adds the parts around the video: the caption, the hashtags, the timing and an approval step.',
+    sections: [
+      {
+        heading: 'What TikTok’s scheduler gives you',
+        body: [
+          'TikTok’s Help Center describes a scheduler on desktop web for Business Accounts. You upload a finished video and pick a time ahead of posting. It costs nothing.',
+          'Other tools’ guides, as of October 2026, note that it handles videos rather than photo carousels, and that a scheduled post can be deleted but not edited. TikTok’s rules change, so check your own account for the current limits.',
+        ],
+      },
+      {
+        heading: 'What Oyinca adds',
+        body: ['Oyinca writes the caption and 3 to 8 hashtags from what is in your upload, suggests a posting time in your time zone, and keeps every post in an approval queue where you can edit it first. It supports photos as well as videos, and it learns from your edits, such as shorter captions or fewer emojis.'],
+        points: [
+          { title: 'Caption and hashtags', text: 'Written for you, editable before you approve.' },
+          { title: 'Approval queue', text: 'Choose who can view each post and whether comments, duets and stitches are allowed.' },
+          { title: 'Photos and videos', text: 'Upload either, up to 1 GB.' },
+          { title: 'Learns from edits', text: 'It adapts to how you change its drafts.' },
+        ],
+      },
+      {
+        heading: 'When TikTok’s own scheduler is enough',
+        body: ['If you only post a few finished videos a week, already write your own captions, and have a Business Account, the built-in scheduler may be all you need. Oyinca is for people who want the writing and planning handled too.'],
+      },
+    ],
+    faq: [
+      { q: 'Is Oyinca a replacement for TikTok?', a: 'No. Oyinca prepares and schedules posts, then posts to your TikTok account through TikTok’s official posting API.' },
+      { q: 'Does Oyinca work with photo posts?', a: 'Yes. You can upload photos as well as videos.' },
+      { q: 'How much does Oyinca cost?', a: 'There is a Free plan with 20 posts a month for one TikTok account, no card needed. Paid plans add more posts and brands.' },
+    ],
+  },
 ];
 
 export function seoPage(slug: string): SeoPage {

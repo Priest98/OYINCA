@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
-const SLUGS = ['tiktok-scheduler', 'tiktok-caption-generator', 'ai-social-media-manager', 'tiktok-marketing-nigeria', 'how-to-schedule-tiktok-posts', 'tiktok-hashtag-generator', 'tiktok-content-calendar', 'tiktok-scheduler-nigeria', 'tiktok-approval-workflow', 'tiktok-captions-for-business', 'how-often-to-post-on-tiktok'];
+const SLUGS = ['tiktok-scheduler', 'tiktok-caption-generator', 'ai-social-media-manager', 'tiktok-marketing-nigeria', 'how-to-schedule-tiktok-posts', 'tiktok-hashtag-generator', 'tiktok-content-calendar', 'tiktok-scheduler-nigeria', 'tiktok-approval-workflow', 'tiktok-captions-for-business', 'how-often-to-post-on-tiktok', 'oyinca-vs-buffer', 'oyinca-vs-tiktok-scheduler'];
 
 test('every guide page exists, is in the sitemap, the footer and llms.txt', () => {
   const sitemap = read('apps/web/src/app/sitemap.ts');
