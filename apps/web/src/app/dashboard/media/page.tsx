@@ -651,30 +651,31 @@ export default function MediaLibraryPage() {
                 Upload above or pick from your library below. Items post in this order.
               </p>
             ) : (
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 {carouselItems.map((item, i) => (
-                  <div key={item.id} className="relative w-20 h-20 rounded-lg overflow-hidden border shrink-0 group" style={{ borderColor: 'var(--card-border)' }}>
+                  <div key={item.id} className="relative aspect-[3/4] rounded-xl overflow-hidden border" style={{ borderColor: 'var(--card-border)' }}>
                     {item.mimeType?.startsWith('video') ? (
                       <div className="relative w-full h-full bg-zinc-900">
                         <video src={item.blobUrl} preload="metadata" muted playsInline className="w-full h-full object-cover" />
-                        <Film className="absolute bottom-1 right-1 h-3 w-3 text-[var(--accent-warning)] drop-shadow" />
+                        <Film className="absolute top-2 right-2 h-4 w-4 text-[var(--accent-warning)] drop-shadow" />
                       </div>
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={item.blobUrl} alt={item.filename} className="w-full h-full object-cover" />
                     )}
-                    <span className="absolute top-1 left-1 h-4 w-4 rounded-full bg-black/70 text-white text-[11px] font-bold flex items-center justify-center">{i + 1}</span>
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition flex flex-col items-center justify-center gap-1">
-                      <div className="flex space-x-1">
-                        <button onClick={() => moveCarouselItem(i, -1)} disabled={i === 0} className="p-1 rounded bg-white/20 disabled:opacity-30 text-white">
-                          <ArrowUp className="h-3 w-3" />
+                    <span className="absolute top-2 left-2 h-6 w-6 rounded-full bg-black/70 text-white text-xs font-bold flex items-center justify-center">{i + 1}</span>
+                    {/* Always visible: touch screens have no hover. */}
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 p-1.5 bg-gradient-to-t from-black/75 to-transparent">
+                      <div className="flex gap-1">
+                        <button type="button" aria-label={`Move item ${i + 1} earlier`} onClick={() => moveCarouselItem(i, -1)} disabled={i === 0} className="h-9 w-9 flex items-center justify-center rounded-lg bg-white/25 disabled:opacity-30 text-white">
+                          <ArrowUp className="h-4 w-4" />
                         </button>
-                        <button onClick={() => moveCarouselItem(i, 1)} disabled={i === carouselItems.length - 1} className="p-1 rounded bg-white/20 disabled:opacity-30 text-white">
-                          <ArrowDown className="h-3 w-3" />
+                        <button type="button" aria-label={`Move item ${i + 1} later`} onClick={() => moveCarouselItem(i, 1)} disabled={i === carouselItems.length - 1} className="h-9 w-9 flex items-center justify-center rounded-lg bg-white/25 disabled:opacity-30 text-white">
+                          <ArrowDown className="h-4 w-4" />
                         </button>
                       </div>
-                      <button onClick={() => removeCarouselItem(item.id)} className="p-1 rounded bg-[var(--accent-error)] text-white">
-                        <Trash2 className="h-3 w-3" />
+                      <button type="button" aria-label={`Remove item ${i + 1}`} onClick={() => removeCarouselItem(item.id)} className="h-9 w-9 flex items-center justify-center rounded-lg bg-[var(--accent-error)] text-white">
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   </div>
