@@ -107,7 +107,7 @@ export class PartnerService {
         // NEEDS_APPROVAL with no schedule: Oyinca's own approval and scheduling decide everything after this.
         const created = await tx.post.create({
           data: {
-            brandId: dto.brandId, caption: String(dto.caption ?? dto.title ?? '').slice(0, 2200), status: 'NEEDS_APPROVAL',
+            brandId: dto.brandId, caption: String(dto.caption?.trim() || dto.title?.trim() || '').slice(0, 2200), status: 'NEEDS_APPROVAL',
             postType: 'SINGLE', contentCategory: 'partner:video-studio',
             media: { create: [{ assetId: asset.id, order: 0 }] },
             targets: { create: [{ socialAccountId: account.id, platform: account.platform }] },
