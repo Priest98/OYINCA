@@ -506,7 +506,7 @@ export default function ApprovalQueuePage() {
   };
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
+    <div className="space-y-6 max-w-6xl mx-auto pb-[calc(var(--kayo-fab-clearance,5rem)+1rem)]">
       <SectionHeader
         title="Review"
         subtitle="Read each post, then approve it."

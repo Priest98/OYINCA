@@ -417,7 +417,7 @@ export default function CalendarPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1">
             {(post.targets || []).map((t) => (
-              <Video key={t.platform} className="h-3 w-3 text-cyan-400" />
+              <span key={t.platform} className="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded" style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-muted)' }}>{t.platform === 'TIKTOK' ? 'TikTok' : t.platform}</span>
             ))}
           </div>
           <span className="text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>{timeLabel}</span>

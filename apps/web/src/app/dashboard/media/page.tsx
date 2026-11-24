@@ -605,13 +605,20 @@ export default function MediaLibraryPage() {
         />
 
         {!showPostType && (
-          <button
-            type="button"
-            onClick={() => { setShowPostType(true); setComposerMode('carousel'); }}
-            className="touch-target text-body-sm font-semibold link-neutral hover:underline"
-          >
-            Put several photos in one post
-          </button>
+          <div className="rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:justify-between" style={{ borderColor: 'var(--card-border)', backgroundColor: 'var(--bg-surface-sunken)' }}>
+            <p className="text-body-sm" style={{ color: 'var(--text-secondary)' }}>
+              Each photo or video becomes its own post. Want one post with several photos?
+            </p>
+            <button
+              type="button"
+              onClick={() => { setShowPostType(true); setComposerMode('carousel'); }}
+              className="touch-target shrink-0 inline-flex items-center justify-center gap-1.5 rounded-xl border px-4 text-body-sm font-semibold"
+              style={{ borderColor: 'var(--card-border)', color: 'var(--text-primary)' }}
+            >
+              <Images className="h-4 w-4" aria-hidden />
+              Make a carousel
+            </button>
+          </div>
         )}
 
         {composerMode === 'carousel' && (
