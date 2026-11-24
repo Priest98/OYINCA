@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, MaxLength, IsBoolean, Matches } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength, MaxLength, IsBoolean, Matches, Equals } from 'class-validator';
 
 // The mail library re-parses addresses: a quoted local part such as
 // "a@evil.example x"@oyinca.com passes a default IsEmail check but is delivered to
@@ -38,6 +38,10 @@ export class RegisterDto {
   @IsString()
   @IsNotEmpty()
   fullName!: string;
+
+  /** The person confirmed they are 16 or older and agreed to the Terms and Privacy Policy. */
+  @Equals(true, { message: 'Confirm you are 16 or older and agree to the Terms and Privacy Policy.' })
+  acceptedTerms!: boolean;
 }
 
 export class LoginDto {
