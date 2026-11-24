@@ -12,7 +12,7 @@
 
 ## Key facts
 - Platform: TikTok only. Connects through TikTok's own permission screen and posts with the official TikTok Content Posting API.
-- Uploads: photos (JPEG, PNG, WebP, GIF) and videos (MP4, MOV, WebM) up to 64 MB, from a phone or computer.
+- Uploads: photos (JPEG, PNG, WebP, GIF) and videos (MP4, MOV, WebM) up to 1 GB, from a phone or computer.
 - Captions are written from the content of each upload, with 3 to 8 hashtags, in the brand's voice.
 - Posting times are planned in the creator's own time zone.
 - Nothing posts without approval. Failed posts show TikTok's reason in plain words, with Retry.
