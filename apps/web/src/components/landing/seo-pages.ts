@@ -282,6 +282,82 @@ export const SEO_PAGES: SeoPage[] = [
       { q: 'Can I schedule from my phone?', a: 'Yes. Oyinca works in your phone’s browser.' },
     ],
   },
+  {
+    slug: 'tiktok-approval-workflow',
+    title: 'TikTok approval workflow',
+    description: 'Review every TikTok post before it goes live. Oyinca prepares the caption, hashtags and time, and nothing posts until you approve it. Free plan, no card.',
+    h1: 'Approve every TikTok post before it goes live.',
+    lede: 'Oyinca prepares the post. You decide. Nothing reaches TikTok until you say so.',
+    sections: [
+      {
+        heading: 'One place to review, edit and approve',
+        body: [
+          'Each upload becomes a ready post with a caption, hashtags and a suggested time. It waits in your review list. You can change the caption, choose who can view it, turn comments, duets and stitches on or off, and move the time.',
+          'If you do not approve a post, it does not go out.',
+        ],
+      },
+      {
+        heading: 'Built for TikTok’s own rules',
+        body: ['TikTok expects the creator to confirm each post. Even with Autopilot on a paid plan, every TikTok post still waits for one tap from you before it goes out at the planned time.'],
+        points: [{ title: 'You choose who sees it', text: 'Set the audience before each post.' }, { title: 'You choose the interactions', text: 'Comments, duets and stitches are yours to switch on or off.' }, { title: 'You can say it is promotional', text: 'Disclose promotional content before posting.' }],
+      },
+      {
+        heading: 'It learns from your edits',
+        body: ['When you shorten captions, drop emojis or soften promotional wording a few times, Oyinca starts writing that way. You can also set words it should never use.'],
+      },
+    ],
+    faq: [
+      { q: 'Can anything post without my approval?', a: 'No. Every TikTok post waits until you approve it.' },
+      { q: 'Can I edit the caption before it posts?', a: 'Yes. You can edit the caption, hashtags, audience and time.' },
+      { q: 'What does Autopilot change?', a: 'On paid plans Oyinca plans and schedules for you. Each TikTok post still needs one tap from you.' },
+    ],
+  },
+  {
+    slug: 'tiktok-captions-for-business',
+    title: 'TikTok captions for your business',
+    description: 'How to write TikTok captions for a small business, and how Oyinca writes them for you in your brand’s voice. Free plan, you approve every post.',
+    h1: 'TikTok captions for your business, written for you.',
+    lede: 'A good caption is short, says what the video is about and tells people what to do next. Oyinca writes that for each upload, and you approve it.',
+    sections: [
+      {
+        heading: 'What a good business caption does',
+        body: ['Start with what the video shows. Keep it short enough to read in a second. Add one clear next step, such as ordering, booking or following. Use 3 to 8 hashtags that match the topic instead of a long list.'],
+      },
+      {
+        heading: 'How Oyinca writes yours',
+        body: ['Oyinca looks at the video or photo, works out the topic and tone, and writes a caption and hashtags in your brand’s voice. Each one waits for your approval, so you can change a word or rewrite the whole thing.'],
+        points: [{ title: 'Your voice', text: 'Set your tone and the words it should never use.' }, { title: 'Matched to the content', text: 'Written from what is in each upload.' }, { title: 'Gets closer over time', text: 'It learns from the edits you make.' }],
+      },
+    ],
+    faq: [
+      { q: 'How many hashtags does Oyinca add?', a: 'Between 3 and 8, matched to the topic of the upload.' },
+      { q: 'Can I change the caption?', a: 'Yes. Every caption waits for your approval and you can edit it first.' },
+      { q: 'Is there a free plan?', a: 'Yes. 20 posts a month for one TikTok account, no card needed.' },
+    ],
+  },
+  {
+    slug: 'how-often-to-post-on-tiktok',
+    title: 'How often to post on TikTok',
+    description: 'How to pick a TikTok posting rhythm you can keep, and how Oyinca plans and spaces your posts across the week. Free plan, you approve every post.',
+    h1: 'How often should you post on TikTok?',
+    lede: 'The best rhythm is the one you can keep. Posting a little every week beats posting a lot for three days and then stopping.',
+    sections: [
+      {
+        heading: 'Pick a rhythm you can keep',
+        body: ['Choose a number of posts per week that fits how much video you really make. If you film in one batch, plan the posts across the week instead of posting them all at once.'],
+      },
+      {
+        heading: 'How Oyinca helps you keep it',
+        body: ['Oyinca suggests posting times in your own time zone and spreads posts across the week so they do not pile up on one day. After posts go live it reads how they performed and uses that to plan the next ones.'],
+        points: [{ title: 'Spread across the week', text: 'Posts are spaced out instead of bunched.' }, { title: 'Your time zone', text: 'Times are planned where you are.' }, { title: 'You approve each post', text: 'Nothing goes out until you say so.' }],
+      },
+    ],
+    faq: [
+      { q: 'Does Oyinca choose when to post?', a: 'Yes. It suggests times in your own time zone and you can change them.' },
+      { q: 'How many posts does the Free plan include?', a: '20 posts a month for one TikTok account.' },
+      { q: 'Does anything post without my approval?', a: 'No. Every TikTok post waits for your approval.' },
+    ],
+  },
 ];
 
 export function seoPage(slug: string): SeoPage {

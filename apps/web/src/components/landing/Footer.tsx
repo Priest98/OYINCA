@@ -31,6 +31,9 @@ export default function Footer({ onHome = true }: { onHome?: boolean } = {}) {
               <li><Link href="/tiktok-hashtag-generator">TikTok hashtag generator</Link></li>
               <li><Link href="/tiktok-content-calendar">TikTok content calendar and planner</Link></li>
               <li><Link href="/tiktok-scheduler-nigeria">TikTok scheduler for Nigeria</Link></li>
+              <li><Link href="/tiktok-approval-workflow">TikTok approval workflow</Link></li>
+              <li><Link href="/tiktok-captions-for-business">TikTok captions for business</Link></li>
+              <li><Link href="/how-often-to-post-on-tiktok">How often to post on TikTok</Link></li>
             </ul>
           </div>
           <div>
