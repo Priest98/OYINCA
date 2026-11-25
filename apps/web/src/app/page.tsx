@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import '@/styles/home.css';
 
 import Nav from '@/components/landing/Nav';
+import { FOUNDER_PROFILES, ORGANIZATION_PROFILES } from '@/lib/brand-profiles';
 import HomeHero from '@/components/landing/HomeHero';
 import { Ledger, Against, Steps, Control, Learning, Close } from '@/components/landing/HomeSections';
 import Pricing from '@/components/landing/Pricing';
@@ -92,15 +93,29 @@ const jsonLd = [
   {
     '@context': 'https://schema.org',
     '@type': 'Organization',
+    '@id': 'https://oyinca.com/#organization',
     name: 'Oyinca',
     url: 'https://oyinca.com',
     logo: 'https://oyinca.com/icon-512.png',
+    founder: { '@id': 'https://oyinca.com/#founder' },
+    ...(ORGANIZATION_PROFILES.length ? { sameAs: ORGANIZATION_PROFILES } : {}),
     email: 'hello@oyinca.com',
     description: 'Oyinca makes an AI social media manager for TikTok.',
   },
   {
     '@context': 'https://schema.org',
+    '@type': 'Person',
+    '@id': 'https://oyinca.com/#founder',
+    name: 'Adam Olayinka',
+    jobTitle: 'Founder',
+    worksFor: { '@id': 'https://oyinca.com/#organization' },
+    ...(FOUNDER_PROFILES.length ? { sameAs: FOUNDER_PROFILES } : {}),
+  },
+  {
+    '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
+    '@id': 'https://oyinca.com/#app',
+    publisher: { '@id': 'https://oyinca.com/#organization' },
     name: 'Oyinca',
     url: 'https://oyinca.com',
     applicationCategory: 'BusinessApplication',
