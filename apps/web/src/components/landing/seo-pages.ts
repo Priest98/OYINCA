@@ -395,6 +395,46 @@ export const SEO_PAGES: SeoPage[] = [
     ],
   },
   {
+    slug: 'oyinca-vs-hootsuite',
+    title: 'Oyinca vs Hootsuite for TikTok',
+    description: 'Oyinca vs Hootsuite for TikTok. Hootsuite is a large team platform priced per user in dollars; Oyinca is built only for TikTok and writes the caption for you. Free plan, no card.',
+    h1: 'Oyinca vs Hootsuite for TikTok',
+    lede: 'Hootsuite is a large social media platform for teams, with an inbox, listening and reporting across many networks. Oyinca does one thing: it manages your TikTok, writes the caption and hashtags, and posts after you approve.',
+    sections: [
+      {
+        heading: 'The short version',
+        body: ['If you run several networks with a team and need an inbox, listening and reports, Hootsuite fits. If TikTok is your main channel and you want the caption, hashtags and posting time prepared for you, Oyinca fits. They are built for different jobs.'],
+        points: [
+          { title: 'Scope', text: 'Hootsuite covers many networks and team workflows. Oyinca covers TikTok only.' },
+          { title: 'Captions', text: 'Oyinca reads each upload and writes the caption and 3 to 8 hashtags, and you edit them before approving.' },
+          { title: 'Approval', text: 'Every Oyinca post waits for your approval, on the Free plan too.' },
+          { title: 'Pricing', text: 'Oyinca has a Free plan with one brand, one TikTok account and 20 posts a month, no card needed.' },
+        ],
+      },
+      {
+        heading: 'What Hootsuite does well',
+        body: [
+          'As of November 2026, Hootsuite’s own plans page lists Standard at US$99 per user per month, Professional at US$199 and Advanced at US$399, with prices in US dollars and based on annual billing. Standard covers up to 10 social accounts, and there is a 14-day free trial.',
+          'Hootsuite’s page lists post approval workflows on Advanced and Enterprise, not on Standard or Professional. It also includes a shared inbox, social listening, reporting and ad tools. Hootsuite lists TikTok among the networks it gives recommended posting times for. Check Hootsuite’s pricing page for current numbers, because they change.',
+        ],
+      },
+      {
+        heading: 'Where Oyinca is different',
+        body: ['Oyinca is not a general platform. You upload a video or photo, Oyinca works out what it is about, writes the caption in your brand’s voice, suggests a posting time in your own time zone and holds the post for your approval. It posts through TikTok’s official posting API and then reads how the post did to improve the next draft.'],
+      },
+      {
+        heading: 'Which one fits you',
+        body: ['A solo creator or small business whose main channel is TikTok usually does not need an enterprise inbox or listening tools. A team that manages many networks and needs those tools will get more from Hootsuite. Some people use both.'],
+      },
+    ],
+    faq: [
+      { q: 'Can I use Oyinca for Instagram or YouTube?', a: 'No. Oyinca publishes to TikTok only.' },
+      { q: 'Does Oyinca write captions?', a: 'Yes. It writes a caption and 3 to 8 hashtags for each upload, and you can edit them before approving.' },
+      { q: 'Is there a free plan?', a: 'Yes. One brand, one TikTok account and 20 posts a month, with no card needed.' },
+      { q: 'Does anything post without my approval?', a: 'No. Every TikTok post waits for your approval.' },
+    ],
+  },
+  {
     slug: 'oyinca-vs-tiktok-scheduler',
     title: 'Oyinca vs TikTok’s own scheduler',
     description: 'TikTok has a free built-in scheduler for finished videos. Here is what it does, what it does not, and where Oyinca adds captions, hashtags and approval. Free plan, no card.',

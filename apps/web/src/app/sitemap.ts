@@ -18,6 +18,7 @@ const PAGES: { path: string; priority: number; changeFrequency: "weekly" | "mont
   { path: "/how-often-to-post-on-tiktok", priority: 0.7, changeFrequency: "monthly" },
   { path: "/demo", priority: 0.6, changeFrequency: "monthly" },
   { path: "/oyinca-vs-buffer", priority: 0.7, changeFrequency: "monthly" },
+  { path: "/oyinca-vs-hootsuite", priority: 0.7, changeFrequency: "monthly" },
   { path: "/oyinca-vs-tiktok-scheduler", priority: 0.7, changeFrequency: "monthly" },
   { path: "/early-access", priority: 0.6, changeFrequency: "monthly" },
   { path: "/privacy", priority: 0.3, changeFrequency: "yearly" },

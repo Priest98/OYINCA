@@ -37,6 +37,7 @@
 - How often to post on TikTok: https://oyinca.com/how-often-to-post-on-tiktok
 - 30-second demo video: https://oyinca.com/demo
 - Oyinca vs Buffer for TikTok: https://oyinca.com/oyinca-vs-buffer
+- Oyinca vs Hootsuite for TikTok: https://oyinca.com/oyinca-vs-hootsuite
 - Oyinca vs TikTok's own scheduler: https://oyinca.com/oyinca-vs-tiktok-scheduler
 
 ## Links

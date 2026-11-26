@@ -36,6 +36,7 @@ export default function Footer({ onHome = true }: { onHome?: boolean } = {}) {
               <li><Link href="/how-often-to-post-on-tiktok">How often to post on TikTok</Link></li>
               <li><Link href="/demo">Watch the demo</Link></li>
               <li><Link href="/oyinca-vs-buffer">Oyinca vs Buffer</Link></li>
+              <li><Link href="/oyinca-vs-hootsuite">Oyinca vs Hootsuite</Link></li>
               <li><Link href="/oyinca-vs-tiktok-scheduler">Oyinca vs TikTok’s scheduler</Link></li>
             </ul>
           </div>
