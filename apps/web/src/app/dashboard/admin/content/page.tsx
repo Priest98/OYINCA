@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import { RefreshButton } from '../AdminParts';
 import { apiFetch } from '@/lib/api';
 import { errorText } from '@/lib/errors';
@@ -99,6 +99,7 @@ export default function AdminContentPage() {
   const [scope, setScope] = useState<VideoScope>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<'videos' | 'history' | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -117,6 +118,23 @@ export default function AdminContentPage() {
       setRefreshNote(errorText(e) || 'Couldn’t refresh from TikTok. Try again in a minute.');
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const exportCsv = async (kind: 'videos' | 'history') => {
+    if (exporting) return;
+    setExporting(kind);
+    setRefreshNote(null);
+    try {
+      const r = await apiFetch<{ filename: string; csv: string; count: number; capped: boolean }>(`/admin/content-insights/export?kind=${kind}`);
+      const url = URL.createObjectURL(new Blob([r.csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a'); a.href = url; a.download = r.filename; a.click();
+      URL.revokeObjectURL(url);
+      setRefreshNote(`${r.count.toLocaleString()} ${kind === 'videos' ? 'video' : 'view-history'} row${r.count === 1 ? '' : 's'} exported${r.capped ? ' (the newest ones; the export is capped)' : ''}.`);
+    } catch (e) {
+      setRefreshNote(errorText(e) || 'Couldn’t export. Try again in a minute.');
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -141,7 +159,15 @@ export default function AdminContentPage() {
             Every TikTok video published through Oyinca. Numbers update with the daily sync (17:00 Lagos) or when you press Refresh{data.lastSyncedAt ? `; last update ${new Date(data.lastSyncedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}.{data.capped ? ` Based on the newest ${(data.cap ?? 0).toLocaleString('en-US')} videos; older ones aren’t included.` : ''}
           </p>
         </div>
-        <RefreshButton onRefresh={() => void refreshFromTikTok()} busy={refreshing} />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => void exportCsv('videos')} disabled={exporting !== null} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)] text-body-sm font-semibold">
+            <Download className="h-4 w-4" aria-hidden="true" />{exporting === 'videos' ? 'Exporting…' : 'Export videos'}
+          </button>
+          <button type="button" onClick={() => void exportCsv('history')} disabled={exporting !== null} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)] text-body-sm font-semibold">
+            <Download className="h-4 w-4" aria-hidden="true" />{exporting === 'history' ? 'Exporting…' : 'Export view history'}
+          </button>
+          <RefreshButton onRefresh={() => void refreshFromTikTok()} busy={refreshing} />
+        </div>
         {refreshNote && <p className="w-full text-caption" role="status" style={{ color: 'var(--text-secondary)' }}>{refreshNote}</p>}
       </div>
 

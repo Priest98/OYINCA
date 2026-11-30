@@ -20,6 +20,7 @@ import * as missions from './growth-os.missions';
 import * as evals from './growth-os.evals';
 import { CONTENT_PILLARS } from './growth-os.agents';
 import { defaultConstitution, primaryDocFor } from './growth-os.doctrine';
+import { csvCell } from '../admin/csv';
 export { BudgetBlockedError };
 
 const LEAD_BATCH = 20;
@@ -55,11 +56,6 @@ const MARKET_QUESTIONS = [
 
 function startOfUtcDay(d = new Date()) { return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); }
 function startOfUtcMonth(d = new Date()) { return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)); }
-function csvCell(v: unknown): string {
-  let s = v == null ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // a spreadsheet must never run a cell as a formula
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 /** Hard cap on one task run, under the 60-second serverless limit of the route that calls tick(). */
 const RUN_LIMIT_SECONDS = 50;
