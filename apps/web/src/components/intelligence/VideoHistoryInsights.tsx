@@ -2,10 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownRight, ArrowUpRight, Download, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Download, Loader2, RefreshCw, Trophy } from 'lucide-react';
 import { brandFetch } from '@/lib/api';
 import { errorText } from '@/lib/errors';
 import RetryPanel from '@/components/ui/RetryPanel';
+import { CountUp } from '@/components/ui/CountUp';
 import { BarList, ChartCard, ColumnChart } from '@/components/charts/MiniCharts';
 import { useAutoImport } from './WhatsWorkingCard';
 import { BeforeSinceCard, ScopeToggle, type Comparison, type VideoScope } from './ScopeToggle';
@@ -38,7 +39,12 @@ type History =
 
 const fmt = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}K` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(Math.round(n)));
 const pct = (r: number) => `${(r * 100).toFixed(r < 0.1 ? 1 : 0)}%`;
+/** A stat that counts up when it scrolls into view. Big numbers stay abbreviated (12K) and static. */
+const StatNumber = ({ value }: { value: number }) => (value < 10_000 ? <CountUp value={value} group /> : <>{fmt(value)}</>);
 const monthLabel = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+
+/** Same soft warm glow as the top post on Results. */
+const BEST_GLOW = '0 0 0 1px color-mix(in srgb, var(--accent-warm) 30%, transparent), 0 14px 40px -16px color-mix(in srgb, var(--accent-warm) 45%, transparent)';
 
 const STATUS: Record<ApproachStatus, { label: string; color: string; note: (a: Approach, window: number) => string }> = {
   scale: { label: 'Working', color: 'var(--accent-success)', note: (a) => `${a.lift ? `${Math.round((a.lift - 1) * 100)}% above usual` : ''} · ${a.count} posts` },
@@ -284,21 +290,21 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
       {importNote && <p className="text-body-sm" role="status" style={{ color: 'var(--text-secondary)' }}>{importNote}</p>}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="exec-card card-pad"><p className="text-caption">Typical views</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--text-primary)' }}>{fmt(data.medianViews)}</p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>Median per video</p></div>
-        <div className="exec-card card-pad"><p className="text-caption">Engagement rate</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--text-primary)' }}>{pct(data.engagementRate)}</p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>Likes, comments, shares ÷ views</p></div>
-        <div className="exec-card card-pad"><p className="text-caption">Best video</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--accent-success)' }}>{fmt(data.top[0]?.views ?? 0)}</p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>views</p></div>
-        <div className="exec-card card-pad"><p className="text-caption">Videos analysed</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--text-primary)' }}>{data.analysedCount}</p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>{data.sync.historyComplete ? 'Full history' : 'More still importing'}</p></div>
+        <div className="exec-card card-pad"><p className="text-caption">Typical views</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--text-primary)' }}><StatNumber value={data.medianViews} /></p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>Median per video</p></div>
+        <div className="exec-card card-pad"><p className="text-caption">Engagement rate</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--text-primary)' }}><CountUp value={data.engagementRate * 100} decimals={data.engagementRate < 0.1 ? 1 : 0} suffix="%" /></p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>Likes, comments, shares ÷ views</p></div>
+        <div className="exec-card card-pad" style={{ boxShadow: BEST_GLOW }}><p className="text-caption inline-flex items-center gap-1.5"><Trophy className="h-3.5 w-3.5" style={{ color: 'var(--accent-warm-deep)' }} aria-hidden="true" />Best video</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--accent-success)' }}><StatNumber value={data.top[0]?.views ?? 0} /></p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>views</p></div>
+        <div className="exec-card card-pad"><p className="text-caption">Videos analysed</p><p className="text-h1 mt-2 tabular-nums" style={{ color: 'var(--text-primary)' }}><CountUp value={data.analysedCount} group /></p><p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>{data.sync.historyComplete ? 'Full history' : 'More still importing'}</p></div>
       </div>
 
       <section className="exec-card card-pad">
         <h3 className="text-h3" style={{ color: 'var(--text-primary)' }}>What we found</h3>
         {data.findings.length ? (
           <ul className="mt-3 space-y-2.5">
-            {data.findings.map((t) => {
+            {data.findings.map((t, i) => {
               const up = !t.includes('fewer');
               const Icon = up ? ArrowUpRight : ArrowDownRight;
               return (
-                <li key={t} className="flex gap-2.5 text-body-sm" style={{ color: 'var(--text-primary)' }}>
+                <li key={t} className="flex gap-2.5 text-body-sm oy-rise-in" style={{ color: 'var(--text-primary)', animationDelay: `${i * 60}ms` }}>
                   <Icon className="h-4 w-4 shrink-0 mt-0.5" style={{ color: up ? 'var(--accent-success)' : 'var(--accent-error)' }} aria-hidden="true" />
                   <span>{t}</span>
                 </li>
@@ -338,8 +344,8 @@ export function VideoHistoryInsights({ onLocked }: { onLocked?: () => React.Reac
         {([['Most views', data.top, 'var(--accent-success)'], ['Fewest views', data.bottom, 'var(--accent-error)']] as const).map(([title, videos, color]) => (
           <ChartCard key={title} title={title}>
             <ol className="space-y-2.5">
-              {videos.map((v) => (
-                <li key={v.id} className="flex items-start gap-3">
+              {videos.map((v, i) => (
+                <li key={v.id} className="flex items-start gap-3 oy-rise-in" style={{ animationDelay: `${i * 60}ms` }}>
                   <span className="text-body-sm font-semibold tabular-nums shrink-0 w-14 text-right" style={{ color }}>{fmt(v.views)}</span>
                   <span className="min-w-0">
                     <span className="block text-body-sm line-clamp-2" style={{ color: 'var(--text-primary)' }}>{v.caption || '(no caption)'}</span>

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { CountUp } from '@/components/ui/CountUp';
 
 export type VideoScope = 'all' | 'before' | 'since';
 
@@ -35,6 +36,8 @@ export function ScopeToggle({ value, onChange, disabled }: { value: VideoScope; 
   );
 }
 
+/** Counts up when seen; big numbers stay abbreviated and static. */
+const Stat = ({ value }: { value: number }) => (value < 10_000 ? <CountUp value={value} group /> : <>{fmt(value)}</>);
 const fmt = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(Math.round(n)));
 
 export type Comparison = {
@@ -52,18 +55,18 @@ export function BeforeSinceCard({ c, title = 'Before and since Oyinca' }: { c: C
       <div className="mt-3 grid grid-cols-3 gap-3">
         <div>
           <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Before · {c.before.videos} videos</p>
-          <p className="text-h2 mt-1 tabular-nums" style={{ color: 'var(--text-primary)' }}>{c.before.videos ? fmt(c.before.medianViews) : '–'}</p>
+          <p className="text-h2 mt-1 tabular-nums" style={{ color: 'var(--text-primary)' }}>{c.before.videos ? <Stat value={c.before.medianViews} /> : '–'}</p>
           <p className="text-caption" style={{ color: 'var(--text-muted)' }}>typical views</p>
         </div>
         <div>
           <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Since · {c.since.videos} videos</p>
-          <p className="text-h2 mt-1 tabular-nums" style={{ color: 'var(--text-primary)' }}>{c.since.videos ? fmt(c.since.medianViews) : '–'}</p>
+          <p className="text-h2 mt-1 tabular-nums" style={{ color: 'var(--text-primary)' }}>{c.since.videos ? <Stat value={c.since.medianViews} /> : '–'}</p>
           <p className="text-caption" style={{ color: 'var(--text-muted)' }}>typical views</p>
         </div>
         <div>
           <p className="text-caption" style={{ color: 'var(--text-muted)' }}>Change</p>
           <p className="text-h2 mt-1 tabular-nums" style={{ color: c.change === null ? 'var(--text-muted)' : up ? 'var(--accent-success)' : 'var(--accent-error)' }}>
-            {c.change === null ? '–' : `${up ? '+' : '−'}${Math.round(Math.abs(c.change) * 100)}%`}
+            {c.change === null ? '–' : <CountUp value={Math.round(Math.abs(c.change) * 100)} prefix={up ? '+' : '−'} suffix="%" />}
           </p>
           <p className="text-caption" style={{ color: 'var(--text-muted)' }}>{c.change === null ? 'Needs 3+ videos on each side' : 'in typical views'}</p>
         </div>

@@ -679,6 +679,13 @@ input, select, textarea {
   .oy-col-rise { transform-origin: bottom; animation: oy-col-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
   @keyframes oy-col-rise { from { transform: scaleY(0); } }
 }
+/* Bars fill from the left and list rows settle in, a few ms apart. Real values only; skipped under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .oy-bar-fill { transform-origin: left center; animation: oy-bar-fill 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes oy-bar-fill { from { transform: scaleX(0); } }
+  .oy-rise-in { animation: oy-rise-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes oy-rise-in { from { opacity: 0; transform: translateY(8px); } }
+}
 .oy-nav-count {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;

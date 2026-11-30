@@ -26,7 +26,7 @@ export function BarList({ data, format = (v) => String(v), showShare = false, em
   const total = data.reduce((s, d) => s + d.value, 0) || 1;
   return (
     <ul className="space-y-2.5" role="list">
-      {data.map((d) => (
+      {data.map((d, index) => (
         <li key={d.label} className="grid items-center gap-x-3 gap-y-1" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
           <span className="text-body-sm truncate" style={{ color: 'var(--text-primary)' }} title={d.label}>{d.label}</span>
           <span className="text-body-sm tabular-nums text-right" style={{ color: 'var(--text-secondary)' }}>
@@ -34,8 +34,8 @@ export function BarList({ data, format = (v) => String(v), showShare = false, em
           </span>
           <span className="col-span-2 block h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg-surface-sunken)' }} aria-hidden="true">
             <span
-              className="block h-full rounded-full"
-              style={{ width: `${Math.max((d.value / max) * 100, d.value > 0 ? 2 : 0)}%`, background: TONE[d.tone ?? 'neutral'] }}
+              className="block h-full rounded-full oy-bar-fill"
+              style={{ width: `${Math.max((d.value / max) * 100, d.value > 0 ? 2 : 0)}%`, background: TONE[d.tone ?? 'neutral'], animationDelay: `${index * 50}ms` }}
             />
           </span>
         </li>
@@ -57,9 +57,9 @@ export function ColumnChart({ data, height = 120, format = (v) => String(v), lab
   const total = data.reduce((s, d) => s + d.value, 0);
   return (
     <figure className="m-0">
-      <div className="flex items-end gap-[3px]" style={{ height }} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${format(d.value)}`).join(', ')}`}>
+      <div className={`flex items-end gap-[3px] ${data.length <= 6 ? 'justify-center' : ''}`} style={{ height }} role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${format(d.value)}`).join(', ')}`}>
         {data.map((d, index) => (
-          <div key={d.label} className="flex-1 min-w-0 h-full flex flex-col justify-end" title={`${d.label}: ${format(d.value)}`}>
+          <div key={d.label} className="flex-1 min-w-0 h-full flex flex-col justify-end" style={data.length <= 6 ? { maxWidth: 96 } : undefined} title={`${d.label}: ${format(d.value)}`}>
             <div
               className="w-full rounded-t-[3px] oy-col-rise"
               style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value > 0 ? 3 : 1, background: d.value > 0 ? TONE[d.tone ?? 'neutral'] : 'var(--bg-surface-sunken)', animationDelay: `${index * 40}ms` }}
