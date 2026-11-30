@@ -10,6 +10,10 @@ import EmptyState from '@/components/ui/EmptyState';
 import RetryPanel from '@/components/ui/RetryPanel';
 import { SkeletonListRows } from '@/components/ui/Skeleton';
 import { Reveal } from '@/components/ui/Reveal';
+import { CountUp } from '@/components/ui/CountUp';
+import { Sparkline } from '@/components/charts/Sparkline';
+import { MilestoneBadge } from '@/components/results/MilestoneBadge';
+import TopPostSpotlight from '@/components/results/TopPostSpotlight';
 import { brandFetch } from '@/lib/api';
 import { useEngineEvents } from '@/lib/useEngineEvents';
 import { CheckCircle2, Video, Eye, Heart, MessageCircle, Share2, RefreshCw } from 'lucide-react';
@@ -30,6 +34,18 @@ interface PublishedPost {
   targets?: { platform: string; status: string; performanceSnapshots?: PerformanceSnapshot[] }[];
 }
 
+type TrendMap = Record<string, { at: string; views: number }[]>;
+
+/** Views with a count-up that continues from the old number after a refresh. */
+function ViewsChip({ value }: { value: number }) {
+  return (
+    <span className="flex items-center gap-1 text-caption font-semibold" style={{ color: 'var(--text-muted)' }}>
+      <Eye className="h-3 w-3" aria-hidden="true" />
+      <CountUp value={value} group fromPrevious duration={0.9} />
+    </span>
+  );
+}
+
 /**
  * Compact inline stat -- used for the views/likes/comments/shares row below
  * a published post's caption. Only rendered once a PostPerformance snapshot
@@ -48,6 +64,7 @@ function StatChip({ icon, value }: { icon: React.ReactNode; value: number }) {
 
 export default function PublishedPostsPage() {
   const [posts, setPosts] = useState<PublishedPost[]>([]);
+  const [trend, setTrend] = useState<TrendMap>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -56,8 +73,13 @@ export default function PublishedPostsPage() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const data = await brandFetch<PublishedPost[]>('/posts?status=PUBLISHED');
+      // The trend lines are a nicety: if they fail to load the posts and numbers still show.
+      const [data, history] = await Promise.all([
+        brandFetch<PublishedPost[]>('/posts?status=PUBLISHED'),
+        brandFetch<TrendMap>('/posts/performance-trend').catch(() => ({} as TrendMap)),
+      ]);
       setPosts(Array.isArray(data) ? data : []);
+      setTrend(history && typeof history === 'object' ? history : {});
     } catch {
       setError('Your published posts couldn’t load.');
     } finally {
@@ -81,6 +103,12 @@ export default function PublishedPostsPage() {
   }, [load]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Best posts by the latest saved TikTok views, for the spotlight.
+  const ranked = posts
+    .map((p) => ({ id: p.id, caption: p.caption, views: p.targets?.[0]?.performanceSnapshots?.[0]?.views ?? 0, series: (trend[p.id] ?? []).map((t) => t.views) }))
+    .filter((p) => p.views > 0)
+    .sort((a, b) => b.views - a.views);
   useEngineEvents((event) => {
     if (event.type === 'PUBLISH_SUCCEEDED') load();
   });
@@ -110,6 +138,8 @@ export default function PublishedPostsPage() {
       <FailedPosts />
 
       <ResultsStory />
+
+      {!loading && !error && ranked.length > 0 && <TopPostSpotlight top={ranked[0]} others={ranked.slice(1, 5)} />}
 
       {loading ? (
         <SkeletonListRows count={5} />
@@ -159,11 +189,13 @@ export default function PublishedPostsPage() {
                       </p>
                     )}
                     {snapshot && (
-                      <div className="flex items-center gap-3 mt-2">
-                        <StatChip icon={<Eye className="h-3 w-3" />} value={snapshot.views} />
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-2">
+                        <ViewsChip value={snapshot.views} />
                         <StatChip icon={<Heart className="h-3 w-3" />} value={snapshot.likes} />
                         <StatChip icon={<MessageCircle className="h-3 w-3" />} value={snapshot.comments} />
                         <StatChip icon={<Share2 className="h-3 w-3" />} value={snapshot.shares} />
+                        <MilestoneBadge postId={post.id} views={snapshot.views} />
+                        <Sparkline values={(trend[post.id] ?? []).map((t) => t.views)} width={72} height={24} className="ml-auto" />
                       </div>
                     )}
                   </div>

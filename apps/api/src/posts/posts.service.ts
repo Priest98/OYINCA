@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PublishingService } from '../queue/publishing.service';
-import { MediaStatus, PostStatus, TargetStatus, PostType } from '@prisma/client';
+import { MediaStatus, PostStatus, TargetStatus, PostType, Platform } from '@prisma/client';
 import { CreatePostDto } from './dto';
 
 const CONTENT_CATEGORY_LABEL: Record<string, string> = {
@@ -351,6 +351,38 @@ export class PostsService {
       shares: totalShares,
       topPost,
     };
+  }
+
+  /**
+   * View counts over time for each recently published TikTok post, oldest
+   * first, for the small trend lines on Results. Only real PostPerformance
+   * snapshots are returned (nothing is filled in), capped per post and in
+   * number of posts so the response stays small. Tenant-scoped by brandId.
+   */
+  async getPerformanceTrend(brandId: string): Promise<Record<string, { at: string; views: number }[]>> {
+    const TRACKING_DAYS = 30;
+    const POSTS_CAP = 100;
+    const POINTS_PER_POST = 14;
+    const trackingCutoff = new Date(Date.now() - TRACKING_DAYS * 24 * 60 * 60 * 1000);
+    const targets = await this.prisma.postTarget.findMany({
+      where: {
+        platform: Platform.TIKTOK,
+        status: TargetStatus.PUBLISHED,
+        post: { brandId, publishedAt: { gte: trackingCutoff } },
+      },
+      orderBy: { post: { publishedAt: 'desc' } },
+      take: POSTS_CAP,
+      select: {
+        postId: true,
+        performanceSnapshots: { orderBy: { capturedAt: 'desc' }, take: POINTS_PER_POST, select: { capturedAt: true, views: true } },
+      },
+    });
+    const out: Record<string, { at: string; views: number }[]> = {};
+    for (const t of targets) {
+      if (!t.performanceSnapshots.length) continue;
+      out[t.postId] = [...t.performanceSnapshots].reverse().map((s) => ({ at: s.capturedAt.toISOString(), views: s.views }));
+    }
+    return out;
   }
 
   /**

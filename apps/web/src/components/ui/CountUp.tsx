@@ -17,12 +17,18 @@ export function CountUp({
   prefix = '',
   duration = 1.2,
   decimals = 0,
+  group = false,
+  fromPrevious = false,
 }: {
   value: number;
   suffix?: string;
   prefix?: string;
   duration?: number;
   decimals?: number;
+  /** Thousands separators (1,234). Off by default; only for client-rendered numbers, so server and browser can't disagree on the locale. */
+  group?: boolean;
+  /** When the value changes later (a refresh), count on from the old value instead of from 0. */
+  fromPrevious?: boolean;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: '-20px 0px' });
@@ -30,27 +36,34 @@ export function CountUp({
   // off-screen card); the count-up only plays as it scrolls into view.
   const [display, setDisplay] = useState<number | null>(null);
   const reduceMotion = useReducedMotion();
+  // The value last counted up to, so a refresh can continue from it.
+  const lastValue = useRef<number | null>(null);
+  const format = (n: number) => (group
+    ? n.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+    : n.toFixed(decimals));
 
   useEffect(() => {
     if (!inView) return;
-    if (reduceMotion) return;
+    if (reduceMotion) { lastValue.current = value; setDisplay(null); return; }
+    const from = fromPrevious && lastValue.current != null ? lastValue.current : 0;
     let raf: number;
     const start = performance.now();
     const tick = (now: number) => {
       const progress = Math.min((now - start) / (duration * 1000), 1);
       const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplay(value * eased);
+      setDisplay(from + (value - from) * eased);
       if (progress < 1) raf = requestAnimationFrame(tick);
+      else lastValue.current = value;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [inView, value, duration, reduceMotion]);
+  }, [inView, value, duration, reduceMotion, fromPrevious]);
 
   const shown = display ?? value;
   return (
     <span ref={ref}>
-      <span className="sr-only">{prefix}{value.toFixed(decimals)}{suffix}</span>
-      <span aria-hidden="true">{prefix}{shown.toFixed(decimals)}{suffix}</span>
+      <span className="sr-only">{prefix}{format(value)}{suffix}</span>
+      <span aria-hidden="true">{prefix}{format(shown)}{suffix}</span>
     </span>
   );
 }

@@ -43,6 +43,16 @@ export class PostsController {
   }
 
   /**
+   * Per-post view history for the trend lines on Results. Ungated, like the
+   * per-post numbers it sits beside (Free plans see their posts' current
+   * stats too). Static segment, declared before any :postId route.
+   */
+  @Get('performance-trend')
+  async getPerformanceTrend(@Param('brandId') brandId: string) {
+    return this.postsService.getPerformanceTrend(brandId);
+  }
+
+  /**
    * Real week-over-week performance deltas for the dashboard home page --
    * same static-segment reasoning as 'stats' above.
    *
