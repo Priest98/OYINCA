@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/api';
 import { errorText } from '@/lib/errors';
 import RetryPanel from '@/components/ui/RetryPanel';
 import Badge from '@/components/ui/Badge';
+import { CountUp } from '@/components/ui/CountUp';
 import { BarList, ChartCard, ColumnChart } from '@/components/charts/MiniCharts';
 import { ScopeToggle, type Comparison, type VideoScope } from '@/components/intelligence/ScopeToggle';
 
@@ -34,6 +35,8 @@ type Data = {
 
 const fmt = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(Math.round(n)));
 const pct = (r: number) => `${(r * 100).toFixed(1)}%`;
+/** Rows settle in a few ms apart (capped so a long table is not slow). */
+const rowDelay = (i: number) => ({ animationDelay: `${Math.min(i, 12) * 35}ms` });
 const day = (d: string | null) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '–');
 
 function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
@@ -65,8 +68,8 @@ function VideoTable({ videos }: { videos: Video[] }) {
           </tr>
         </thead>
         <tbody>
-          {videos.map((v) => (
-            <tr key={`${v.account}-${v.id}`} className="border-t" style={{ borderColor: 'var(--card-border)' }}>
+          {videos.map((v, i) => (
+            <tr key={`${v.account}-${v.id}`} className="border-t oy-rise-in" style={{ borderColor: 'var(--card-border)', ...rowDelay(i) }}>
               <td className="py-2 px-1 whitespace-nowrap" style={{ color: 'var(--text-primary)' }}>{v.account}</td>
               <td className="py-2 px-1 max-w-[320px]">
                 <span className="line-clamp-1" style={{ color: 'var(--text-primary)' }} title={v.caption}>{v.caption || '(no caption)'}</span>
@@ -159,10 +162,10 @@ export default function AdminContentPage() {
       </section>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat label="Accounts with videos" value={t.accounts} note={`${data.connectedAccounts} TikTok accounts connected`} />
-        <Stat label="Videos" value={fmt(t.videos)} note={`${t.viaOyinca} posted through Oyinca`} />
-        <Stat label="Total views" value={fmt(t.views)} note={`${fmt(t.likes)} likes · ${fmt(t.comments)} comments · ${fmt(t.shares)} shares`} />
-        <Stat label="Engagement rate" value={pct(t.engagementRate)} note="Likes, comments, shares ÷ views" />
+        <Stat label="Accounts with videos" value={<CountUp value={t.accounts} group />} note={`${data.connectedAccounts} TikTok accounts connected`} />
+        <Stat label="Videos" value={<CountUp value={t.videos} formatValue={fmt} />} note={`${t.viaOyinca} posted through Oyinca`} />
+        <Stat label="Total views" value={<CountUp value={t.views} formatValue={fmt} />} note={`${fmt(t.likes)} likes · ${fmt(t.comments)} comments · ${fmt(t.shares)} shares`} />
+        <Stat label="Engagement rate" value={<CountUp value={t.engagementRate * 100} decimals={1} suffix="%" />} note="Likes, comments, shares ÷ views" />
       </div>
 
       {t.videos === 0 ? (
@@ -176,8 +179,8 @@ export default function AdminContentPage() {
             <p className="text-caption mt-1" style={{ color: 'var(--text-muted)' }}>Index: 100 = that account’s typical video, so small and big accounts count equally. {data.patterns.analysedCount} videos older than 2 days.</p>
             {data.patterns.findings.length ? (
               <ul className="mt-3 space-y-2">
-                {data.patterns.findings.map((f) => (
-                  <li key={f} className="text-body-sm flex gap-2" style={{ color: 'var(--text-primary)' }}>
+                {data.patterns.findings.map((f, i) => (
+                  <li key={f} className="text-body-sm flex gap-2 oy-rise-in" style={{ color: 'var(--text-primary)', ...rowDelay(i) }}>
                     <span aria-hidden="true" style={{ color: !f.includes('fewer') ? 'var(--accent-success)' : 'var(--accent-error)' }}>{!f.includes('fewer') ? '▲' : '▼'}</span>{f}
                   </li>
                 ))}
@@ -228,8 +231,8 @@ export default function AdminContentPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.accounts.map((a) => (
-                    <tr key={a.socialAccountId} className="border-t" style={{ borderColor: 'var(--card-border)' }}>
+                  {data.accounts.map((a, i) => (
+                    <tr key={a.socialAccountId} className="border-t oy-rise-in" style={{ borderColor: 'var(--card-border)', ...rowDelay(i) }}>
                       <td className="py-2 px-1" style={{ color: 'var(--text-primary)' }}>
                         <span className="font-semibold">{a.account}</span>
                         {a.account !== a.brand && <span className="block text-caption" style={{ color: 'var(--text-muted)' }}>{a.brand}</span>}

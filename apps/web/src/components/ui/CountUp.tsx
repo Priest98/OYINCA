@@ -19,6 +19,7 @@ export function CountUp({
   decimals = 0,
   group = false,
   fromPrevious = false,
+  formatValue,
 }: {
   value: number;
   suffix?: string;
@@ -29,6 +30,8 @@ export function CountUp({
   group?: boolean;
   /** When the value changes later (a refresh), count on from the old value instead of from 0. */
   fromPrevious?: boolean;
+  /** Custom display (e.g. 1.2K). Overrides decimals/group; the count still runs on the real number. */
+  formatValue?: (n: number) => string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: '-20px 0px' });
@@ -38,7 +41,7 @@ export function CountUp({
   const reduceMotion = useReducedMotion();
   // The value last counted up to, so a refresh can continue from it.
   const lastValue = useRef<number | null>(null);
-  const format = (n: number) => (group
+  const format = (n: number) => (formatValue ? formatValue(n) : group
     ? n.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
     : n.toFixed(decimals));
 

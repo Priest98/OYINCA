@@ -143,3 +143,5 @@ Results is where creators check how their posts did, so it is allowed a little m
 ### What works (30 Nov 2026)
 
 The same rules carry to `/dashboard/intelligence` (What works): stat tiles count up (`CountUp`; numbers of 10,000 or more stay abbreviated and static), the best video tile gets the Results warm glow with a trophy, bars in `BarList` fill from the left and findings and top/bottom rows settle in a few ms apart (`.oy-bar-fill`, `.oy-rise-in` in `globals.css`, transform and opacity only, skipped under reduced motion). Column charts with six or fewer columns cap column width so a two-month trend is not two slabs. All values are the real numbers from `/insights/history`.
+
+The admin Content stats page (`/dashboard/admin/content`) uses the same pieces: stat tiles count up (`CountUp` now takes `formatValue` so 1.2K counts too), bars and columns animate through the shared charts, and findings and table rows settle in a few ms apart.
