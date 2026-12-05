@@ -1,5 +1,6 @@
 "use client";
 
+import KayoArt from '@/components/kayo/KayoArt';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, Loader2, Pencil, Trash2 } from 'lucide-react';
@@ -8,7 +9,7 @@ import { errorText } from '@/lib/errors';
 import { capture } from '@/lib/posthog';
 import { platformLabel } from '@/lib/platform';
 import { useDashboardData } from '@/lib/DashboardDataContext';
-import { showIsland } from '@/lib/island';
+import { clearIsland, showIsland } from '@/lib/island';
 import TikTokPostSettings, { rememberTikTokChoices, type TikTokPanelState } from '@/components/tiktok/TikTokPostSettings';
 import { MobilePost, PostMedia, TopBar, useNotice, when } from '@/components/mobile/parts';
 
@@ -67,13 +68,14 @@ function Review() {
     try {
       const body: Record<string, unknown> = editing ? { caption, hashtags: parseTags(tags) } : {};
       if (tiktok?.mode === 'direct' && tiktok.settings) body.tiktokSettings = tiktok.settings;
+      showIsland({ id: `approved:${post.id}`, kind: 'progress', title: 'Approving' });
       await brandFetch(`/posts/${post.id}/approve`, { method: 'POST', body: JSON.stringify(body) });
       if (tiktokAccountId && tiktok?.mode === 'direct') rememberTikTokChoices(tiktokAccountId, tiktok.settings);
       capture('post_approved', { via: 'app' });
       // The island confirms it (with a drawn check) on the next screen.
       showIsland({ id: `approved:${post.id}`, kind: 'success', title: 'Approved', detail: post.scheduledAt ? `It posts ${/^(Today|Tomorrow)/.test(when(post.scheduledAt)) ? when(post.scheduledAt).replace(/^T/, 't') : `on ${when(post.scheduledAt)}`}.` : 'Posts at the best time.', href: '/app/calendar', actionLabel: 'Calendar', ttl: 4500 });
       void refreshStats(); router.replace('/app/queue');
-    } catch (e) { show(errorText(e) || 'Couldn’t approve. Try again.', 'err'); setBusy(null); }
+    } catch (e) { clearIsland(`approved:${post.id}`); show(errorText(e) || 'Couldn’t approve. Try again.', 'err'); setBusy(null); }
   };
 
   const reject = async () => {
@@ -96,7 +98,7 @@ function Review() {
   if (post === undefined) return <main className="m-screen no-nav"><TopBar back="/app/queue" title="Review" /><div className="m-skel mt-4" style={{ aspectRatio: '4/5' }} /></main>;
   if (post === null) return (
     <main className="m-screen no-nav"><TopBar back="/app/queue" title="Review" />
-      <div className="m-empty mt-6"><h2 className="m-h3">Already handled</h2><p className="m-sub mt-1">It was approved or removed.</p><button type="button" className="m-btn mt-5" onClick={() => router.replace('/app/queue')}>Back to review</button></div>
+      <div className="m-empty mt-6"><KayoArt pose="success" className="mx-auto mb-3 h-28 w-28" /><h2 className="m-h3">Already handled</h2><p className="m-sub mt-1">It was approved or removed.</p><button type="button" className="m-btn mt-5" onClick={() => router.replace('/app/queue')}>Back to review</button></div>
       {node}
     </main>
   );

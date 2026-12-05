@@ -36,6 +36,7 @@ import { useTheme } from '@/lib/useTheme';
 import BrandAttribution from '@/components/BrandAttribution';
 import PlanSelectionNotice from '@/components/PlanSelectionNotice';
 import KayoHelp from '@/components/kayo/KayoHelp';
+import KayoReaction from '@/components/kayo/KayoReaction';
 import BrandEntrance, { shouldPlayEntrance } from '@/components/BrandEntrance';
 
 interface NavSubItem {
@@ -490,6 +491,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
+      <KayoReaction />
       <KayoHelp />
 
       {/* Mobile Bottom Bar — Streamlined Navigation with Center Upload Button */}

@@ -1,3 +1,4 @@
+import KayoArt from '@/components/kayo/KayoArt';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import '@/styles/home.css';
@@ -16,8 +17,7 @@ export default function NotFound() {
   return (
     <main className="ls ls-404">
       <div className="ls-container ls-404-inner">
-        {/* eslint-disable-next-line @next/next/no-img-element -- small static decorative render */}
-        <img className="ls-404-kayo" src="/kayo/kayo-hero.webp" alt="" aria-hidden="true" width={496} height={1504} />
+        <KayoArt pose="concern" className="ls-404-kayo" />
         <div>
           <p className="ls-hero-eyebrow">Error 404</p>
           <h1 className="ls-404-title">This page doesn&apos;t exist.</h1>

@@ -1,5 +1,6 @@
 "use client";
 
+import { showIsland } from '@/lib/island';
 import { errorText, errorStatus } from '@/lib/errors';
 import { useDashboardData } from '@/lib/DashboardDataContext';
 import { LoadingStatus, SkeletonPostCards } from '@/components/ui/Skeleton';
@@ -273,12 +274,15 @@ export default function ApprovalQueuePage() {
     setPosts((prev) => prev.filter((p) => p.id !== id));
     setEditingPostId((cur) => (cur === id ? null : cur));
     setBusyId(id); setBusyAction('approve');
+    showIsland({ id: `approve:${id}`, kind: 'progress', title: 'Approving' });
     try {
       await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, {})) });
       rememberChoices(snapshot.find((p) => p.id === id), false);
+      showIsland({ id: `approve:${id}`, kind: 'success', title: 'Approved' });
       capture('post_approved', { via: 'approve' });
       flash('Post approved and scheduled.');
     } catch (e) {
+      showIsland({ id: `approve:${id}`, kind: 'error', title: 'Couldn’t approve', detail: 'Nothing changed.', ttl: 8000 });
       setPosts(snapshot);
       flash(errorText(e) || 'Couldn’t approve this post. Try again.', 'error');
     } finally {
@@ -338,12 +342,15 @@ export default function ApprovalQueuePage() {
     setPosts((prev) => prev.filter((p) => p.id !== id));
     setEditingPostId((cur) => (cur === id ? null : cur));
     setBusyId(id); setBusyAction('schedule');
+    showIsland({ id: `approve:${id}`, kind: 'progress', title: 'Scheduling' });
     try {
       await brandFetch(`/posts/${id}/approve`, { method: 'POST', body: JSON.stringify(withTikTok(id, buildEditBody())) });
       rememberChoices(snapshot.find((p) => p.id === id), true);
+      showIsland({ id: `approve:${id}`, kind: 'success', title: 'Scheduled' });
       capture('post_approved', { via: 'schedule' });
       flash('Post scheduled.');
     } catch (e) {
+      showIsland({ id: `approve:${id}`, kind: 'error', title: 'Couldn’t schedule', detail: 'Nothing changed.', ttl: 8000 });
       setPosts(snapshot);
       flash(errorText(e) || 'Couldn’t schedule this post. Try again.', 'error');
     } finally {
@@ -399,6 +406,7 @@ export default function ApprovalQueuePage() {
       ? platformLabel(sharing.targets[0].platform)
       : 'TikTok';
     setPublishing({ id, caption: sharing?.caption || '', platform: sharingPlatform, phase: 'preparing' });
+    showIsland({ id: `publish:${id}`, kind: 'progress', title: `Posting to ${sharingPlatform}` });
     try {
       const result = await brandFetch<{ status: string; publishErrors?: { platform: string; error: string }[] }>(
         `/posts/${id}/approve`,
@@ -410,6 +418,11 @@ export default function ApprovalQueuePage() {
       capture('post_approved', { via: 'publish_now' });
       capture('publish_result', { status: result.status, inbox: tiktokByPost[id]?.mode === 'inbox' });
       const reasons = (result.publishErrors || []).map((e) => `${e.platform}: ${e.error}`).join(' · ');
+      showIsland(result.status === 'PUBLISHED'
+        ? { id: `publish:${id}`, kind: 'success', title: 'Posted to TikTok' }
+        : result.status === 'FAILED'
+          ? { id: `publish:${id}`, kind: 'error', title: 'Didn’t publish', detail: 'See why on this page.', ttl: 12000 }
+          : { id: `publish:${id}`, kind: 'info', title: 'Not posted yet', detail: 'See the message on this page.' });
       if (result.status === 'PUBLISHED') {
         flash('Published. It’s live on TikTok.');
       } else if (result.status === 'FAILED') {
@@ -427,6 +440,7 @@ export default function ApprovalQueuePage() {
         flash('Sent to TikTok. It can take a few minutes to go live.');
       }
     } catch (e) {
+      showIsland({ id: `publish:${id}`, kind: 'error', title: 'Couldn’t post', detail: 'See the message on this page.', ttl: 12000 });
       const status = errorStatus(e);
       if (status !== undefined && status < 500) {
         // A clear refusal (validation, plan limit, conflict): nothing was sent.
@@ -494,7 +508,11 @@ export default function ApprovalQueuePage() {
         failures.push(e instanceof Error && e.message ? e.message : 'Couldn’t approve this post. Try again.');
       }
       setBatchProgress({ done: approved + failures.length, total: batch.length });
+      showIsland({ id: 'approve:batch', kind: 'progress', title: 'Approving', progress: ((approved + failures.length) / batch.length) * 100 });
     }
+    showIsland(failures.length
+      ? { id: 'approve:batch', kind: 'error', title: `${approved} of ${batch.length} approved`, detail: 'See what needs fixing.', ttl: 8000 }
+      : { id: 'approve:batch', kind: 'success', title: `${approved} approved` });
     if (batchAccountId && settingsByPost && approved) rememberTikTokChoices(batchAccountId, Object.values(settingsByPost)[0]);
     setBatchProgress(null);
     setSelected(new Set());

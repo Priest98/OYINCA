@@ -1,5 +1,7 @@
 "use client";
 
+import { KayoAvatar } from '@/components/kayo/Kayo';
+import { useKayoMood } from '@/lib/useKayoMood';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CalendarClock, CircleCheck, Flame, Inbox, Sparkles, Video } from 'lucide-react';
@@ -14,6 +16,7 @@ import type { Momentum } from '@/components/dashboard/MomentumCard';
 const KAYO_PROMPTS = ['What does Approve do?', 'When does it post?', 'Make captions sound like me'];
 
 export default function MobileHome() {
+  const kayoMood = useKayoMood();
   const { bootstrap, bootstrapLoading, bootstrapError, refreshBootstrap } = useDashboardData();
   const [user, setUser] = useState<{ name?: string } | null>(null);
   const [failed, setFailed] = useState<MobilePost[]>([]);
@@ -132,8 +135,7 @@ export default function MobileHome() {
       {/* Kayo, the in-app assistant */}
       <section className="m-section m-kayo" aria-label="Ask Kayo">
         <div className="flex items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/kayo/kayo-avatar.webp" alt="" width={44} height={44} className="h-11 w-11 rounded-full object-cover" style={{ boxShadow: '0 0 0 2px rgba(245,241,234,.3)' }} />
+          <KayoAvatar size={44} mood={kayoMood} className="m-kayo-face" />
           <div><div className="text-[18px] font-bold">Kayo</div><div className="text-[13px]" style={{ color: 'var(--m-on-dark-2)' }}>Assistant</div></div>
           <Sparkles className="ml-auto h-5 w-5" style={{ color: 'var(--m-cream)' }} aria-hidden />
         </div>
