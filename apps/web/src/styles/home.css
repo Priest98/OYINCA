@@ -304,6 +304,9 @@
   .ls-steps li::before { grid-row: auto; margin-bottom: 16px; }
 }
 
+.ls-step-shot { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: 14px; border: 1px solid var(--ls-line); background: var(--ls-paper); box-shadow: var(--elevation-2); }
+.ls-steps-note { margin-top: 12px; font-size: 13px; color: var(--ls-ink-2); }
+
 /* Control: replica of the real review panel */
 .ls-split { display: grid; gap: 48px; align-items: start; }
 @media (min-width: 900px) { .ls-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; } }
@@ -384,7 +387,15 @@
 .ls-footer li a { display: inline-flex; align-items: center; min-height: 36px; text-decoration: none; }
 .ls-footer li a:hover { color: var(--ls-ink); text-decoration: underline; text-underline-offset: 3px; }
 .ls-footer-bottom { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--ls-line); font-size: 13.5px; color: var(--ls-ink-3); }
-@media (min-width: 900px) { .ls-footer-grid { grid-template-columns: 2fr 1fr 1fr 1fr; } }
+/* brand sits on its own row until there is room for five link columns beside it */
+@media (min-width: 900px) {
+  .ls-footer-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .ls-footer-grid > :first-child { grid-column: 1 / -1; }
+}
+@media (min-width: 1200px) {
+  .ls-footer-grid { grid-template-columns: 1.5fr 1fr 1.5fr 1.2fr 0.8fr 1fr; gap: 24px; }
+  .ls-footer-grid > :first-child { grid-column: auto; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .ls *, .ls *::before, .ls *::after { transition-duration: 0ms !important; animation: none !important; }
@@ -430,27 +441,19 @@
 .ls-hero h1 .oy-line { display: block; }
 
 /* ---- One continuous sheet (Apple-style layering) ----
-   Every section after the hero lives on a single matte sheet that rises over
-   the hero with rounded shoulders and settles onto the dark close band. The
-   sculpted forms stay, but fade out at each section's top and bottom so the
-   wall reads as one room instead of stacked blocks with seams. */
+   Every section after the hero lives on a single flat matte sheet that rises
+   over the hero with rounded shoulders and settles onto the dark close band.
+   The sculpted art stays with the hero and the close band only. */
 .ls-sheet {
   position: relative; z-index: 1; isolation: isolate; overflow: clip;
   margin-top: -28px; border-radius: 28px;
-  background: linear-gradient(180deg, #E6EDE9 0%, #DEE6E1 18%, #E1E8E4 50%, #DCE4DF 100%);
+  background: var(--ls-canvas);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.85),
     0 -22px 48px -30px rgba(17, 25, 22, 0.55),
     0 26px 48px -30px rgba(17, 25, 22, 0.55);
 }
-.ls-sheet > .ls-band, .ls-sheet > #faq { position: relative; isolation: isolate; background: none; box-shadow: none; }
-.ls-sheet > .ls-band::before {
-  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: url('/sculpture/band-right.webp') center / cover no-repeat;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
-}
-.ls-sheet > .ls-band-sand::before, .ls-sheet > #faq::before { background-image: url('/sculpture/band-left.webp'); }
+.ls-sheet > .ls-band, .ls-sheet > #faq { position: relative; background: none; box-shadow: none; }
 .ls-sheet > .ls-band:first-child { padding-top: clamp(80px, 10vw, 136px); }
 .ls-sheet + .ls-close { margin-top: -28px; padding-top: calc(clamp(64px, 9vw, 112px) + 28px); }
 
@@ -471,9 +474,6 @@
   .ls-sheet + .ls-close { margin-top: -24px; padding-top: calc(64px + 24px); }
   .ls-band { padding: 56px 0; }
   .ls-sheet > .ls-band:first-child { padding-top: 64px; }
-  /* sculpted forms are kept small and calm behind phone text */
-  .ls-sheet > .ls-band::before { opacity: 0.6; background-size: cover; background-position: 85% 50%; }
-  .ls-sheet > .ls-band-sand::before, .ls-sheet > #faq::before { background-position: 15% 50%; }
   .ls-heading { text-wrap: balance; }
   .ls-ledger, .ls-steps { margin-top: 32px; }
   .ls-ledger { gap: 14px; }
@@ -491,6 +491,7 @@
   .ls-steps li + li { border-top: 1px solid var(--ls-line); }
   .ls-steps li::before { grid-row: auto; width: 48px; height: 48px; font-size: 21px; }
   .ls-steps h3 { font-size: 17px; }
+  .ls-step-shot { grid-column: 1 / -1; justify-self: center; max-width: 280px; margin: 0; }
 
   .ls-split { gap: 32px; }
   .ls-edit, .ls-faq { margin-top: 32px; }
@@ -504,16 +505,9 @@
   .ls-footer-bottom { margin-top: 28px; }
 }
 
-/* Plans on phones: a snap carousel, one plan and the edge of the next in view */
+/* Plans on phones: stacked, Pro first (ordered in Pricing.tsx) */
 @media (max-width: 699px) {
-  .ls-pricing-grid {
-    grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 84%; gap: 12px;
-    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
-    margin-inline: calc(-1 * var(--ls-gutter)); padding: 18px var(--ls-gutter) 22px;
-    scroll-padding-inline: var(--ls-gutter); scrollbar-width: none;
-  }
-  .ls-pricing-grid::-webkit-scrollbar { display: none; }
-  .ls-plan { scroll-snap-align: start; }
+  .ls-pricing-grid { gap: 24px; }
   .ls-plan-for { min-height: 0; }
 }
 
@@ -578,7 +572,7 @@
 }
 
 /* The real approval screen (a screenshot, not a mockup). One frame, no glass. */
-.ls-shot { margin: 0; }
+.ls-shot { margin: 0; width: 100%; max-width: 390px; justify-self: center; }
 .ls-shot img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--ls-line); box-shadow: 0 18px 40px -24px rgba(36, 52, 46, 0.45); background: var(--ls-paper); }
 .ls-shot figcaption { margin-top: 10px; font-size: 13px; color: var(--ls-ink-2); }
 

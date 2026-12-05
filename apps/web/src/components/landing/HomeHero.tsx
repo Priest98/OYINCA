@@ -28,7 +28,7 @@ export default function HomeHero() {
             For small businesses and creators who have the videos but keep missing the posting. Upload one and Oyinca writes the caption, picks the time and posts it to TikTok once you approve.
           </p>
           <div className="ls-hero-actions">
-            <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Get started</Link>
+            <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Start free</Link>
           </div>
         </div>
 

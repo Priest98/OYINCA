@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { getPlans } from "@/lib/billing";
@@ -71,6 +71,24 @@ const CARD_COPY: Record<PlanTier, Omit<CardCopy, "tier">> = {
   },
 };
 
+const TIERS: PlanTier[] = ["FREE", "PRO", "CREATOR", "AGENCY"];
+const PHONE_TIERS: PlanTier[] = ["PRO", "FREE", "CREATOR", "AGENCY"];
+const PHONE_QUERY = "(max-width: 699px)";
+
+/* Phones stack the plans with Pro first. The order changes in the markup, not
+   with CSS, so reading and keyboard order match what is on screen. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(PHONE_QUERY);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+
 function formatStorage(bytes: number): string {
   const gb = bytes / (1024 * 1024 * 1024);
   return gb >= 1 ? `${gb} GB` : `${Math.round(bytes / (1024 * 1024))} MB`;
@@ -100,6 +118,8 @@ export default function Pricing({
   > | null>(initialData?.pricing ?? null);
   const [loadError, setLoadError] = useState(false);
   const [retrying, setRetrying] = useState(false);
+
+  const phone = usePhone();
 
   const retryPlans = async () => {
     setRetrying(true);
@@ -162,7 +182,7 @@ export default function Pricing({
         )}
 
         <div className="ls-pricing-grid">
-          {(["FREE", "PRO", "CREATOR", "AGENCY"] as PlanTier[]).map((tier) => {
+          {(phone ? PHONE_TIERS : TIERS).map((tier) => {
             const copy = CARD_COPY[tier];
             const price = pricing?.[tier]?.[currency];
             const amount = tier === "FREE"

@@ -43,10 +43,10 @@ export function Against() {
 }
 
 const STEPS = [
-  { title: "Add your content" },
-  { title: "Oyinca prepares the post" },
-  { title: "You review it" },
-  { title: "It goes live on TikTok" },
+  { title: "Add your content", alt: "Oyinca's upload screen, with a button to choose a video or photo" },
+  { title: "Oyinca prepares the post", alt: "A prepared TikTok post with its caption and planned time, waiting for review" },
+  { title: "You review it", alt: "One post open for review, with its caption, hashtags and Approve button" },
+  { title: "It goes live on TikTok", alt: "Oyinca's calendar showing the post under Published, marked Live" },
 ];
 
 export function Steps() {
@@ -55,12 +55,15 @@ export function Steps() {
       <div className="ls-container">
         <h2 id="steps-title" className="ls-heading">From upload to posted in four steps</h2>
         <ol className="ls-steps">
-          {STEPS.map((s) => (
+          {STEPS.map((s, i) => (
             <li key={s.title}>
               <h3>{s.title}</h3>
+              {/* eslint-disable-next-line @next/next/no-img-element -- static screenshot, sized by its attributes */}
+              <img className="ls-step-shot" src={`/landing-step-${i + 1}.webp`} width={585} height={900} loading="lazy" decoding="async" alt={s.alt} />
             </li>
           ))}
         </ol>
+        <p className="ls-steps-note">Real app screens, with sample data.</p>
       </div>
     </section>
   );
@@ -79,10 +82,10 @@ export function Control() {
           {/* eslint-disable-next-line @next/next/no-img-element -- static screenshot, sized by its attributes */}
           <img
             src="/landing-approval.webp"
-            width={810}
-            height={542}
+            width={780}
+            height={1000}
             decoding="async"
-            alt="Oyinca's approval screen for a TikTok photo: the caption, who can view it (Everyone selected), comments allowed, and TikTok's disclosure and music options"
+            alt="Oyinca's approval screen for a TikTok photo: the caption, who can view it (Everyone selected), the comment and disclosure choices, and the Approve button"
           />
           <figcaption>The real approval screen, with sample data.</figcaption>
         </figure>
