@@ -1,5 +1,6 @@
 "use client";
 
+import KayoArt from '@/components/kayo/KayoArt';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, Loader2, Pencil, Trash2 } from 'lucide-react';
@@ -96,7 +97,7 @@ function Review() {
   if (post === undefined) return <main className="m-screen no-nav"><TopBar back="/app/queue" title="Review" /><div className="m-skel mt-4" style={{ aspectRatio: '4/5' }} /></main>;
   if (post === null) return (
     <main className="m-screen no-nav"><TopBar back="/app/queue" title="Review" />
-      <div className="m-empty mt-6"><h2 className="m-h3">Already handled</h2><p className="m-sub mt-1">It was approved or removed.</p><button type="button" className="m-btn mt-5" onClick={() => router.replace('/app/queue')}>Back to review</button></div>
+      <div className="m-empty mt-6"><KayoArt pose="success" className="mx-auto mb-3 h-28 w-28" /><h2 className="m-h3">Already handled</h2><p className="m-sub mt-1">It was approved or removed.</p><button type="button" className="m-btn mt-5" onClick={() => router.replace('/app/queue')}>Back to review</button></div>
       {node}
     </main>
   );

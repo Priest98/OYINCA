@@ -297,7 +297,7 @@ export default function KayoHelp() {
           aria-label="Help with Kayo"
           onClick={(e) => { openerRef.current = e.currentTarget; setView('chat'); setOpen(true); capture('kayo_opened', { from: 'button', page: pathname }); }}
         >
-          {/* He reacts to real events (a post approved, published or failed) and is otherwise still. */}
+          {/* Kayo reacts to real events (a post approved, published or failed) and is otherwise still. */}
           <KayoAvatar size={44} mood={mood} />
           <span className="kayo-fab-label">Help</span>
         </button>
@@ -309,7 +309,7 @@ export default function KayoHelp() {
               <button type="button" className="kayo-icon-btn" aria-label="Back to chat" onClick={() => setView('chat')}><ArrowLeft className="h-4 w-4" /></button>
             ) : (
               // eslint-disable-next-line @next/next/no-img-element -- small decorative avatar
-              <img src="/kayo/kayo-avatar.webp" alt="" aria-hidden="true" width={32} height={32} className="kayo-head-avatar" />
+              <KayoAvatar size={32} className="kayo-head-avatar" />
             )}
             <div className="min-w-0 flex-1">
               <h2 id="kayo-panel-title" className="kayo-panel-title">{view === 'history' ? 'Past conversations' : 'Help with Kayo'}</h2>
