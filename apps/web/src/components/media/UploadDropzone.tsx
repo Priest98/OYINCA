@@ -238,6 +238,11 @@ export default function UploadDropzone({ onUploaded, mode = 'single', onCarousel
     showIsland({ id: "upload", kind: "progress", title: uploading.length > 1 ? `Uploading ${uploading.length} files` : "Uploading", progress: uploadPct, detail: "Keep the app open." });
   }, [uploadPct, uploading.length]);
   useEffect(() => () => clearIsland("upload"), []);
+  const failedUploads = items.filter((i) => i.status === "error").length;
+  useEffect(() => {
+    if (!failedUploads) { clearIsland("upload-failed"); return; }
+    showIsland({ id: "upload-failed", kind: "error", title: "Upload didn’t finish", detail: "See the file for what to do.", ttl: 8000 });
+  }, [failedUploads]);
 
   // Report each finished single upload once (funnel tracking + the setup flow's next step).
   const reportedRef = useRef<Set<string>>(new Set());

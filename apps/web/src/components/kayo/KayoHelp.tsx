@@ -10,6 +10,7 @@ import { capture } from '@/lib/posthog';
 import { canListen, canSpeak, listen, speak, stopSpeaking } from '@/lib/kayoVoice';
 import { suggestionsFor, KAYO_OPEN_EVENT, type KayoOpenDetail } from '@/lib/kayo';
 import { KayoAvatar } from '@/components/kayo/Kayo';
+import KayoArt from '@/components/kayo/KayoArt';
 import { useKayoMood } from '@/lib/useKayoMood';
 
 interface Action { id: string; label: string; href?: string }
@@ -308,7 +309,6 @@ export default function KayoHelp() {
             {view === 'history' ? (
               <button type="button" className="kayo-icon-btn" aria-label="Back to chat" onClick={() => setView('chat')}><ArrowLeft className="h-4 w-4" /></button>
             ) : (
-              // eslint-disable-next-line @next/next/no-img-element -- small decorative avatar
               <KayoAvatar size={32} className="kayo-head-avatar" />
             )}
             <div className="min-w-0 flex-1">
@@ -408,7 +408,7 @@ export default function KayoHelp() {
                   </div>
                 ))}
                 {sending && (
-                  <div className="kayo-row"><div className="kayo-bubble kayo-bubble-kayo kayo-typing" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Checking your account…</div></div>
+                  <div className="kayo-row"><div className="kayo-bubble kayo-bubble-kayo kayo-typing" role="status"><KayoArt pose="thinking" className="kayo-typing-art" />Checking your account…</div></div>
                 )}
                 <div ref={endRef} />
               </div>

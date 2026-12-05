@@ -9,6 +9,7 @@ import Modal from "@/components/ui/Modal";
 import { brandFetch } from "@/lib/api";
 import { platformLabel } from "@/lib/platform";
 import { openKayo } from "@/lib/kayo";
+import { clearIsland, showIsland } from "@/lib/island";
 
 interface FailedPost {
   id: string;
@@ -53,12 +54,18 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
   const retry = async (id: string, confirmNotPublished = false) => {
     setBusy(id);
     setMessages((m) => ({ ...m, [id]: undefined as never }));
+    showIsland({ id: `retry:${id}`, kind: "progress", title: "Trying again" });
     try {
       const result = await brandFetch<{ status?: string; publishErrors?: { platform: string; error: string }[] }>(`/posts/${id}/retry`, {
         method: "POST",
         body: JSON.stringify(confirmNotPublished ? { confirmNotPublished: true } : {}),
       });
       const err = result?.publishErrors?.[0];
+      showIsland(err
+        ? { id: `retry:${id}`, kind: "error", title: "Still didn’t publish", detail: "See why on this page.", ttl: 8000 }
+        : result?.status === "PUBLISHED"
+          ? { id: `retry:${id}`, kind: "success", title: "Published" }
+          : { id: `retry:${id}`, kind: "info", title: "Sent again", detail: "Not live yet." });
       if (err) {
         setMessages((m) => ({ ...m, [id]: { tone: "error", text: err.error } }));
       } else {
@@ -66,6 +73,7 @@ export default function FailedPosts({ variant = "section", onChange }: { variant
         setTimeout(() => { setPosts((p) => p?.filter((x) => x.id !== id) ?? null); onChange?.(); }, 1800);
       }
     } catch (e) {
+      clearIsland(`retry:${id}`);
       if ((e as { status?: number })?.status === 409) {
         // The server refused a plain retry because the post may already be live.
         setChecking(posts?.find((p) => p.id === id) ?? null);

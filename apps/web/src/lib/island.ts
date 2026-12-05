@@ -8,6 +8,8 @@
  * The island also turns live engine events into activities by itself
  * (see activityFromEngineEvent).
  */
+import type { KayoPose } from '@/components/kayo/KayoArt';
+
 export type IslandKind = 'progress' | 'success' | 'error' | 'info';
 
 export interface IslandActivity {
@@ -45,6 +47,39 @@ const RANK: Record<IslandKind, number> = { error: 3, progress: 2, success: 1, in
 /** Which of the live activities the pill shows: most urgent, then most recent. */
 export function pickActivity<T extends IslandActivity & { at: number }>(list: T[]): T | null {
   return [...list].sort((a, b) => RANK[b.kind] - RANK[a.kind] || b.at - a.at)[0] ?? null;
+}
+
+/** How Kayo feels about an activity: busy while it runs, then a reaction to how it ended. */
+export function kayoPose(a: Pick<IslandActivity, 'id' | 'kind' | 'title'>): KayoPose {
+  if (a.kind === 'error') return 'concern';
+  if (a.kind === 'progress') {
+    if (a.id === 'upload') return 'uploading';
+    if (a.id.startsWith('publish') || a.id.startsWith('retry')) return 'posting';
+    if (a.title === 'Writing caption') return 'working';
+    return 'thinking';
+  }
+  // Neutral news is not a win.
+  if (a.kind === 'info') return 'idle';
+  if (a.id.startsWith('publish')) return 'celebrate';
+  if (a.title === 'Ready to review') return 'approval';
+  if (a.id === 'online') return 'welcome';
+  return 'success';
+}
+
+/**
+ * Report a user action so Kayo can act it out: busy while `run` is pending,
+ * then happy only if it really succeeded. Errors are passed on to the caller.
+ */
+export async function trackAction<T>(id: string, titles: { doing: string; done: string; failed: string }, run: () => Promise<T>): Promise<T> {
+  showIsland({ id, kind: 'progress', title: titles.doing });
+  try {
+    const result = await run();
+    showIsland({ id, kind: 'success', title: titles.done, ttl: 4500 });
+    return result;
+  } catch (e) {
+    showIsland({ id, kind: 'error', title: titles.failed, ttl: 8000 });
+    throw e;
+  }
 }
 
 /** The island's reading of a live engine event, or null when it isn't worth showing. */

@@ -300,6 +300,11 @@ a.m-row:active, a.m-tile:active, .m-chip:active, a.m-setting:active, button.m-se
 .m-island { pointer-events: auto; background: #0E1311; color: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 14px 34px -12px rgba(0, 0, 0, 0.55); overflow: hidden; max-width: min(380px, 100%); }
 .m-island.open { width: min(380px, 100%); }
 .m-island-compact { display: flex; align-items: center; gap: 10px; min-height: 44px; max-width: 300px; padding: 0 16px 0 12px; border: 0; background: transparent; color: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.m-island-kayo { position: relative; display: grid; place-items: center; flex: none; }
+.m-island-kayo > .kayo-art { width: 80%; height: 80%; border-radius: 999px; overflow: hidden; background: var(--m-cream); }
+.m-island-ring { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+.m-island-badge { position: absolute; right: -4px; bottom: -3px; width: 13px !important; height: 13px !important; }
+.m-island-hero { width: 76px; height: 76px; flex: none; margin: -4px -4px 0; }
 .m-island-full { padding: 16px 16px 14px 16px; }
 .m-island-trail { color: rgba(255, 255, 255, 0.6); font-weight: 600; font-size: 13px; }
 .m-island-dot { width: 20px; height: 20px; border-radius: 999px; display: grid; place-items: center; flex: none; }

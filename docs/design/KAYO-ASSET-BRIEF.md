@@ -17,6 +17,12 @@ Kayo is Oyinca's character and in-app guide: a small fluffy creature with a hone
 | `concern` | Publish failed, page not found: brows up. |
 | `approval` | Something waits for the user: holding a card. |
 | `resting` | Nothing waiting: eyes closed. |
+| `uploading` | A file is uploading. |
+| `thinking` | Approving, scheduling, picking a time, answering a question. |
+| `posting` | Sending to the platform. |
+| `celebrate` | A post is confirmed live. |
+
+`kayoPose` in `lib/island.ts` maps each activity to a pose. Work in progress loops; a result plays a few times and settles. Only a confirmed result gets a happy pose.
 
 `crop="face"` frames the head for round avatars.
 
