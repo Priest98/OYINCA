@@ -23,6 +23,12 @@ export default function Footer({ onHome = true }: { onHome?: boolean } = {}) {
               <li><a href={`${p}#control`}>Approval</a></li>
               <li><a href={`${p}#pricing`}>Pricing</a></li>
               <li><a href={`${p}#faq`}>FAQ</a></li>
+              <li><Link href="/demo">Watch the demo</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Guides</h2>
+            <ul>
               <li><Link href="/tiktok-scheduler">TikTok scheduler</Link></li>
               <li><Link href="/tiktok-caption-generator">Caption generator</Link></li>
               <li><Link href="/ai-social-media-manager">AI social media manager</Link></li>
@@ -34,7 +40,11 @@ export default function Footer({ onHome = true }: { onHome?: boolean } = {}) {
               <li><Link href="/tiktok-approval-workflow">TikTok approval workflow</Link></li>
               <li><Link href="/tiktok-captions-for-business">TikTok captions for business</Link></li>
               <li><Link href="/how-often-to-post-on-tiktok">How often to post on TikTok</Link></li>
-              <li><Link href="/demo">Watch the demo</Link></li>
+            </ul>
+          </div>
+          <div>
+            <h2>Compare</h2>
+            <ul>
               <li><Link href="/oyinca-vs-buffer">Oyinca vs Buffer</Link></li>
               <li><Link href="/oyinca-vs-hootsuite">Oyinca vs Hootsuite</Link></li>
               <li><Link href="/oyinca-vs-tiktok-scheduler">Oyinca vs TikTok’s scheduler</Link></li>

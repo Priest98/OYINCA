@@ -20,9 +20,9 @@ Do not import landing treatments into dashboard components. Glass, glow, oversiz
 ## Continuous sheet and phone flow (2026-10-16)
 
 - Every section between the hero and the close sits on one matte sheet (`.ls-sheet` in `app/page.tsx`). It rises over the hero with 28px (24px on phones) rounded shoulders and settles onto the dark close band, so the page reads as one surface rather than stacked blocks.
-- The sculpted forms stay as each section's backdrop, drawn by `.ls-band::before` and masked to fade at its top and bottom: there are no seams between sections.
+- Superseded 5 Dec 2026: sections on the home sheet are flat `--ls-canvas`; the sculpted art is kept for the hero and the close band (search pages are unchanged).
 - Wide screens: Learning and FAQ use the two-column reading layout (heading left, content right; the FAQ heading is sticky).
-- Phones: sections are 56px apart. The steps are one panel with four aligned rows, the plans are a snap carousel showing the next plan's edge, and the footer link groups sit side by side.
+- Phones: sections are 56px apart. The steps are one panel with four rows, the plans stack with Pro first, and the footer link groups sit side by side.
 - The hero copy, fonts, sizes and weights are unchanged.
 
 ## Visible by default (2026-10-26)
@@ -45,3 +45,10 @@ The hero's card now tells the product's whole story in one place. Server-rendere
 - It has a pause control (anything that moves for more than five seconds needs one), rests while the hero is off screen, and is cleaned up with the rest of the landing motion. Reduced motion: no loop, no control, the static review moment.
 - The moving text is hidden from assistive tech; the group label describes the journey.
 - Wide screens only for now: below 900px the card is hidden, as before.
+
+## Landing fixes (2026-12-05)
+
+- Each of the four steps shows a real phone-app screen (`public/landing-step-1.webp` to `-4.webp`, 390x600 captured at 2x, resized to 585x900), and the approval section shows the phone review screen with its Approve button. All use sample data (the frame from `public/sample/oyinca-sample.mp4`) and say so. Re-capture them when those screens change.
+- Phone pricing order is set in `Pricing.tsx`, not CSS, so reading and keyboard order match the screen.
+- Footer columns: Product, Guides (search pages), Compare, Account, Legal and support.
+- Sign-up buttons read "Start free".
