@@ -2,9 +2,10 @@ import { BadRequestException, UnauthorizedException, ForbiddenException, Injecta
 import { MediaStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MediaService } from '../media/media.service';
+import { fetchSubmittedVideo, VideoFetchError } from './partner-fetch';
 import {
-  assertSafeVideoUrl, generateAuthCode, generateToken, handleFromMetadata, hashToken, isValidChallenge, matchRedirect,
-  normaliseScopes, parseAllowedHosts, parsePartnerClients, PARTNER_SCOPES, readCapped, submissionState, verifyPkce,
+  generateAuthCode, generateToken, handleFromMetadata, hashToken, isValidChallenge, matchRedirect,
+  normaliseScopes, parseAllowedHosts, parsePartnerClients, PARTNER_SCOPES, submissionState, verifyPkce,
 } from './partner.util';
 
 export interface SubmitDto {
@@ -80,19 +81,18 @@ export class PartnerService {
     if (!account) throw new ForbiddenException('You do not have access to this account.');
     if (dto.mimeType !== 'video/mp4') throw new BadRequestException('Only video/mp4 is accepted.');
 
-    let url: URL;
-    try { url = assertSafeVideoUrl(dto.videoUrl, parseAllowedHosts(process.env.PARTNER_ALLOWED_VIDEO_HOSTS)); }
-    catch (e) { throw new BadRequestException((e as Error).message); }
-
+    // Allowlisted hosts always; any public host only when PARTNER_PUBLIC_VIDEO_URLS=true. Every hop, including
+    // redirects, is re-checked and the connection is refused unless the host resolves to public addresses only.
     const maxBytes = Number(process.env.PARTNER_MAX_VIDEO_BYTES ?? 100 * 1024 * 1024);
     let buffer: Buffer;
     try {
-      const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
-      if (!res.ok) throw new Error(`video fetch failed (${res.status})`);
-      if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new Error('video exceeds the size limit');
-      buffer = await readCapped(res.body, maxBytes);
+      buffer = await fetchSubmittedVideo(dto.videoUrl, {
+        allowedHosts: parseAllowedHosts(process.env.PARTNER_ALLOWED_VIDEO_HOSTS),
+        anyPublicHost: process.env.PARTNER_PUBLIC_VIDEO_URLS === 'true',
+        maxBytes,
+      });
     } catch (e) {
-      throw new BadRequestException((e as Error).message);
+      throw new BadRequestException(e instanceof VideoFetchError ? e.message : 'video fetch failed');
     }
 
     // MediaService enforces the MIME whitelist, magic-byte check, plan storage limit and writes the asset record.
