@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertSafeVideoUrl, generateToken, handleFromMetadata, hashToken, normaliseScopes, readCapped, submissionState } from './partner.util.ts';
+import { assertSafeVideoUrl, generateToken, handleFromMetadata, hashToken, normaliseScopes, readCapped, submissionState, isPublicAddress } from './partner.util.ts';
 
 const hosts = ['files.example.com'];
 
@@ -78,4 +78,23 @@ test('submission state is coarse and covers every post status', () => {
   assert.equal(submissionState('REJECTED'), 'rejected');
   assert.equal(submissionState('SOMETHING_NEW'), null);
   assert.equal(submissionState(undefined), null);
+});
+
+test('public-host mode accepts any named https host but still refuses unsafe shapes', () => {
+  assert.equal(assertSafeVideoUrl('https://drive.usercontent.google.com/download?id=1', [], true).hostname, 'drive.usercontent.google.com');
+  assert.throws(() => assertSafeVideoUrl('https://drive.usercontent.google.com/x.mp4', []), undefined, 'allowlist mode still needs the allowlist');
+  for (const bad of [
+    'http://example.com/a.mp4', 'https://127.0.0.1/a.mp4', 'https://0x7f000001/a.mp4', 'https://2130706433/a.mp4', 'https://[::1]/a.mp4',
+    'https://[::ffff:169.254.169.254]/a.mp4', 'https://localhost/a.mp4', 'https://db.localhost/a.mp4', 'https://printer.local/a.mp4',
+    'https://metadata.google.internal/x', 'https://intranet/a.mp4', 'https://u:p@example.com/a.mp4', 'https://example.com:8443/a.mp4',
+  ]) assert.throws(() => assertSafeVideoUrl(bad, [], true), undefined, bad);
+});
+
+test('only public addresses pass the address check', () => {
+  for (const ok of ['8.8.8.8', '104.16.1.1', '2606:4700::6810:84e5', '::ffff:8.8.8.8', '64:ff9b::808:808']) assert.equal(isPublicAddress(ok), true, ok);
+  for (const bad of [
+    '127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0',
+    '224.0.0.1', '255.255.255.255', '198.18.0.1', '::1', '::', 'fd00::1', 'fe80::1', 'ff02::1', '2001:db8::1',
+    '::ffff:127.0.0.1', '::ffff:7f00:1', '::ffff:a9fe:a9fe', '64:ff9b::a00:1', 'not-an-ip',
+  ]) assert.equal(isPublicAddress(bad), false, bad);
 });
