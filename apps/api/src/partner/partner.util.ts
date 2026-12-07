@@ -102,3 +102,21 @@ export function verifyPkce(verifier: string, challenge: string): boolean {
 export function isValidChallenge(challenge: string): boolean {
   return /^[A-Za-z0-9_-]{43}$/.test(challenge);
 }
+
+export type SubmissionState = 'awaiting_approval' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'rejected';
+
+/**
+ * What a partner may learn about a post it submitted: a coarse state only. Never captions, analytics, provider ids or
+ * error details, which belong to the creator.
+ */
+export function submissionState(postStatus: string | null | undefined): SubmissionState | null {
+  switch (postStatus) {
+    case 'NEEDS_APPROVAL': case 'DRAFT': return 'awaiting_approval';
+    case 'SCHEDULED': return 'scheduled';
+    case 'PUBLISHING': return 'publishing';
+    case 'PUBLISHED': return 'published';
+    case 'FAILED': return 'failed';
+    case 'REJECTED': return 'rejected';
+    default: return null;
+  }
+}

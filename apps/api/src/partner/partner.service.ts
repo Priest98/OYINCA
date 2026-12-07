@@ -1,10 +1,10 @@
-import { BadRequestException, UnauthorizedException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { MediaStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MediaService } from '../media/media.service';
 import {
   assertSafeVideoUrl, generateAuthCode, generateToken, handleFromMetadata, hashToken, isValidChallenge, matchRedirect,
-  normaliseScopes, parseAllowedHosts, parsePartnerClients, PARTNER_SCOPES, readCapped, verifyPkce,
+  normaliseScopes, parseAllowedHosts, parsePartnerClients, PARTNER_SCOPES, readCapped, submissionState, verifyPkce,
 } from './partner.util';
 
 export interface SubmitDto {
@@ -131,6 +131,35 @@ export class PartnerService {
       }
       throw e;
     }
+  }
+
+  /**
+   * Status of one post this connection submitted. Scoped to the connection that created it (not just the user), so one
+   * app cannot see another app's submissions. Unknown, deleted and not-yours all give the same 404.
+   */
+  async getSubmission(ctx: { connectionId: string; userId: string }, postId: string) {
+    const notFound = () => new NotFoundException('Submission not found.');
+    if (!postId || postId.length > 100) throw notFound();
+    const sub = await this.prisma.partnerSubmission.findFirst({
+      where: { connectionId: ctx.connectionId, postId },
+      select: { postId: true, mediaAssetId: true, createdAt: true },
+    });
+    if (!sub?.postId) throw notFound();
+    // Re-check membership: a user who left the organization keeps no visibility through an old token.
+    const post = await this.prisma.post.findFirst({
+      where: { id: sub.postId, brand: { organization: { members: { some: { userId: ctx.userId } } } } },
+      select: { status: true, scheduledAt: true, publishedAt: true },
+    });
+    const state = submissionState(post?.status);
+    if (!post || !state) throw notFound();
+    return {
+      postId: sub.postId,
+      assetId: sub.mediaAssetId,
+      state,
+      submittedAt: sub.createdAt,
+      scheduledAt: state === 'scheduled' ? post.scheduledAt : null,
+      publishedAt: state === 'published' ? post.publishedAt : null,
+    };
   }
 
   // ---- connect flow: the user approves a registered partner app, which then swaps a one-time code for a token ----
