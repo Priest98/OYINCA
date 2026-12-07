@@ -1,6 +1,6 @@
 # Partner API (apps/api/src/partner)
 
-Lets a registered partner app (today: Video Studio) send finished clips into a user's **approval queue**. It is not a publishing path.
+Lets a registered partner app (today: Video Studio), or a person's own tools (n8n, scripts, AI agents, through a personal API key), send finished clips into a user's **approval queue** and read where those submissions stand. It is not a publishing path.
 
 ## Invariants
 - Partner tokens (`ptk_…`) carry only `accounts:read` and `submissions:create`. There is no publish, schedule or approve route here, and none may be added.
@@ -9,6 +9,12 @@ Lets a registered partner app (today: Video Studio) send finished clips into a u
 - Tokens and one-time codes are stored only as SHA-256 hashes. A token is shown once, at exchange.
 - Videos are fetched only over https from `PARTNER_ALLOWED_VIDEO_HOSTS`, no redirects, capped at `PARTNER_MAX_VIDEO_BYTES`, then go through `MediaService.uploadAsset` (MIME, magic bytes, plan storage limits).
 - Idempotency: one `(connection, Idempotency-Key)` yields one submission.
+- `GET /partner/v1/submissions/:postId` (scope `submissions:create`) returns only a coarse state (`awaiting_approval`, `scheduled`, `publishing`, `published`, `failed`, `rejected`, from `submissionState`) plus submitted/scheduled/published times. Only for posts the same connection submitted, with organization membership re-checked; unknown and not-yours are the same 404. Never captions, analytics, provider ids or error text.
+
+## Personal API keys
+- Settings > General > API keys (`apps/web/src/components/settings/ApiKeys.tsx`) calls `POST /integrations/partner-tokens` (JWT + `SameOriginJsonGuard`). The controller always stores `partner: 'personal'`, so a self-made key can't pose as a registered app; the key is shown once.
+- Personal keys carry the same two scopes and the same limits as partner tokens. Connected apps lists everything except personal keys; API keys lists only personal keys. Both revoke through `DELETE /integrations/partner-tokens/:id`.
+- Check: `tests/e2e/api-keys-check.cjs` (create, copy, revoke, 360-1440, light and dark).
 
 ## Connect flow (authorization code + PKCE)
 1. Partner sends the browser to `/connect/<partner>?redirect_uri=…&state=…&code_challenge=…` (S256).

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertSafeVideoUrl, generateToken, handleFromMetadata, hashToken, normaliseScopes, readCapped } from './partner.util.ts';
+import { assertSafeVideoUrl, generateToken, handleFromMetadata, hashToken, normaliseScopes, readCapped, submissionState } from './partner.util.ts';
 
 const hosts = ['files.example.com'];
 
@@ -66,4 +66,16 @@ test('redirect must match a registered address exactly', () => {
 test('auth codes are prefixed and unique', () => {
   const a = generateAuthCode(), b = generateAuthCode();
   assert.ok(a.code.startsWith('pac_') && a.code !== b.code && a.codeHash !== a.code);
+});
+
+test('submission state is coarse and covers every post status', () => {
+  assert.equal(submissionState('NEEDS_APPROVAL'), 'awaiting_approval');
+  assert.equal(submissionState('DRAFT'), 'awaiting_approval');
+  assert.equal(submissionState('SCHEDULED'), 'scheduled');
+  assert.equal(submissionState('PUBLISHING'), 'publishing');
+  assert.equal(submissionState('PUBLISHED'), 'published');
+  assert.equal(submissionState('FAILED'), 'failed');
+  assert.equal(submissionState('REJECTED'), 'rejected');
+  assert.equal(submissionState('SOMETHING_NEW'), null);
+  assert.equal(submissionState(undefined), null);
 });

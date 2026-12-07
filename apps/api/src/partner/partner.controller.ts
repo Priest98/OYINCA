@@ -23,6 +23,14 @@ export class PartnerController {
   submit(@Req() req: any, @Headers('idempotency-key') key: string, @Body() body: SubmitDto) {
     return this.partner.submit(req.partner, key, body);
   }
+
+  /** Where a submitted post stands (awaiting approval, scheduled, published...). Read-only; this app's submissions only. */
+  @Get('submissions/:postId')
+  @RequireScope('submissions:create')
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  submission(@Req() req: any, @Param('postId') postId: string) {
+    return this.partner.getSubmission(req.partner, postId);
+  }
 }
 
 /** Signed-in users manage their own partner tokens. */
@@ -32,9 +40,11 @@ export class PartnerTokenController {
   constructor(private readonly partner: PartnerService) {}
 
   @Post()
+  @UseGuards(SameOriginJsonGuard)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  issue(@Req() req: any, @Body() body: { label?: string; partner?: string; scopes?: string[]; ttlDays?: number }) {
-    return this.partner.issueToken(req.user.id, body);
+  issue(@Req() req: any, @Body() body: { label?: string; scopes?: string[]; ttlDays?: number }) {
+    // Keys a person makes for themselves (n8n, scripts, MCP) are always "personal": they cannot pose as a registered app.
+    return this.partner.issueToken(req.user.id, { label: String(body?.label ?? '').trim() || 'API key', scopes: body?.scopes, ttlDays: body?.ttlDays, partner: 'personal' });
   }
 
   @Get()
