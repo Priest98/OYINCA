@@ -83,7 +83,7 @@ export function validateFriction(raw: any, quotes: string[]) {
 }
 
 export async function runFriction(svc: GrowthOsService, task: any) {
-  const stages = userStages(await gatherMetricRows(svc.prisma));
+  const stages = userStages(await gatherMetricRows(svc.prisma, svc.clock()));
   const counts: Record<string, number> = {};
   for (const u of stuckUsers(stages)) counts[u.stage] = (counts[u.stage] ?? 0) + 1;
   const quotes = await feedbackLines(svc, 40);

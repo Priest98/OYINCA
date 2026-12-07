@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { createHash } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { GoogleGenAI } from '@google/genai';
 import {
   AiChatMessage,
@@ -42,6 +42,11 @@ function isRetryableGeminiError(error: AiProviderRequestError): boolean {
   return status === 503 || status === 500 || status === 502 || status === 504 || status === 429
     || code === 'UNAVAILABLE' || code === 'INTERNAL' || /empty_max_tokens/.test(code)
     || error.details.timeout === true;
+}
+/** Gemini refused an upload because a file with that name already exists (possibly in another key's project). */
+function isNameTaken(error: any): boolean {
+  const status = typeof error?.status === 'number' ? error.status : (error instanceof AiProviderRequestError ? error.details.httpStatus : undefined);
+  return status === 409 || /ALREADY_EXISTS|already exists/i.test(String(error?.message || ''));
 }
 function backoffMs(callIndex: number): number {
   return Math.round(600 * 2 ** callIndex + Math.random() * 400);
@@ -159,9 +164,32 @@ export class GeminiProvider implements AiProviderAdapter {
    * Gemini has processed it, and waits on it if Gemini is still processing.
    */
   private async uploadVideoFile(client: GoogleGenAI, sourceUrl: string, data: Buffer | null, mimeType: string, signal: AbortSignal, uploadedFiles: string[], streamed?: { size: number }): Promise<{ fileUri: string; mimeType: string }> {
-    const name = `files/oy-${createHash('sha256').update(sourceUrl).digest('hex').slice(0, 32)}`;
+    // An uploaded file belongs to the key (Google Cloud project) that
+    // uploaded it, but Gemini file names must be unique across projects. When
+    // the gateway fails over to the next key, a name derived from the URL
+    // alone pointed at a copy the new key cannot see, and uploading under that
+    // name was rejected with 409 ALREADY_EXISTS. That error was not retried,
+    // so the same videos failed on every attempt (production, Dec 2026). The
+    // key is now part of the name, so each key reuses only its own copy.
+    const apiKey = this.clientKeys.get(client);
+    const hash = createHash('sha256').update(`${apiKey ?? ''}\n${sourceUrl}`).digest('hex');
+    let name = `files/oy-${hash.slice(0, 32)}`;
     uploadedFiles.push(name);
-    const lookup = () => client.files.get({ name, config: { abortSignal: signal } }).catch(() => null);
+    const lookupName = (target: string) => client.files.get({ name: target, config: { abortSignal: signal } }).catch(() => null);
+    const lookup = () => lookupName(name);
+    const upload = async (target: string) => {
+      if (streamed || !data) {
+        if (!apiKey || !streamed) throw new AiProviderRequestError('This video is too large to analyse right now.', { httpStatus: 413, code: 'VIDEO_TOO_LARGE' });
+        await this.streamUploadToGemini(apiKey, sourceUrl, streamed.size, target, mimeType, signal);
+        const uploaded = await lookupName(target);
+        if (!uploaded) throw new Error('Gemini did not return the uploaded file.');
+        return uploaded;
+      }
+      return client.files.upload({
+        file: new Blob([new Uint8Array(data)], { type: mimeType }),
+        config: { name: target, mimeType, abortSignal: signal },
+      });
+    };
     let file = await lookup();
     if (file?.state === 'FAILED') {
       await client.files.delete({ name }).catch(() => {});
@@ -169,24 +197,27 @@ export class GeminiProvider implements AiProviderAdapter {
     }
     if (!file) {
       try {
-        if (streamed || !data) {
-          const apiKey = this.clientKeys.get(client);
-          if (!apiKey || !streamed) throw new AiProviderRequestError('This video is too large to analyse right now.', { httpStatus: 413, code: 'VIDEO_TOO_LARGE' });
-          await this.streamUploadToGemini(apiKey, sourceUrl, streamed.size, name, mimeType, signal);
-          file = await lookup();
-          if (!file) throw new Error('Gemini did not return the uploaded file.');
-        } else {
-          file = await client.files.upload({
-            file: new Blob([new Uint8Array(data)], { type: mimeType }),
-            config: { name, mimeType, abortSignal: signal },
-          });
-        }
+        file = await upload(name);
       } catch (error: any) {
         signal.throwIfAborted();
         // Another run may have uploaded the same video a moment ago.
         file = await lookup();
+        if (!file && isNameTaken(error)) {
+          // The name is held by a copy this key cannot read (an older
+          // URL-only name, or a lookup that failed). Upload under a
+          // one-off name instead of failing the video.
+          name = `files/oy-${hash.slice(0, 28)}-${randomBytes(4).toString('hex')}`;
+          uploadedFiles.push(name);
+          try {
+            file = await upload(name);
+          } catch (retryError: any) {
+            signal.throwIfAborted();
+            error = retryError;
+            file = null;
+          }
+        }
         if (!file) {
-          const status = typeof error?.status === 'number' ? error.status : undefined;
+          const status = typeof error?.status === 'number' ? error.status : (error instanceof AiProviderRequestError ? error.details.httpStatus : undefined);
           throw new AiProviderRequestError(`Gemini file upload failed: ${String(error?.message || '').slice(0, 300)}`, { httpStatus: status ?? 503, code: 'FILE_UPLOAD_FAILED' });
         }
       }

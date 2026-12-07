@@ -73,7 +73,7 @@ const CS_PASS_MS = 25_000;
 
 export async function runSuccess(svc: GrowthOsService, task: any) {
   const input = (task.input ?? {}) as { supportText?: string; triedStages?: string[] };
-  const rows = await gatherMetricRows(svc.prisma);
+  const rows = await gatherMetricRows(svc.prisma, svc.clock());
   const stages = userStages(rows);
   const stuck = stuckUsers(stages);
   const byStage = new Map<UserStage['stage'], string[]>();

@@ -25,6 +25,11 @@ jobs:
       run: npm install --ignore-scripts --no-audit --no-fund
     - name: Generate Prisma client
       run: npx prisma generate --schema apps/api/prisma/schema.prisma
+    - name: Build workspace packages
+      # The web app imports @marketing-os/oyinca-skills and shared-types from
+      # their dist/ builds (package "main"); without this every page fails
+      # with "Module not found: Can't resolve '@marketing-os/oyinca-skills'".
+      run: npm run build --workspace=@marketing-os/shared-types && npm run build --workspace=@marketing-os/oyinca-skills
     - name: Install Playwright Browsers
       run: npx playwright install --with-deps
     - name: Run Playwright tests
