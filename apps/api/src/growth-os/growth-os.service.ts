@@ -805,7 +805,7 @@ export class GrowthOsService {
   // ---- measured numbers, campaigns and recurring work ----------------------
 
   async metrics(): Promise<Metrics> {
-    return computeMetrics(await gatherMetricRows(this.prisma));
+    return computeMetrics(await gatherMetricRows(this.prisma, this.clock()));
   }
 
   /** One measured snapshot per UTC day. Read-only, no model call. */
