@@ -99,7 +99,7 @@ export default function AdminContentPage() {
   const [scope, setScope] = useState<VideoScope>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
-  const [exporting, setExporting] = useState<'videos' | 'history' | null>(null);
+  const [exporting, setExporting] = useState<'videos' | 'history' | 'summary' | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -121,7 +121,7 @@ export default function AdminContentPage() {
     }
   };
 
-  const exportCsv = async (kind: 'videos' | 'history') => {
+  const exportCsv = async (kind: 'videos' | 'history' | 'summary') => {
     if (exporting) return;
     setExporting(kind);
     setRefreshNote(null);
@@ -130,7 +130,7 @@ export default function AdminContentPage() {
       const url = URL.createObjectURL(new Blob([r.csv], { type: 'text/csv;charset=utf-8' }));
       const a = document.createElement('a'); a.href = url; a.download = r.filename; a.click();
       URL.revokeObjectURL(url);
-      setRefreshNote(`${r.count.toLocaleString()} ${kind === 'videos' ? 'video' : 'view-history'} row${r.count === 1 ? '' : 's'} exported${r.capped ? ' (the newest ones; the export is capped)' : ''}.`);
+      setRefreshNote(`${r.count.toLocaleString()} ${kind === 'videos' ? 'video' : kind === 'summary' ? 'brand' : 'view-history'} row${r.count === 1 ? '' : 's'} exported${r.capped ? ' (the newest ones; the export is capped)' : ''}.`);
     } catch (e) {
       setRefreshNote(errorText(e) || 'Couldn’t export. Try again in a minute.');
     } finally {
@@ -165,6 +165,9 @@ export default function AdminContentPage() {
           </button>
           <button type="button" onClick={() => void exportCsv('history')} disabled={exporting !== null} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)] text-body-sm font-semibold">
             <Download className="h-4 w-4" aria-hidden="true" />{exporting === 'history' ? 'Exporting…' : 'Export view history'}
+          </button>
+          <button type="button" onClick={() => void exportCsv('summary')} disabled={exporting !== null} className="btn-secondary inline-flex items-center gap-2 min-h-[44px] px-4 rounded-[var(--radius-md)] text-body-sm font-semibold">
+            <Download className="h-4 w-4" aria-hidden="true" />{exporting === 'summary' ? 'Exporting…' : 'Export platform summary'}
           </button>
           <RefreshButton onRefresh={() => void refreshFromTikTok()} busy={refreshing} />
         </div>

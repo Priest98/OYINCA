@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 const api = (p) => path.join(__dirname, '../apps/api/src', p);
-const { videosCsv, historyCsv, VIDEO_COLUMNS } = require(api('admin/content-export'));
+const { videosCsv, historyCsv, summaryCsv, approvalRate, VIDEO_COLUMNS } = require(api('admin/content-export'));
 const { csvCell } = require(api('admin/csv'));
 
 const video = (over = {}) => ({
@@ -50,4 +50,22 @@ test('the export route sits behind the admin guards', () => {
   const src = fs.readFileSync(api('admin/content-insights.controller.ts'), 'utf8');
   assert.match(src, /@UseGuards\(JwtAuthGuard, PlatformAdminGuard\)\s*@Controller\('admin\/content-insights'\)/);
   assert.match(src, /@Get\('export'\)/);
+});
+
+test('platform summary: one row per brand, approval rate from decided posts, and a totals row', () => {
+  const row = (over = {}) => ({ organization: 'Acme', brand: 'Acme', orgCreatedAt: new Date('2026-11-01T00:00:00Z'), ownerLastLogin: null, members: 1, tiktokAccounts: ['@a'], connectedAccounts: 1, postsCreated: 10, postsApproved: 6, postsRejected: 2, postsPublished: 5, postsFailed: 1, videosTracked: 4, views: 400, ...over });
+  assert.equal(approvalRate(6, 2), '75.0');
+  assert.equal(approvalRate(0, 0), '');
+  const lines = summaryCsv([row(), row({ brand: 'B', postsApproved: 2, postsRejected: 2, views: 100 })]).trimEnd().split('\r\n');
+  assert.equal(lines.length, 4); // header, two brands, totals
+  assert.match(lines[1], /"75\.0"/);
+  assert.match(lines[3], /^"ALL","2 brands"/);
+  assert.match(lines[3], /"20","8","4"/); // created, approved, rejected
+  assert.match(lines[3], /"66\.7","8","500"$/);
+});
+
+test('the summary export reads no emails or tokens', () => {
+  const src = fs.readFileSync(api('admin/content-insights.controller.ts'), 'utf8');
+  const block = src.slice(src.indexOf('private async exportSummary'), src.indexOf('@Get()\n  async get('));
+  assert.doesNotMatch(block, /email|accessToken|refreshToken|passwordHash/);
 });
