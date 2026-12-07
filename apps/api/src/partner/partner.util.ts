@@ -1,5 +1,6 @@
 // Pure helpers for the partner API. Kept free of Nest and Prisma imports so they can be unit tested on their own.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { BlockList, isIP } from 'node:net';
 
 export const PARTNER_SCOPES = ['accounts:read', 'submissions:create'] as const;
 export type PartnerScope = (typeof PARTNER_SCOPES)[number];
@@ -21,20 +22,57 @@ export function normaliseScopes(requested: unknown): PartnerScope[] {
 }
 
 /**
- * Only fetch partner videos from hosts the operator allowlisted (PARTNER_ALLOWED_VIDEO_HOSTS), over https, with no
- * credentials in the URL, no IP literals and no non-default ports. This is the SSRF guard for the submission endpoint.
+ * Shape check for a video URL before any network call: https, no credentials in the URL, no IP literals and no
+ * non-default ports. With `anyPublicHost` false (the default), the host must also be on PARTNER_ALLOWED_VIDEO_HOSTS.
+ * With it true (PARTNER_PUBLIC_VIDEO_URLS=true), any host name passes here and the address check happens at connect
+ * time in `partner-fetch.ts`, which refuses private, loopback, link-local and other non-public addresses.
  */
-export function assertSafeVideoUrl(raw: string, allowedHosts: string[]): URL {
+export function assertSafeVideoUrl(raw: string, allowedHosts: string[], anyPublicHost = false): URL {
   let url: URL;
   try { url = new URL(raw); } catch { throw new Error('videoUrl is not a valid URL'); }
   if (url.protocol !== 'https:') throw new Error('videoUrl must use https');
   if (url.username || url.password) throw new Error('videoUrl must not contain credentials');
   if (url.port && url.port !== '443') throw new Error('videoUrl must use the default https port');
-  const host = url.hostname.toLowerCase();
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':') || host === 'localhost') throw new Error('videoUrl host is not allowed');
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
+  if (!host || isIP(host.replace(/^\[|\]$/g, '')) || host.includes(':') || /^\d+$/.test(host) || /^[0-9.]+$/.test(host)) throw new Error('videoUrl host is not allowed');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || !host.includes('.')) {
+    throw new Error('videoUrl host is not allowed');
+  }
+  if (anyPublicHost) return url;
   const ok = allowedHosts.some((h) => host === h.toLowerCase() || host.endsWith('.' + h.toLowerCase()));
   if (!ok) throw new Error('videoUrl host is not on the allowlist');
   return url;
+}
+
+/** Address ranges a fetched video may never come from: private, loopback, link-local, CGNAT, documentation, multicast, reserved. */
+const NON_PUBLIC = (() => {
+  const b = new BlockList();
+  for (const [net, bits] of [
+    ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12],
+    ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15],
+    ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4],
+  ] as const) b.addSubnet(net, bits, 'ipv4');
+  for (const [net, bits] of [
+    ['::', 128], ['::1', 128], ['100::', 64], ['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
+  ] as const) b.addSubnet(net, bits, 'ipv6');
+  return b;
+})();
+
+/** True only for a routable public address. IPv4-mapped and NAT64 (64:ff9b::/96) IPv6 forms are judged by their IPv4 address. */
+export function isPublicAddress(address: string): boolean {
+  const family = isIP(address);
+  if (family === 4) return !NON_PUBLIC.check(address, 'ipv4');
+  if (family !== 6) return false;
+  const lower = address.toLowerCase();
+  const embedded = lower.match(/^(?:::ffff:|64:ff9b::)(\d+\.\d+\.\d+\.\d+)$/);
+  if (embedded) return isPublicAddress(embedded[1]);
+  const hexMapped = lower.match(/^(?:::ffff:|64:ff9b::)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (hexMapped) {
+    const hi = parseInt(hexMapped[1], 16), lo = parseInt(hexMapped[2], 16);
+    return isPublicAddress(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
+  if (lower.startsWith('::ffff:') || lower.startsWith('64:ff9b:')) return false;
+  return !NON_PUBLIC.check(address, 'ipv6');
 }
 
 export function parseAllowedHosts(env: string | undefined): string[] {
@@ -101,4 +139,22 @@ export function verifyPkce(verifier: string, challenge: string): boolean {
 
 export function isValidChallenge(challenge: string): boolean {
   return /^[A-Za-z0-9_-]{43}$/.test(challenge);
+}
+
+export type SubmissionState = 'awaiting_approval' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'rejected';
+
+/**
+ * What a partner may learn about a post it submitted: a coarse state only. Never captions, analytics, provider ids or
+ * error details, which belong to the creator.
+ */
+export function submissionState(postStatus: string | null | undefined): SubmissionState | null {
+  switch (postStatus) {
+    case 'NEEDS_APPROVAL': case 'DRAFT': return 'awaiting_approval';
+    case 'SCHEDULED': return 'scheduled';
+    case 'PUBLISHING': return 'publishing';
+    case 'PUBLISHED': return 'published';
+    case 'FAILED': return 'failed';
+    case 'REJECTED': return 'rejected';
+    default: return null;
+  }
 }

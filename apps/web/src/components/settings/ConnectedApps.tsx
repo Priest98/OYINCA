@@ -20,7 +20,7 @@ export default function ConnectedApps() {
 
   const load = useCallback(() => {
     apiFetch<Connection[]>("/integrations/partner-tokens")
-      .then((rows) => setItems(rows.filter((r) => !r.revokedAt && new Date(r.expiresAt).getTime() > Date.now())))
+      .then((rows) => setItems(rows.filter((r) => r.partner !== "personal" && !r.revokedAt && new Date(r.expiresAt).getTime() > Date.now())))
       .catch(() => setItems([]));
   }, []);
   useEffect(load, [load]);

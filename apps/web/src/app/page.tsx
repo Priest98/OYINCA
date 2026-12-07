@@ -68,7 +68,7 @@ export const metadata: Metadata = {
     description: DESCRIPTION,
     url: 'https://oyinca.com',
     siteName: 'Oyinca',
-    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: 'Oyinca: your content, handled. Kayo, the Oyinca character, beside the headline.' }],
+    images: [{ url: '/og-kayo.jpg', width: 1200, height: 630, alt: 'Oyinca: your content, handled. Kayo, the Oyinca character, beside the headline.' }],
     locale: 'en_US',
     type: 'website',
   },
@@ -76,7 +76,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: TITLE,
     description: DESCRIPTION,
-    images: ['/og.jpg'],
+    images: ['/og-kayo.jpg'],
   },
   alternates: { canonical: 'https://oyinca.com' },
 };

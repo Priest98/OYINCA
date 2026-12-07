@@ -1,8 +1,8 @@
 "use client";
 
+import KayoArt from '@/components/kayo/KayoArt';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Inbox } from 'lucide-react';
 import { brandFetch } from '@/lib/api';
 import { errorText } from '@/lib/errors';
 import { MobilePost, PostCard, RowSkeleton, TopBar, firstMedia, stagger, useNotice, when } from '@/components/mobile/parts';
@@ -52,7 +52,7 @@ export default function MobileQueue() {
         {error && <div role="alert" className="m-banner err mb-4">{error} <button type="button" className="m-link ml-auto" onClick={() => void load()}>Retry</button></div>}
         {posts === null ? <RowSkeleton /> : shown.length === 0 ? (
           <div className="m-empty">
-            <Inbox className="mx-auto h-8 w-8" style={{ color: 'var(--m-muted)' }} aria-hidden />
+            <KayoArt pose="resting" className="mx-auto h-28 w-28" />
             <h2 className="m-h3 mt-3">All clear</h2>
             <p className="m-sub mt-1">New posts land here.</p>
             <Link href="/app/create" className="m-btn mt-5">New post</Link>

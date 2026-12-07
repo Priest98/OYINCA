@@ -1,7 +1,24 @@
+/* Kayo's colours: the brand palette, fixed so the character looks the same
+   everywhere. In dark theme the body is one step lighter to stand off the page. */
+:root { --kayo-ink: #22302B; --kayo-body: #2E3D37; --kayo-edge: #4F7468; --kayo-cream: #F1E4D0; --kayo-warm: #C98552; --kayo-deep: #9C5634; --kayo-white: #FFFFFF; }
+.dark { --kayo-body: #3B5047; --kayo-edge: #7C9C8F; }
+.kayo-art { overflow: visible; }
+.kayo-avatar, .kayo-says-avatar { overflow: hidden; }
+.kayo-art .kayo-eyes { transform-origin: 120px 128px; }
+.kayo-art .kayo-wave { transform-origin: 185px 130px; }
+.kayo-art .kayo-scribble { transform-origin: 180px 185px; }
+@keyframes kayo-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes kayo-wave { 0%, 40%, 100% { transform: none; } 10%, 30% { transform: rotate(18deg); } 20% { transform: rotate(0deg); } }
+@keyframes kayo-scribble { to { transform: translate(5px, -3px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .kayo-figure .kayo-wave { animation: kayo-wave 3.2s ease-in-out 2; }
+  .kayo-art:not(.ls-kayo-figure) .kayo-scribble { animation: kayo-scribble 0.7s ease-in-out infinite alternate; }
+}
+
 /* Kayo's line: avatar + one short sentence. Shared by setup and dashboard guide cards. */
 .kayo-says { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
 .kayo-says-avatar {
-  flex: none; border-radius: 999px; object-fit: cover;
+  flex: none; border-radius: 999px;
   background: var(--accent-primary-subtle); border: 1px solid var(--card-border);
 }
 .kayo-says-line {
@@ -29,7 +46,7 @@
 }
 .kayo-fab:hover { transform: translateY(-1px); box-shadow: var(--elevation-4); }
 .kayo-fab:focus-visible { outline: 2px solid var(--accent-secondary); outline-offset: 2px; }
-.kayo-fab img { width: 40px; height: 40px; border-radius: 999px; object-fit: cover; background: var(--accent-primary-subtle); }
+.kayo-fab .kayo-avatar { width: 40px; height: 40px; border-radius: 999px; background: var(--accent-primary-subtle); }
 @media (max-width: 1023px) {
   /* sits above the mobile tab bar */
   .kayo-fab { bottom: calc(4rem + env(safe-area-inset-bottom) + 12px); right: 12px; padding-right: 4px; }
@@ -52,7 +69,7 @@
 }
 
 .kayo-panel-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--card-border); }
-.kayo-head-avatar { width: 32px; height: 32px; border-radius: 999px; object-fit: cover; flex: none; background: var(--accent-primary-subtle); }
+.kayo-head-avatar { width: 32px; height: 32px; border-radius: 999px; flex: none; background: var(--accent-primary-subtle); }
 .kayo-panel-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
 .kayo-panel-sub { font-size: 12px; color: var(--text-muted); line-height: 1.35; }
 .kayo-icon-btn {
@@ -71,6 +88,7 @@
 .kayo-bubble p + p { margin-top: 6px; }
 .kayo-bubble-kayo { background: var(--bg-surface-sunken); border-bottom-left-radius: 4px; }
 .kayo-bubble-user { background: var(--accent-primary); color: var(--text-on-accent); border-bottom-right-radius: 4px; }
+.kayo-typing-art { width: 44px; height: 44px; flex: none; }
 .kayo-typing { display: inline-flex; align-items: center; gap: 8px; color: var(--text-secondary); }
 .kayo-thumbs { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .kayo-thumbs img { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; }
@@ -138,9 +156,61 @@
 @media (prefers-reduced-motion: reduce) { .kayo-listening { animation: none; } }
 .kayo-readaloud { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 0; }
 
+/* ---- Feelings in motion ----
+   Work in progress loops until the action ends; a result plays a few times and
+   settles. Transforms and opacity only; nothing moves under reduced motion. */
+.kayo-art .kayo-all { transform-origin: 120px 215px; }
+.kayo-art .kayo-bit, .kayo-art .kayo-dot, .kayo-art .kayo-sweat { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .kayo-art:not(.ls-kayo-figure)[data-kayo-pose] .kayo-eyes { animation: kayo-blink 4.5s infinite; }
+  .kayo-art[data-kayo-pose="uploading"] .kayo-all { animation: kayo-bob 1.2s ease-in-out infinite; }
+  .kayo-art[data-kayo-pose="uploading"] .kayo-lift { animation: kayo-lift 1.2s ease-in-out infinite; }
+  .kayo-art[data-kayo-pose="thinking"] .kayo-all { animation: kayo-tilt 2.4s ease-in-out infinite; }
+  .kayo-art .kayo-dot { animation: kayo-dot 1.2s ease-in-out infinite both; }
+  .kayo-art[data-kayo-pose="working"] .kayo-all { animation: kayo-bob 1.4s ease-in-out infinite; }
+  .kayo-art[data-kayo-pose="posting"] .kayo-all { animation: kayo-bob 0.9s ease-in-out infinite; }
+  .kayo-art .kayo-plane { animation: kayo-plane 1.5s ease-in infinite; }
+  .kayo-art[data-kayo-pose="celebrate"] .kayo-all { animation: kayo-hop 0.8s ease-in-out 4; }
+  .kayo-art .kayo-bit { animation: kayo-flicker 0.8s ease-in-out 5 alternate; }
+  .kayo-art[data-kayo-pose="success"] .kayo-all { animation: kayo-hop 0.8s ease-in-out 2; }
+  .kayo-art[data-kayo-pose="concern"] .kayo-all { animation: kayo-shake 0.5s ease-in-out 3; }
+  .kayo-art .kayo-sweat { animation: kayo-sweat 1.6s ease-in infinite; }
+  .kayo-art[data-kayo-pose="approval"] .kayo-card { animation: kayo-lift 1.8s ease-in-out infinite; }
+  .kayo-art[data-kayo-pose="resting"] .kayo-all { animation: kayo-bob 3.6s ease-in-out infinite; }
+  .kayo-art .kayo-zz { animation: kayo-zz 2.4s ease-in-out infinite; }
+}
+@keyframes kayo-bob { 50% { transform: scale(1.025, 0.965); } }
+@keyframes kayo-lift { 50% { transform: translateY(-12px); } }
+@keyframes kayo-tilt { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+@keyframes kayo-dot { 0%, 100% { opacity: 0.25; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1); } }
+@keyframes kayo-plane { 0% { transform: translate(-14px, 10px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(22px, -34px); opacity: 0; } }
+@keyframes kayo-hop { 40% { transform: translateY(-18px) scale(0.98, 1.03); } 75% { transform: scale(1.04, 0.95); } }
+@keyframes kayo-flicker { to { opacity: 0.25; } }
+@keyframes kayo-shake { 25% { transform: translateX(-7px) rotate(-3deg); } 75% { transform: translateX(7px) rotate(3deg); } }
+@keyframes kayo-sweat { 0% { transform: translateY(-8px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(18px); opacity: 0; } }
+@keyframes kayo-zz { 50% { transform: translateY(-8px); opacity: 0.35; } }
+
+/* ---- What Kayo is doing, on the website (components/kayo/KayoReaction) ---- */
+.kayo-react {
+  position: fixed; right: 20px; bottom: 80px; z-index: 45; width: min(340px, calc(100vw - 24px));
+  display: grid; grid-template-columns: 84px minmax(0, 1fr) 44px; gap: 10px; align-items: center;
+  padding: 12px 4px 12px 10px; border-radius: 20px;
+  background: var(--bg-surface-raised); color: var(--text-primary);
+  border: 1px solid var(--card-border); box-shadow: var(--elevation-4);
+}
+.kayo-react .kayo-art { width: 84px; height: 84px; }
+.kayo-react-title { font-size: 14px; font-weight: 700; line-height: 1.3; }
+.kayo-react-detail { font-size: 13px; color: var(--text-secondary); line-height: 1.4; margin-top: 2px; overflow-wrap: anywhere; }
+.kayo-react-bar { height: 4px; border-radius: 4px; margin-top: 8px; background: var(--hover-surface); overflow: hidden; }
+.kayo-react-bar span { display: block; height: 100%; background: var(--kayo-warm); transform-origin: left center; transition: transform 300ms ease; }
+.kayo-react a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 700; color: var(--accent-secondary); }
+.kayo-react .kayo-icon-btn { width: 44px; height: 44px; align-self: start; }
+@media (max-width: 1023px) { .kayo-react { right: 12px; bottom: calc(4rem + env(safe-area-inset-bottom) + 72px); } }
+@media (prefers-reduced-motion: no-preference) { .kayo-react { animation: kayo-in 180ms ease-out; } }
+
 /* ---- Kayo's moods ----
-   Small moves on the one image, set by data-kayo-mood (lib/kayo-mood.ts).
-   He is still when idle: a companion, not an advert. Each reaction plays
+   The mood picks the expression (KayoArt) and one small move, set by
+   data-kayo-mood (lib/kayo-mood.ts). Kayo is still when idle: a companion, not an advert. Each reaction plays
    once. Transforms only; nothing moves under reduced motion. */
 [data-kayo-mood] { transform-origin: 50% 85%; }
 @media (prefers-reduced-motion: no-preference) {

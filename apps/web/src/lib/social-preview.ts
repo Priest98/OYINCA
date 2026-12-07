@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 const OG_IMAGE = {
-  url: '/og.jpg',
+  url: '/og-kayo.jpg',
   width: 1200,
   height: 630,
   alt: 'Oyinca: your content, handled. Kayo, the Oyinca character, beside the headline.',

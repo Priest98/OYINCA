@@ -1,10 +1,11 @@
-import { BadRequestException, UnauthorizedException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { MediaStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MediaService } from '../media/media.service';
+import { fetchSubmittedVideo, VideoFetchError } from './partner-fetch';
 import {
-  assertSafeVideoUrl, generateAuthCode, generateToken, handleFromMetadata, hashToken, isValidChallenge, matchRedirect,
-  normaliseScopes, parseAllowedHosts, parsePartnerClients, PARTNER_SCOPES, readCapped, verifyPkce,
+  generateAuthCode, generateToken, handleFromMetadata, hashToken, isValidChallenge, matchRedirect,
+  normaliseScopes, parseAllowedHosts, parsePartnerClients, PARTNER_SCOPES, submissionState, verifyPkce,
 } from './partner.util';
 
 export interface SubmitDto {
@@ -80,19 +81,18 @@ export class PartnerService {
     if (!account) throw new ForbiddenException('You do not have access to this account.');
     if (dto.mimeType !== 'video/mp4') throw new BadRequestException('Only video/mp4 is accepted.');
 
-    let url: URL;
-    try { url = assertSafeVideoUrl(dto.videoUrl, parseAllowedHosts(process.env.PARTNER_ALLOWED_VIDEO_HOSTS)); }
-    catch (e) { throw new BadRequestException((e as Error).message); }
-
+    // Allowlisted hosts always; any public host only when PARTNER_PUBLIC_VIDEO_URLS=true. Every hop, including
+    // redirects, is re-checked and the connection is refused unless the host resolves to public addresses only.
     const maxBytes = Number(process.env.PARTNER_MAX_VIDEO_BYTES ?? 100 * 1024 * 1024);
     let buffer: Buffer;
     try {
-      const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
-      if (!res.ok) throw new Error(`video fetch failed (${res.status})`);
-      if (Number(res.headers.get('content-length') ?? 0) > maxBytes) throw new Error('video exceeds the size limit');
-      buffer = await readCapped(res.body, maxBytes);
+      buffer = await fetchSubmittedVideo(dto.videoUrl, {
+        allowedHosts: parseAllowedHosts(process.env.PARTNER_ALLOWED_VIDEO_HOSTS),
+        anyPublicHost: process.env.PARTNER_PUBLIC_VIDEO_URLS === 'true',
+        maxBytes,
+      });
     } catch (e) {
-      throw new BadRequestException((e as Error).message);
+      throw new BadRequestException(e instanceof VideoFetchError ? e.message : 'video fetch failed');
     }
 
     // MediaService enforces the MIME whitelist, magic-byte check, plan storage limit and writes the asset record.
@@ -131,6 +131,35 @@ export class PartnerService {
       }
       throw e;
     }
+  }
+
+  /**
+   * Status of one post this connection submitted. Scoped to the connection that created it (not just the user), so one
+   * app cannot see another app's submissions. Unknown, deleted and not-yours all give the same 404.
+   */
+  async getSubmission(ctx: { connectionId: string; userId: string }, postId: string) {
+    const notFound = () => new NotFoundException('Submission not found.');
+    if (!postId || postId.length > 100) throw notFound();
+    const sub = await this.prisma.partnerSubmission.findFirst({
+      where: { connectionId: ctx.connectionId, postId },
+      select: { postId: true, mediaAssetId: true, createdAt: true },
+    });
+    if (!sub?.postId) throw notFound();
+    // Re-check membership: a user who left the organization keeps no visibility through an old token.
+    const post = await this.prisma.post.findFirst({
+      where: { id: sub.postId, brand: { organization: { members: { some: { userId: ctx.userId } } } } },
+      select: { status: true, scheduledAt: true, publishedAt: true },
+    });
+    const state = submissionState(post?.status);
+    if (!post || !state) throw notFound();
+    return {
+      postId: sub.postId,
+      assetId: sub.mediaAssetId,
+      state,
+      submittedAt: sub.createdAt,
+      scheduledAt: state === 'scheduled' ? post.scheduledAt : null,
+      publishedAt: state === 'published' ? post.publishedAt : null,
+    };
   }
 
   // ---- connect flow: the user approves a registered partner app, which then swaps a one-time code for a token ----

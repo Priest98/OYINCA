@@ -1,3 +1,4 @@
+import KayoArt from '@/components/kayo/KayoArt';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { AttributionTracker } from '@/components/marketing/AttributionTracker';
@@ -71,8 +72,7 @@ export default function SeoLanding({ page }: { page: SeoPage }) {
                 <a href="#how" className="ls-btn ls-btn-quiet">How it works</a>
               </div>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element -- static transparent render */}
-            <img className="ls-campaign-kayo" src="/kayo/kayo-hero-crop.webp" alt="" aria-hidden="true" width={496} height={1112} />
+            <KayoArt pose="welcome" className="ls-campaign-kayo" />
           </div>
         </section>
 

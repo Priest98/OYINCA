@@ -6,7 +6,7 @@ import { MOOD_MS, moodForEvent, type KayoMood } from '@/lib/kayo-mood';
 /**
  * Kayo's current mood for a signed-in screen: a hello once per browser
  * session, then reactions to live engine events (a post approved or
- * published, a failed publish, an upload being prepared). He is idle, and
+ * published, a failed publish, an upload being prepared). Kayo is idle, and
  * still, the rest of the time.
  */
 export function useKayoMood(): KayoMood {

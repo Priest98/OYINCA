@@ -1,22 +1,19 @@
 import type React from "react";
 import Link from "next/link";
+import KayoArt from "@/components/kayo/KayoArt";
 
 /**
- * The landing hero, led by Kayo, Oyinca's brand character.
+ * The landing hero, led by Kayo, Oyinca's brand character (KayoArt).
  *
- * Wide screens: the message on the left; Kayo large and close on the right,
- * running past the hero's lower edge, with one small accurate product moment
- * beside his phone hand (a TikTok draft waiting for review: Oyinca drafts the
- * caption and hashtags; the creator approves before anything is posted).
- * Phones: one full-bleed frame. Kayo fills the screen and the headline and
- * actions sit over the lower part of it; copy is cut to the essentials.
+ * Wide screens: the message on the left; Kayo waving on the right with one
+ * small accurate product moment below (a TikTok draft waiting for review:
+ * Oyinca drafts the caption and hashtags; the creator approves before
+ * anything is posted). Phones: one full-bleed frame with Kayo above the
+ * headline and actions; copy is cut to the essentials.
  *
  * Server-rendered and complete without JavaScript. LandingMotion adds the
  * entrance and plays the journey card; prefers-reduced-motion leaves
  * everything static.
- * Asset: /kayo/kayo-hero-crop.webp (head to mid-thigh, 496×1112), a transparent
- * cut-out of the official render (the full figure is /kayo/kayo-hero.webp).
- * Replace in place with a larger render when available.
  */
 export default function HomeHero() {
   return (
@@ -28,7 +25,7 @@ export default function HomeHero() {
             For small businesses and creators who have the videos but keep missing the posting. Upload one and Oyinca writes the caption, picks the time and posts it to TikTok once you approve.
           </p>
           <div className="ls-hero-actions">
-            <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Get started</Link>
+            <Link href="/register?plan=FREE" className="ls-btn ls-btn-primary">Start free</Link>
           </div>
         </div>
 
@@ -37,15 +34,10 @@ export default function HomeHero() {
             <span className="ls-kayo-halo" />
             <span className="ls-kayo-floor" />
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a static transparent render, sized by its attributes and CSS */}
-          <img
+          <KayoArt
+            pose="welcome"
             className="ls-kayo-figure"
-            src="/kayo/kayo-hero-crop.webp"
-            alt="Kayo, Oyinca's character: a young creator in a black Oyinca hoodie, phone in hand"
-            width={496}
-            height={1112}
-            fetchPriority="high"
-            decoding="async"
+            label="Kayo, Oyinca's character: a fluffy sage creature with a honey drop on its head, waving"
           />
           {/* The journey card. Server-rendered at the "ready for your review"
               moment, which is a complete picture on its own. When motion is

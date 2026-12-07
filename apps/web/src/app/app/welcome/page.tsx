@@ -1,5 +1,6 @@
 "use client";
 
+import KayoArt from '@/components/kayo/KayoArt';
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -13,7 +14,8 @@ export default function MobileWelcome() {
   const error = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('error') : null;
   return (
     <main className="m-auth">
-      <div className="m-auth-bg" style={{ backgroundImage: 'url(/kayo/kayo-hero.webp), url(/sculpture/band-close.webp)' }} aria-hidden />
+      <div className="m-auth-bg" style={{ backgroundImage: 'url(/sculpture/band-close.webp)' }} aria-hidden />
+      <KayoArt pose="welcome" className="m-auth-kayo" />
       <div className="m-auth-shade" aria-hidden />
       <div className="relative flex items-center gap-3 px-6" style={{ paddingTop: 'calc(22px + env(safe-area-inset-top, 0px))' }}>
         <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden><rect width="40" height="40" rx="10" fill="#2E3D37" /><g transform="translate(20 20) scale(.8) translate(-20 -20)"><path d="M31.05 16.83A11.5 11.5 0 1 1 24.31 9.34" stroke="#F1E4D0" strokeWidth="4.6" fill="none" /><circle cx="28.55" cy="12.3" r="3.7" fill="#C98552" /></g></svg>
