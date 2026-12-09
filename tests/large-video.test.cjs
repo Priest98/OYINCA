@@ -135,3 +135,68 @@ test('a FAILED leftover copy is replaced by a fresh upload', async () => {
   await withVideo(20 * MB, () => provider.complete(message, { maxTokens: 450, timeoutMs: 38_000 }));
   assert.deepEqual(log.filter((l) => ['delete', 'upload'].includes(l[0])).map((l) => l[0]).slice(0, 2), ['delete', 'upload']);
 });
+
+// Gemini file names are unique across projects, but a key can only read the
+// files its own project uploaded. This stand-in models that for several keys.
+function projectClient(key, names, log) {
+  return {
+    files: {
+      upload: async ({ file, config }) => {
+        log.push(['upload', key, config.name]);
+        if (names.has(config.name)) { const e = new Error('{"error":{"code":409,"status":"ALREADY_EXISTS"}}'); e.status = 409; throw e; }
+        names.set(config.name, key);
+        return { name: config.name, state: 'PROCESSING' };
+      },
+      get: async ({ name }) => {
+        if (names.get(name) !== key) { const e = new Error('not found'); e.status = names.has(name) ? 403 : 404; throw e; }
+        return { name, state: 'ACTIVE', uri: `https://generativelanguage.googleapis.com/v1beta/${name}`, mimeType: 'video/mp4' };
+      },
+      delete: async ({ name }) => { if (names.get(name) === key) names.delete(name); return {}; },
+    },
+    models: { generateContent: async () => ({ text: 'A tailor at work.', usageMetadata: { totalTokenCount: 5 } }) },
+  };
+}
+
+function providerWithKeys(keys, names, log) {
+  const provider = new GeminiProvider();
+  for (const key of keys) {
+    const client = projectClient(key, names, log);
+    provider.clients.set(key, client);
+    provider.clientKeys.set(client, key);
+  }
+  return provider;
+}
+
+test('after failing over to another key, the same video uploads under that key instead of failing with 409', async () => {
+  const names = new Map();
+  const log = [];
+  const provider = providerWithKeys(['key-a', 'key-b'], names, log);
+  // key-a uploaded the video, then its attempt failed, so its copy was kept.
+  const first = provider.clients.get('key-a');
+  first.models.generateContent = async () => { const e = new Error('{"error":{"status":"UNAVAILABLE"}}'); e.status = 503; throw e; };
+  await assert.rejects(withVideo(30 * MB, () => provider.complete(message, { maxTokens: 450, timeoutMs: 38_000 }, 'key-a')));
+  assert.equal(names.size, 1, 'key-a kept its copy for a retry');
+  const result = await withVideo(30 * MB, () => provider.complete(message, { maxTokens: 450, timeoutMs: 38_000 }, 'key-b'));
+  assert.equal(result.text, 'A tailor at work.');
+  const uploads = log.filter((l) => l[0] === 'upload');
+  assert.equal(uploads.length, 2);
+  assert.notEqual(uploads[0][2], uploads[1][2], 'each key names its copy differently');
+  for (const u of uploads) assert.match(u[2], /^files\/oy-[0-9a-f]{32}$/);
+});
+
+test('a name held by a copy this key cannot read falls back to a one-off name', async () => {
+  const names = new Map();
+  const log = [];
+  const provider = providerWithKeys(['key-b'], names, log);
+  // Simulate the collision directly: another project already holds the name key-b will pick.
+  const client = provider.clients.get('key-b');
+  const realUpload = client.files.upload;
+  let firstName;
+  client.files.upload = async (args) => { if (!firstName) { firstName = args.config.name; names.set(firstName, 'someone-else'); } return realUpload(args); };
+  const result = await withVideo(30 * MB, () => provider.complete(message, { maxTokens: 450, timeoutMs: 38_000 }, 'key-b'));
+  assert.equal(result.text, 'A tailor at work.');
+  const uploads = log.filter((l) => l[0] === 'upload').map((l) => l[2]);
+  assert.equal(uploads.length, 2);
+  assert.match(uploads[1], /^files\/oy-[0-9a-f]{28}-[0-9a-f]{8}$/);
+  assert.ok(uploads[1].length - 'files/'.length <= 40, 'within Gemini name length');
+});

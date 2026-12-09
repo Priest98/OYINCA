@@ -513,7 +513,8 @@ test('the admin pages and sidebar link exist', () => {
 // Phase 2: web research, the other six agents, policy, campaigns, measured numbers
 // =============================================================================
 const M = require(api('growth-os/growth-os.metrics'));
-const NOW = new Date('2026-11-24T12:00:00Z');
+// Relative to the real clock: the code under test measures ages against the service clock (real time by default).
+const NOW = new Date();
 const ago = (d) => new Date(NOW.getTime() - d * 86_400_000);
 const metricRows = () => ({
   now: NOW,
