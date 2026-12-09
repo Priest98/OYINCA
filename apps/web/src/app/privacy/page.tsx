@@ -82,6 +82,7 @@ export default function PrivacyPolicy() {
           <li><strong className="text-[var(--text-primary)]">Google Gemini API</strong>: to analyze uploaded videos and, when Groq is unavailable, images; to generate captions/hashtags; and to answer help requests, including screenshots you attach.</li>
           <li><strong className="text-[var(--text-primary)]">Groq API</strong>: to analyze uploaded images, draft captions and hashtags from your media and brand settings, and answer help requests, including screenshots you attach.</li>
           <li><strong className="text-[var(--text-primary)]">Vercel Blob storage</strong>: to store the media files and help screenshots you upload.</li>
+          <li><strong className="text-[var(--text-primary)]">PostHog</strong>: product analytics. It receives your account ID (not your name or email) and coarse events such as signing up, connecting an account, approving or publishing a post, and which pages load. It never receives your captions, media, prompts or messages.</li>
           <li><strong className="text-[var(--text-primary)]">Supabase (PostgreSQL)</strong>: our application database, storing account, content, and scheduling records.</li>
         </ul>
         <p>Each of these providers has its own privacy policy governing how it handles data in transit to or from its service.</p>
@@ -112,7 +113,7 @@ export default function PrivacyPolicy() {
 
       <Section title="7a. Where Your Data Is Processed and Your Rights Under Nigerian Law">
         <p>The services listed in section 3 may process data on servers outside Nigeria. We share only what each service needs to do its job, as described above. If you are in Nigeria, the Nigeria Data Protection Act 2023 gives you rights over your personal data, including the right to access it, correct it, delete it, object to its processing and receive a copy of it. You can use any of these rights by emailing us at the address in section 9. You also have the right to complain to the Nigeria Data Protection Commission.</p>
-        <p>Oyinca uses the cookies and browser storage needed to sign you in and keep your session. We do not use advertising cookies. Product analytics and screen recording are off by default and are not used on private account pages. On our public pages we keep a random visit identifier in your browser, with the campaign or website you arrived from, so we can tell which listings bring people to Oyinca. It holds no name or email, and it is not used for advertising.</p>
+        <p>Oyinca uses the cookies and browser storage needed to sign you in and keep your session. We do not use advertising cookies. We use PostHog for product analytics, tied to your account ID and never to your name or email, and it records no captions, media or messages. Screen recording is off by default and is never used on private account pages. On our public pages we keep a random visit identifier in your browser, with the campaign or website you arrived from, so we can tell which listings bring people to Oyinca. It holds no name or email, and it is not used for advertising.</p>
       </Section>
 
       <Section title="8. Changes to This Policy">

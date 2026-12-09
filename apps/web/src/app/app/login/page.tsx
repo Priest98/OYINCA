@@ -30,7 +30,7 @@ export default function MobileLogin() {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.user) {
         setSession(data.user, data.expiresAt);
-        identify(email, { email }); capture('login', { email, surface: 'app' });
+        identify(data.user.id, {}); capture('login', { surface: 'app' });
         router.replace(readPendingTikTokFinish() ? '/auth/tiktok/finish' : '/app/home');
         return;
       }

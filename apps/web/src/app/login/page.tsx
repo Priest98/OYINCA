@@ -58,8 +58,8 @@ export default function LoginPage() {
 
       if (res.ok && data.user) {
         setSession(data.user, data.expiresAt);
-        identify(email, { email });
-        capture("login", { email });
+        identify(data.user.id, {});
+        capture("login");
         router.push(planDestination());
         return;
       }

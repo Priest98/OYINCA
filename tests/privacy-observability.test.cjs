@@ -35,3 +35,14 @@ test('decision tracing failure never fails the product action', async () => {
   const service = new BrainDecisionTraceService({ brainDecision: { create: async () => { throw new Error('db down'); } } });
   assert.equal(await service.record({ organizationId: 'org', brandId: 'brand', correlationId: 'run', objective: 'x', decision: 'publish', reasonCodes: ['approved'], latencyMs: 1, outcome: 'succeeded' }), false);
 });
+
+test('login pages identify analytics users by account id, never by email', () => {
+  const fs = require('node:fs');
+  for (const file of ['apps/web/src/app/login/page.tsx', 'apps/web/src/app/app/login/page.tsx']) {
+    const source = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+    assert.doesNotMatch(source, /identify\(email/);
+    assert.match(source, /identify\(data\.user\.id/);
+  }
+  const privacy = fs.readFileSync(path.join(__dirname, '../apps/web/src/app/privacy/page.tsx'), 'utf8');
+  assert.match(privacy, /PostHog/);
+});
